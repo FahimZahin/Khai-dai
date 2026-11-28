@@ -7,6 +7,7 @@ import com.khaidai.backend.entity.StaffMember;
 import com.khaidai.backend.entity.StaffRole;
 import com.khaidai.backend.repository.OrderRepository;
 import com.khaidai.backend.repository.StaffRepository;
+import com.khaidai.backend.repository.ChefSessionRepository;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class StaffService {
 
     private final StaffRepository staffRepository;
     private final OrderRepository orderRepository;
+    private final ChefSessionRepository chefSessionRepository;
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder(12);
 
@@ -36,10 +38,12 @@ public class StaffService {
 
     public StaffService(
             StaffRepository staffRepository,
-            OrderRepository orderRepository
+            OrderRepository orderRepository,
+            ChefSessionRepository chefSessionRepository
     ) {
         this.staffRepository = staffRepository;
         this.orderRepository = orderRepository;
+        this.chefSessionRepository = chefSessionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -138,6 +142,10 @@ public class StaffService {
 
         staff.setActive(request.active());
 
+        if (!request.active() && staff.getRole() == StaffRole.CHEF) {
+            chefSessionRepository.deleteByStaffId(id);
+        }
+
         return toResponse(staffRepository.save(staff));
     }
 
@@ -185,6 +193,9 @@ public class StaffService {
 
         staff.setUsername(username);
         staff.setPasswordHash(passwordEncoder.encode(password));
+
+        // Password reset invalidates every previously issued chef session.
+        chefSessionRepository.deleteByStaffId(id);
 
         staffRepository.save(staff);
 

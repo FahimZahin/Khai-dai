@@ -12,5 +12,7 @@ public interface ChefSessionRepository extends JpaRepository<ChefSession, Long> 
 
     long deleteByTokenHash(String tokenHash);
 
+    long deleteByStaffId(Long staffId);
+
     long deleteByExpiresAtBefore(Instant time);
 }

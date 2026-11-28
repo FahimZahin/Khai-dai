@@ -1,0 +1,1122 @@
+
+========================================
+FILE: frontend\src\StaffManagement.tsx
+========================================
+import { useCallback, useEffect, useState } from "react";
+import "./StaffManagement.css";
+
+type StaffRole = "CHEF" | "WAITER";
+
+type Staff = {
+  id: number;
+  name: string;
+  role: StaffRole;
+  phone: string | null;
+  active: boolean;
+  activeOrderCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const API =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+async function readError(response: Response) {
+  const body = await response.text();
+
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Request failed (${response.status})`;
+  } catch {
+    return body || `Request failed (${response.status})`;
+  }
+}
+
+export default function StaffManagement({
+  adminKey,
+}: {
+  adminKey: string;
+}) {
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [role, setRole] = useState<StaffRole>("CHEF");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<"ALL" | StaffRole>("ALL");
+
+  const headers = {
+    "X-Admin-Key": adminKey,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  const loadStaff = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API}/api/admin/staff`, {
+        headers,
+        cache: "no-store",
+      });
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      const data: Staff[] = await response.json();
+      if (!Array.isArray(data)) throw new Error("Invalid staff response.");
+
+      setStaff(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load staff.");
+    } finally {
+      setLoading(false);
+    }
+  }, [adminKey]);
+
+  useEffect(() => {
+    void loadStaff();
+  }, [loadStaff]);
+
+  const resetForm = () => {
+    setName("");
+    setPhone("");
+    setRole("CHEF");
+    setEditingId(null);
+  };
+
+  const submitStaff = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!name.trim()) {
+      setError("Enter a staff name.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const editing = editingId !== null;
+
+      const response = await fetch(
+        editing
+          ? `${API}/api/admin/staff/${editingId}`
+          : `${API}/api/admin/staff`,
+        {
+          method: editing ? "PATCH" : "POST",
+          headers,
+          body: JSON.stringify({
+            name: name.trim(),
+            ...(editing ? {} : { role }),
+            phone: phone.trim() || null,
+          }),
+        }
+      );
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      resetForm();
+      await loadStaff();
+
+      setSuccess(editing ? "Staff member updated." : "Staff member added.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save staff.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editStaff = (member: Staff) => {
+    setEditingId(member.id);
+    setName(member.name);
+    setPhone(member.phone ?? "");
+    setRole(member.role);
+    setError("");
+    setSuccess("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const toggleActive = async (member: Staff) => {
+    setError("");
+    setSuccess("");
+
+    const action = member.active ? "deactivate" : "activate";
+
+    if (!window.confirm(`${action} ${member.name}?`)) return;
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/staff/${member.id}/active`,
+        {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ active: !member.active }),
+        }
+      );
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      await loadStaff();
+      setSuccess(`${member.name} ${action}d successfully.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update staff.");
+    }
+  };
+
+  const chefs = staff.filter((s) => s.role === "CHEF");
+  const waiters = staff.filter((s) => s.role === "WAITER");
+  const activeChefs = chefs.filter((s) => s.active).length;
+  const activeWaiters = waiters.filter((s) => s.active).length;
+
+  const filteredStaff = staff.filter(
+    (s) => filter === "ALL" || s.role === filter
+  );
+
+  return (
+    <section className="staff-page">
+      <header className="staff-heading">
+        <div>
+          <span className="staff-eyebrow">RESTAURANT OPERATIONS</span>
+          <h2>Staff Management</h2>
+          <p>Manage your kitchen and restaurant team.</p>
+        </div>
+
+        <button className="staff-refresh" onClick={() => void loadStaff()}>
+          ↻ Refresh
+        </button>
+      </header>
+
+      <div className="staff-stats">
+        <article>
+          <span>Total staff</span>
+          <strong>{staff.length}</strong>
+        </article>
+        <article>
+          <span>Active chefs</span>
+          <strong>{activeChefs}</strong>
+        </article>
+        <article>
+          <span>Active waiters</span>
+          <strong>{activeWaiters}</strong>
+        </article>
+        <article>
+          <span>Active chef orders</span>
+          <strong>
+            {chefs.reduce((sum, chef) => sum + chef.activeOrderCount, 0)}
+          </strong>
+        </article>
+      </div>
+
+      {error && <div className="staff-alert staff-alert-error">{error}</div>}
+      {success && <div className="staff-alert staff-alert-success">{success}</div>}
+
+      <div className="staff-layout">
+        <form className="staff-form" onSubmit={submitStaff}>
+          <h3>{editingId !== null ? "Edit staff member" : "Add staff member"}</h3>
+
+          <label htmlFor="staff-name">Full name</label>
+          <input
+            id="staff-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Enter full name"
+            maxLength={100}
+            required
+          />
+
+          <label htmlFor="staff-phone">Phone number</label>
+          <input
+            id="staff-phone"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Optional phone number"
+            maxLength={30}
+          />
+
+          {editingId === null && (
+            <>
+              <label htmlFor="staff-role">Staff role</label>
+              <select
+                id="staff-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as StaffRole)}
+              >
+                <option value="CHEF">Chef</option>
+                <option value="WAITER">Waiter</option>
+              </select>
+            </>
+          )}
+
+          <button className="staff-submit" type="submit" disabled={saving}>
+            {saving
+              ? "Saving..."
+              : editingId !== null
+                ? "Save changes"
+                : "Add staff member"}
+          </button>
+
+          {editingId !== null && (
+            <button
+              type="button"
+              className="staff-cancel"
+              onClick={resetForm}
+            >
+              Cancel editing
+            </button>
+          )}
+        </form>
+
+        <div className="staff-list-panel">
+          <div className="staff-list-heading">
+            <div>
+              <h3>Restaurant team</h3>
+              <p>{staff.length} registered staff members</p>
+            </div>
+
+            <select
+              aria-label="Filter staff"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as typeof filter)}
+            >
+              <option value="ALL">All staff</option>
+              <option value="CHEF">Chefs</option>
+              <option value="WAITER">Waiters</option>
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="staff-empty">Loading staff...</div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="staff-empty">No staff members found.</div>
+          ) : (
+            <div className="staff-table-wrap">
+              <table className="staff-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Workload</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredStaff.map((member) => (
+                    <tr key={member.id}>
+                      <td>
+                        <strong>{member.name}</strong>
+                        <small>{member.phone || "No phone added"}</small>
+                      </td>
+                      <td>
+                        <span className={`staff-role staff-role-${member.role.toLowerCase()}`}>
+                          {member.role}
+                        </span>
+                      </td>
+                      <td>
+                        {member.role === "CHEF"
+                          ? `${member.activeOrderCount} active orders`
+                          : "—"}
+                      </td>
+                      <td>
+                        <span className={member.active ? "staff-status-active" : "staff-status-inactive"}>
+                          {member.active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="staff-actions">
+                          <button onClick={() => editStaff(member)}>Edit</button>
+                          <button
+                            className={member.active ? "staff-deactivate" : "staff-activate"}
+                            onClick={() => void toggleActive(member)}
+                          >
+                            {member.active ? "Deactivate" : "Activate"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+========================================
+FILE: frontend\src\StaffManagement.css
+========================================
+.staff-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 8px 0 40px;
+  color: #242424;
+}
+
+.staff-heading,
+.staff-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.staff-heading h2 {
+  margin: 7px 0;
+  font-size: 28px;
+}
+
+.staff-heading p,
+.staff-list-heading p {
+  margin: 0;
+  color: #777;
+}
+
+.staff-eyebrow {
+  color: #a36d35;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.staff-refresh,
+.staff-actions button {
+  border: 1px solid #dedbd5;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.staff-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.staff-stats article {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.staff-stats article span {
+  color: #777;
+  font-size: 13px;
+}
+
+.staff-stats article strong {
+  font-size: 28px;
+}
+
+.staff-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.staff-form,
+.staff-list-panel {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.staff-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.staff-form h3,
+.staff-list-heading h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.staff-form label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.staff-form input,
+.staff-form select,
+.staff-list-heading select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  padding: 11px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+}
+
+.staff-submit,
+.staff-cancel {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 700;
+  margin-top: 7px;
+}
+
+.staff-submit {
+  background: #242424;
+  color: #fff;
+}
+
+.staff-submit:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.staff-cancel {
+  background: #eee;
+  color: #333;
+}
+
+.staff-list-heading {
+  margin-bottom: 18px;
+}
+
+.staff-list-heading select {
+  width: auto;
+}
+
+.staff-table-wrap {
+  overflow-x: auto;
+}
+
+.staff-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #eee;
+  white-space: nowrap;
+}
+
+.staff-table th {
+  color: #777;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.staff-table td:first-child {
+  white-space: normal;
+  min-width: 125px;
+}
+
+.staff-table td small {
+  display: block;
+  color: #888;
+  margin-top: 4px;
+}
+
+.staff-role,
+.staff-status-active,
+.staff-status-inactive {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.staff-role-chef {
+  background: #f2e9dc;
+  color: #805323;
+}
+
+.staff-role-waiter {
+  background: #e8edf4;
+  color: #385574;
+}
+
+.staff-status-active {
+  background: #e7f3e9;
+  color: #28713a;
+}
+
+.staff-status-inactive {
+  background: #f2e8e8;
+  color: #9b4141;
+}
+
+.staff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.staff-actions button {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.staff-actions .staff-deactivate {
+  color: #a23b35;
+}
+
+.staff-actions .staff-activate {
+  color: #28713a;
+}
+
+.staff-alert,
+.staff-empty {
+  padding: 13px 15px;
+  border-radius: 8px;
+}
+
+.staff-alert-error {
+  background: #fff0ef;
+  color: #a52e2e;
+}
+
+.staff-alert-success {
+  background: #edf7ee;
+  color: #28713a;
+}
+
+.staff-empty {
+  color: #777;
+  text-align: center;
+  padding: 35px 12px;
+}
+
+@media (max-width: 900px) {
+  .staff-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .staff-heading {
+    align-items: flex-start;
+  }
+
+  .staff-stats {
+    gap: 9px;
+  }
+
+  .staff-stats article {
+    padding: 13px;
+  }
+
+  .staff-stats article strong {
+    font-size: 23px;
+  }
+
+  .staff-list-panel,
+  .staff-form {
+    padding: 14px;
+  }
+}
+
+========================================
+FILE: backend\src\main\java\com\khaidai\backend\controller\StaffController.java
+========================================
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.StaffResponse;
+import com.khaidai.backend.service.StaffService;
+
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/staff")
+@CrossOrigin(
+        originPatterns = {
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "http://192.168.*:*",
+                "http://10.*:*",
+                "http://172.*:*"
+        }
+)
+public class StaffController {
+
+    private final StaffService staffService;
+
+    public StaffController(StaffService staffService) {
+        this.staffService = staffService;
+    }
+
+    @GetMapping
+    public List<StaffResponse> getStaff(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey
+    ) {
+        return staffService.getStaff(adminKey);
+    }
+
+    @PostMapping
+    public StaffResponse createStaff(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.CreateStaffRequest request
+    ) {
+        return staffService.createStaff(request, adminKey);
+    }
+
+    @PatchMapping("/{id}")
+    public StaffResponse updateStaff(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.UpdateStaffRequest request
+    ) {
+        return staffService.updateStaff(id, request, adminKey);
+    }
+
+    @PutMapping("/{id}/credentials")
+    public StaffResponse setCredentials(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.SetCredentialsRequest request
+    ) {
+        return staffService.setCredentials(id, request, adminKey);
+    }
+
+    @PatchMapping("/{id}/active")
+    public StaffResponse setActive(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.ActiveRequest request
+    ) {
+        return staffService.setActive(id, request, adminKey);
+    }
+}
+
+========================================
+FILE: backend\src\main\java\com\khaidai\backend\service\StaffService.java
+========================================
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.StaffResponse;
+import com.khaidai.backend.entity.OrderStatus;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+@Service
+public class StaffService {
+
+    private static final List<OrderStatus> ACTIVE_ORDER_STATUSES =
+            List.of(OrderStatus.ACCEPTED, OrderStatus.PREPARING);
+
+    private final StaffRepository staffRepository;
+    private final OrderRepository orderRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
+
+    @Value("${khaidai.admin.api-key:}")
+    private String configuredAdminKey;
+
+    public StaffService(
+            StaffRepository staffRepository,
+            OrderRepository orderRepository
+    ) {
+        this.staffRepository = staffRepository;
+        this.orderRepository = orderRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffResponse> getStaff(String adminKey) {
+        validateAdminKey(adminKey);
+
+        return staffRepository.findAllByOrderByRoleAscNameAsc()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public StaffResponse createStaff(
+            StaffRequests.CreateStaffRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.name() == null ||
+                request.name().isBlank() ||
+                request.role() == null) {
+            throw badRequest("Staff name and role are required.");
+        }
+
+        String name = request.name().trim();
+
+        if (name.length() > 100) {
+            throw badRequest("Staff name cannot exceed 100 characters.");
+        }
+
+        StaffMember staff = new StaffMember(
+                name,
+                request.role(),
+                cleanPhone(request.phone())
+        );
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse updateStaff(
+            Long id,
+            StaffRequests.UpdateStaffRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.name() == null ||
+                request.name().isBlank()) {
+            throw badRequest("Staff name is required.");
+        }
+
+        StaffMember staff = findStaff(id);
+        String name = request.name().trim();
+
+        if (name.length() > 100) {
+            throw badRequest("Staff name cannot exceed 100 characters.");
+        }
+
+        staff.setName(name);
+        staff.setPhone(cleanPhone(request.phone()));
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setActive(
+            Long id,
+            StaffRequests.ActiveRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null || request.active() == null) {
+            throw badRequest("Active status is required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (!request.active() && staff.getRole() == StaffRole.CHEF) {
+            long activeOrders =
+                    orderRepository.countByAssignedChef_IdAndStatusIn(
+                            id, ACTIVE_ORDER_STATUSES
+                    );
+
+            if (activeOrders > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reassign or complete this chef's active orders first."
+                );
+            }
+        }
+
+        staff.setActive(request.active());
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setCredentials(
+            Long id,
+            StaffRequests.SetCredentialsRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null) {
+            throw badRequest("Username and password are required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (staff.getRole() != StaffRole.CHEF) {
+            throw badRequest("Only chefs can receive chef login credentials.");
+        }
+
+        String username = request.username().trim().toLowerCase(Locale.ROOT);
+        String password = request.password();
+
+        if (!username.matches("[a-z0-9._-]{3,50}")) {
+            throw badRequest(
+                    "Username must be 3-50 characters using letters, numbers, dots, underscores or hyphens."
+            );
+        }
+
+        if (password.length() < 5 || password.length() > 72) {
+            throw badRequest("Password must contain 5-72 characters.");
+        }
+
+        if (staffRepository.findByUsernameIgnoreCase(username)
+                .filter(existing -> !existing.getId().equals(id))
+                .isPresent()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username is already in use."
+            );
+        }
+
+        staff.setUsername(username);
+        staff.setPasswordHash(passwordEncoder.encode(password));
+
+        staffRepository.save(staff);
+
+        return toResponse(staff);
+    }
+
+    private StaffMember findStaff(Long id) {
+        return staffRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Staff member not found."
+                ));
+    }
+
+    private StaffResponse toResponse(StaffMember staff) {
+        long activeOrders = staff.getRole() == StaffRole.CHEF
+                ? orderRepository.countByAssignedChef_IdAndStatusIn(
+                        staff.getId(), ACTIVE_ORDER_STATUSES
+                )
+                : 0;
+
+        return new StaffResponse(
+                staff.getId(),
+                staff.getName(),
+                staff.getRole(),
+                staff.getPhone(),
+                staff.isActive(),
+                activeOrders,
+                staff.getCreatedAt(),
+                staff.getUpdatedAt()
+        );
+    }
+
+    private String cleanPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+
+        String value = phone.trim();
+
+        if (value.length() > 30) {
+            throw badRequest("Phone cannot exceed 30 characters.");
+        }
+
+        return value;
+    }
+
+    private void validateAdminKey(String provided) {
+        if (configuredAdminKey == null || configuredAdminKey.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Admin API key is not configured."
+            );
+        }
+
+        if (provided == null || !MessageDigest.isEqual(
+                configuredAdminKey.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8)
+        )) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid admin API key."
+            );
+        }
+    }
+
+    private ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, message
+        );
+    }
+}
+
+========================================
+FILE: backend\src\main\java\com\khaidai\backend\dto\StaffResponse.java
+========================================
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.StaffRole;
+import java.time.Instant;
+
+public record StaffResponse(
+        Long id,
+        String name,
+        StaffRole role,
+        String phone,
+        boolean active,
+        long activeOrderCount,
+        Instant createdAt,
+        Instant updatedAt
+) {
+}
+
+========================================
+FILE: backend\src\main\java\com\khaidai\backend\dto\StaffRequests.java
+========================================
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.StaffRole;
+
+public final class StaffRequests {
+
+    private StaffRequests() {
+    }
+
+    public record CreateStaffRequest(
+            String name,
+            StaffRole role,
+            String phone
+    ) {
+    }
+
+    public record UpdateStaffRequest(
+            String name,
+            String phone
+    ) {
+    }
+
+    public record ActiveRequest(Boolean active) {
+    }
+
+    public record SetCredentialsRequest(
+            String username,
+            String password
+    ) {
+    }
+
+    public record AssignChefRequest(Long chefId) {
+    }
+}
+
+========================================
+FILE: backend\src\main\java\com\khaidai\backend\entity\StaffMember.java
+========================================
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "staff_members")
+public class StaffMember {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StaffRole role;
+
+    @Column(length = 30)
+    private String phone;
+
+    @Column(name = "username", unique = true, length = 50)
+    private String username;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected StaffMember() {
+    }
+
+    public StaffMember(String name, StaffRole role, String phone) {
+        this.name = name;
+        this.role = role;
+        this.phone = phone;
+        this.active = true;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public StaffRole getRole() { return role; }
+    public String getPhone() { return phone; }
+    public String getUsername() { return username; }
+    public String getPasswordHash() { return passwordHash; }
+    public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+
+    public void setName(String name) { this.name = name; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public void setUsername(String username) { this.username = username; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setActive(boolean active) { this.active = active; }
+}
