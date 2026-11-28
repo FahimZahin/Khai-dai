@@ -21,6 +21,12 @@ public class StaffMember {
     @Column(length = 30)
     private String phone;
 
+    @Column(name = "username", unique = true, length = 50)
+    private String username;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -56,11 +62,15 @@ public class StaffMember {
     public String getName() { return name; }
     public StaffRole getRole() { return role; }
     public String getPhone() { return phone; }
+    public String getUsername() { return username; }
+    public String getPasswordHash() { return passwordHash; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
     public void setName(String name) { this.name = name; }
     public void setPhone(String phone) { this.phone = phone; }
+    public void setUsername(String username) { this.username = username; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public void setActive(boolean active) { this.active = active; }
 }

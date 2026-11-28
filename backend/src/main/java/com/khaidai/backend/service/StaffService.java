@@ -17,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import java.util.Locale;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 @Service
 public class StaffService {
@@ -26,6 +28,8 @@ public class StaffService {
 
     private final StaffRepository staffRepository;
     private final OrderRepository orderRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
 
     @Value("${khaidai.admin.api-key:}")
     private String configuredAdminKey;
@@ -135,6 +139,56 @@ public class StaffService {
         staff.setActive(request.active());
 
         return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setCredentials(
+            Long id,
+            StaffRequests.SetCredentialsRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null) {
+            throw badRequest("Username and password are required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (staff.getRole() != StaffRole.CHEF) {
+            throw badRequest("Only chefs can receive chef login credentials.");
+        }
+
+        String username = request.username().trim().toLowerCase(Locale.ROOT);
+        String password = request.password();
+
+        if (!username.matches("[a-z0-9._-]{3,50}")) {
+            throw badRequest(
+                    "Username must be 3-50 characters using letters, numbers, dots, underscores or hyphens."
+            );
+        }
+
+        if (password.length() < 10 || password.length() > 72) {
+            throw badRequest("Password must contain 10-72 characters.");
+        }
+
+        if (staffRepository.findByUsernameIgnoreCase(username)
+                .filter(existing -> !existing.getId().equals(id))
+                .isPresent()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username is already in use."
+            );
+        }
+
+        staff.setUsername(username);
+        staff.setPasswordHash(passwordEncoder.encode(password));
+
+        staffRepository.save(staff);
+
+        return toResponse(staff);
     }
 
     private StaffMember findStaff(Long id) {

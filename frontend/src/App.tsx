@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import "./App.css";
 import ManagerDashboard from "./ManagerDashboard";
+import ChefPortal from "./ChefPortal";
 
 import AdminQrPage from "./AdminQrPage";
 import OrderTracking from "./OrderTracking";
@@ -2427,6 +2428,11 @@ orderNumber = confirmedOrderNumber;
 
 
 function App() {
+
+  // Chef portal
+  if (window.location.pathname === "/chef") {
+    return <ChefPortal />;
+  }
 
   // Restaurant manager dashboard
   if (window.location.pathname === "/admin/orders") {

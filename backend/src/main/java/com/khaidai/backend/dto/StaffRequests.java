@@ -23,6 +23,12 @@ public final class StaffRequests {
     public record ActiveRequest(Boolean active) {
     }
 
+    public record SetCredentialsRequest(
+            String username,
+            String password
+    ) {
+    }
+
     public record AssignChefRequest(Long chefId) {
     }
 }

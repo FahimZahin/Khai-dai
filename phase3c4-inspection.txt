@@ -1,0 +1,4558 @@
+
+================================================
+FILE: frontend\src\StaffManagement.tsx
+================================================
+import { useCallback, useEffect, useState } from "react";
+import "./StaffManagement.css";
+
+type StaffRole = "CHEF" | "WAITER";
+
+type Staff = {
+  id: number;
+  name: string;
+  role: StaffRole;
+  phone: string | null;
+  active: boolean;
+  activeOrderCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const API =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+async function readError(response: Response) {
+  const body = await response.text();
+
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Request failed (${response.status})`;
+  } catch {
+    return body || `Request failed (${response.status})`;
+  }
+}
+
+export default function StaffManagement({
+  adminKey,
+}: {
+  adminKey: string;
+}) {
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [role, setRole] = useState<StaffRole>("CHEF");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<"ALL" | StaffRole>("ALL");
+
+  const headers = {
+    "X-Admin-Key": adminKey,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  const loadStaff = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API}/api/admin/staff`, {
+        headers,
+        cache: "no-store",
+      });
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      const data: Staff[] = await response.json();
+      if (!Array.isArray(data)) throw new Error("Invalid staff response.");
+
+      setStaff(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load staff.");
+    } finally {
+      setLoading(false);
+    }
+  }, [adminKey]);
+
+  useEffect(() => {
+    void loadStaff();
+  }, [loadStaff]);
+
+  const resetForm = () => {
+    setName("");
+    setPhone("");
+    setRole("CHEF");
+    setEditingId(null);
+  };
+
+  const submitStaff = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!name.trim()) {
+      setError("Enter a staff name.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const editing = editingId !== null;
+
+      const response = await fetch(
+        editing
+          ? `${API}/api/admin/staff/${editingId}`
+          : `${API}/api/admin/staff`,
+        {
+          method: editing ? "PATCH" : "POST",
+          headers,
+          body: JSON.stringify({
+            name: name.trim(),
+            ...(editing ? {} : { role }),
+            phone: phone.trim() || null,
+          }),
+        }
+      );
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      resetForm();
+      await loadStaff();
+
+      setSuccess(editing ? "Staff member updated." : "Staff member added.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save staff.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editStaff = (member: Staff) => {
+    setEditingId(member.id);
+    setName(member.name);
+    setPhone(member.phone ?? "");
+    setRole(member.role);
+    setError("");
+    setSuccess("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const toggleActive = async (member: Staff) => {
+    setError("");
+    setSuccess("");
+
+    const action = member.active ? "deactivate" : "activate";
+
+    if (!window.confirm(`${action} ${member.name}?`)) return;
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/staff/${member.id}/active`,
+        {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ active: !member.active }),
+        }
+      );
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      await loadStaff();
+      setSuccess(`${member.name} ${action}d successfully.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update staff.");
+    }
+  };
+
+  const chefs = staff.filter((s) => s.role === "CHEF");
+  const waiters = staff.filter((s) => s.role === "WAITER");
+  const activeChefs = chefs.filter((s) => s.active).length;
+  const activeWaiters = waiters.filter((s) => s.active).length;
+
+  const filteredStaff = staff.filter(
+    (s) => filter === "ALL" || s.role === filter
+  );
+
+  return (
+    <section className="staff-page">
+      <header className="staff-heading">
+        <div>
+          <span className="staff-eyebrow">RESTAURANT OPERATIONS</span>
+          <h2>Staff Management</h2>
+          <p>Manage your kitchen and restaurant team.</p>
+        </div>
+
+        <button className="staff-refresh" onClick={() => void loadStaff()}>
+          ↻ Refresh
+        </button>
+      </header>
+
+      <div className="staff-stats">
+        <article>
+          <span>Total staff</span>
+          <strong>{staff.length}</strong>
+        </article>
+        <article>
+          <span>Active chefs</span>
+          <strong>{activeChefs}</strong>
+        </article>
+        <article>
+          <span>Active waiters</span>
+          <strong>{activeWaiters}</strong>
+        </article>
+        <article>
+          <span>Active chef orders</span>
+          <strong>
+            {chefs.reduce((sum, chef) => sum + chef.activeOrderCount, 0)}
+          </strong>
+        </article>
+      </div>
+
+      {error && <div className="staff-alert staff-alert-error">{error}</div>}
+      {success && <div className="staff-alert staff-alert-success">{success}</div>}
+
+      <div className="staff-layout">
+        <form className="staff-form" onSubmit={submitStaff}>
+          <h3>{editingId !== null ? "Edit staff member" : "Add staff member"}</h3>
+
+          <label htmlFor="staff-name">Full name</label>
+          <input
+            id="staff-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Enter full name"
+            maxLength={100}
+            required
+          />
+
+          <label htmlFor="staff-phone">Phone number</label>
+          <input
+            id="staff-phone"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Optional phone number"
+            maxLength={30}
+          />
+
+          {editingId === null && (
+            <>
+              <label htmlFor="staff-role">Staff role</label>
+              <select
+                id="staff-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as StaffRole)}
+              >
+                <option value="CHEF">Chef</option>
+                <option value="WAITER">Waiter</option>
+              </select>
+            </>
+          )}
+
+          <button className="staff-submit" type="submit" disabled={saving}>
+            {saving
+              ? "Saving..."
+              : editingId !== null
+                ? "Save changes"
+                : "Add staff member"}
+          </button>
+
+          {editingId !== null && (
+            <button
+              type="button"
+              className="staff-cancel"
+              onClick={resetForm}
+            >
+              Cancel editing
+            </button>
+          )}
+        </form>
+
+        <div className="staff-list-panel">
+          <div className="staff-list-heading">
+            <div>
+              <h3>Restaurant team</h3>
+              <p>{staff.length} registered staff members</p>
+            </div>
+
+            <select
+              aria-label="Filter staff"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as typeof filter)}
+            >
+              <option value="ALL">All staff</option>
+              <option value="CHEF">Chefs</option>
+              <option value="WAITER">Waiters</option>
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="staff-empty">Loading staff...</div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="staff-empty">No staff members found.</div>
+          ) : (
+            <div className="staff-table-wrap">
+              <table className="staff-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Workload</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredStaff.map((member) => (
+                    <tr key={member.id}>
+                      <td>
+                        <strong>{member.name}</strong>
+                        <small>{member.phone || "No phone added"}</small>
+                      </td>
+                      <td>
+                        <span className={`staff-role staff-role-${member.role.toLowerCase()}`}>
+                          {member.role}
+                        </span>
+                      </td>
+                      <td>
+                        {member.role === "CHEF"
+                          ? `${member.activeOrderCount} active orders`
+                          : "—"}
+                      </td>
+                      <td>
+                        <span className={member.active ? "staff-status-active" : "staff-status-inactive"}>
+                          {member.active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="staff-actions">
+                          <button onClick={() => editStaff(member)}>Edit</button>
+                          <button
+                            className={member.active ? "staff-deactivate" : "staff-activate"}
+                            onClick={() => void toggleActive(member)}
+                          >
+                            {member.active ? "Deactivate" : "Activate"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+================================================
+FILE: frontend\src\StaffManagement.css
+================================================
+.staff-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 8px 0 40px;
+  color: #242424;
+}
+
+.staff-heading,
+.staff-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.staff-heading h2 {
+  margin: 7px 0;
+  font-size: 28px;
+}
+
+.staff-heading p,
+.staff-list-heading p {
+  margin: 0;
+  color: #777;
+}
+
+.staff-eyebrow {
+  color: #a36d35;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.staff-refresh,
+.staff-actions button {
+  border: 1px solid #dedbd5;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.staff-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.staff-stats article {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.staff-stats article span {
+  color: #777;
+  font-size: 13px;
+}
+
+.staff-stats article strong {
+  font-size: 28px;
+}
+
+.staff-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.staff-form,
+.staff-list-panel {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.staff-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.staff-form h3,
+.staff-list-heading h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.staff-form label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.staff-form input,
+.staff-form select,
+.staff-list-heading select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  padding: 11px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+}
+
+.staff-submit,
+.staff-cancel {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 700;
+  margin-top: 7px;
+}
+
+.staff-submit {
+  background: #242424;
+  color: #fff;
+}
+
+.staff-submit:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.staff-cancel {
+  background: #eee;
+  color: #333;
+}
+
+.staff-list-heading {
+  margin-bottom: 18px;
+}
+
+.staff-list-heading select {
+  width: auto;
+}
+
+.staff-table-wrap {
+  overflow-x: auto;
+}
+
+.staff-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #eee;
+  white-space: nowrap;
+}
+
+.staff-table th {
+  color: #777;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.staff-table td:first-child {
+  white-space: normal;
+  min-width: 125px;
+}
+
+.staff-table td small {
+  display: block;
+  color: #888;
+  margin-top: 4px;
+}
+
+.staff-role,
+.staff-status-active,
+.staff-status-inactive {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.staff-role-chef {
+  background: #f2e9dc;
+  color: #805323;
+}
+
+.staff-role-waiter {
+  background: #e8edf4;
+  color: #385574;
+}
+
+.staff-status-active {
+  background: #e7f3e9;
+  color: #28713a;
+}
+
+.staff-status-inactive {
+  background: #f2e8e8;
+  color: #9b4141;
+}
+
+.staff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.staff-actions button {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.staff-actions .staff-deactivate {
+  color: #a23b35;
+}
+
+.staff-actions .staff-activate {
+  color: #28713a;
+}
+
+.staff-alert,
+.staff-empty {
+  padding: 13px 15px;
+  border-radius: 8px;
+}
+
+.staff-alert-error {
+  background: #fff0ef;
+  color: #a52e2e;
+}
+
+.staff-alert-success {
+  background: #edf7ee;
+  color: #28713a;
+}
+
+.staff-empty {
+  color: #777;
+  text-align: center;
+  padding: 35px 12px;
+}
+
+@media (max-width: 900px) {
+  .staff-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .staff-heading {
+    align-items: flex-start;
+  }
+
+  .staff-stats {
+    gap: 9px;
+  }
+
+  .staff-stats article {
+    padding: 13px;
+  }
+
+  .staff-stats article strong {
+    font-size: 23px;
+  }
+
+  .staff-list-panel,
+  .staff-form {
+    padding: 14px;
+  }
+}
+
+================================================
+FILE: frontend\src\ManagerDashboard.tsx
+================================================
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+
+import "./ManagerDashboard.css";
+import SalesAnalytics from "./SalesAnalytics";
+import InventoryManagement from "./InventoryManagement";
+import RecipeManagement from "./RecipeManagement";
+import PurchaseOrderManagement from "./PurchaseOrderManagement";
+import KitchenDisplay from "./KitchenDisplay";
+import StaffManagement from "./StaffManagement";
+
+type OrderStatus =
+  | "AWAITING_PAYMENT"
+  | "PENDING"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "PREPARING"
+  | "READY"
+  | "SERVED"
+  | "CANCELLED";
+
+type ManagerOrder = {
+  id: number;
+  orderNumber: string;
+  tableNumber: number;
+  status: OrderStatus;
+  totalAmount: number;
+  totalPreparationWorkMinutes: number;
+  customerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  transactionId: string | null;
+  paymentAmount: number | string | null;
+  paymentCurrency: string | null;
+  paidAt: string | null;
+  items: {
+    foodId: number;
+    foodName: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    spiceLevel: string;
+    preparationTimeMinutes: number;
+    selectedAddons: {
+      name: string;
+      price: number;
+    }[];
+  }[];
+};
+
+type OrderFilter = "ALL" | OrderStatus;
+
+const API_BASE_URL =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+const POLLING_INTERVAL = 12000;
+
+async function getErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+
+  if (!body) {
+    return `Server error: ${response.status}`;
+  }
+
+  try {
+    const data = JSON.parse(body);
+
+    return (
+      data.message ||
+      data.error ||
+      `Server error: ${response.status}`
+    );
+  } catch {
+    return body;
+  }
+}
+
+function formatMoney(amount: number): string {
+  return `৳${Number(amount).toFixed(2)}`;
+}
+
+function formatDate(date: string): string {
+  return new Date(date).toLocaleString("en-BD", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function getNextAction(status: OrderStatus) {
+  switch (status) {
+    case "PENDING":
+      return {
+        label: "Accept order",
+        nextStatus: "ACCEPTED" as OrderStatus,
+      };
+
+    case "ACCEPTED":
+      return {
+        label: "Start preparing",
+        nextStatus: "PREPARING" as OrderStatus,
+      };
+
+    case "PREPARING":
+      return {
+        label: "Mark as ready",
+        nextStatus: "READY" as OrderStatus,
+      };
+
+    case "READY":
+      return {
+        label: "Mark as served",
+        nextStatus: "SERVED" as OrderStatus,
+      };
+
+    default:
+      return null;
+  }
+}
+
+export default function ManagerDashboard() {
+  const [adminKeyInput, setAdminKeyInput] = useState("");
+  const [adminKey, setAdminKey] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
+  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF">("ORDERS");
+
+  const [orders, setOrders] = useState<ManagerOrder[]>([]);
+
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [updatingOrder, setUpdatingOrder] = useState("");
+
+  const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const [notificationsEnabled, setNotificationsEnabled] =
+  useState(false);
+
+const knownOrderIds = useRef<Set<number> | null>(null);
+
+  const [filter, setFilter] = useState<OrderFilter>("ALL");
+
+  // ==========================================
+  // LOAD ORDERS
+  // ==========================================
+
+  const fetchOrders = useCallback(async (key: string) => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/admin/orders`,
+      {
+        method: "GET",
+        headers: {
+          "X-Admin-Key": key,
+        },
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response));
+    }
+
+    const data: ManagerOrder[] = await response.json();
+
+if (!Array.isArray(data)) {
+  throw new Error("Invalid order data received from server.");
+}
+
+// First load: remember existing orders without alerting.
+if (knownOrderIds.current === null) {
+
+  knownOrderIds.current = new Set(
+    data.map((order) => order.id)
+  );
+
+} else {
+
+  // Find newly arrived pending orders.
+  const newOrders = data.filter(
+    (order) =>
+      order.status === "PENDING" &&
+      !knownOrderIds.current!.has(order.id)
+  );
+
+  // Remember all orders to prevent duplicate notifications.
+  data.forEach((order) => {
+    knownOrderIds.current!.add(order.id);
+  });
+
+  // Notify manager about new orders.
+  if (
+    notificationsEnabled &&
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
+
+    newOrders.forEach((order) => {
+
+      new Notification("New Khai-Dai Order!", {
+        body:
+          `Table ${order.tableNumber} | ` +
+          `${order.orderNumber} | ` +
+          `${formatMoney(order.totalAmount)}`,
+        tag: `khaidai-order-${order.id}`,
+      });
+
+    });
+
+  }
+}
+
+setOrders(data);
+    setLastUpdated(new Date());
+    setError("");
+  }, [notificationsEnabled]);
+
+  // ==========================================
+  // ADMIN LOGIN
+  // ==========================================
+
+  const handleLogin = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    const key = adminKeyInput.trim();
+
+    if (!key) {
+      setError("Please enter your administrator key.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      await fetchOrders(key);
+
+      setAdminKey(key);
+      setAuthenticated(true);
+      setAdminKeyInput("");
+
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to access manager dashboard."
+      );
+
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ==========================================
+// ENABLE BROWSER NOTIFICATIONS
+// ==========================================
+
+const enableNotifications = async () => {
+
+  if (!("Notification" in window)) {
+    setError(
+      "Your browser does not support notifications."
+    );
+    return;
+  }
+
+  if (Notification.permission === "denied") {
+    setError(
+      "Notifications are blocked. Allow them in your browser site settings."
+    );
+    return;
+  }
+
+  try {
+
+    const permission = await Notification.requestPermission();
+
+    if (permission === "granted") {
+
+      setNotificationsEnabled(true);
+      setError("");
+
+    } else {
+
+      setError(
+        "Please allow browser notifications to receive new-order alerts."
+      );
+
+    }
+
+  } catch {
+
+    setError("Unable to enable browser notifications.");
+
+  }
+};
+
+  // ==========================================
+  // AUTOMATIC ORDER REFRESH
+  // ==========================================
+
+  useEffect(() => {
+    if (!authenticated || !adminKey) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      fetchOrders(adminKey).catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to refresh orders."
+        );
+      });
+    }, POLLING_INTERVAL);
+
+    return () => window.clearInterval(interval);
+
+  }, [authenticated, adminKey, fetchOrders]);
+
+  // ==========================================
+  // MANUAL REFRESH
+  // ==========================================
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+
+    try {
+      await fetchOrders(adminKey);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to refresh orders."
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  // ==========================================
+  // UPDATE ORDER STATUS
+  // ==========================================
+
+  const updateStatus = async (
+    orderNumber: string,
+    status: OrderStatus
+  ) => {
+    setUpdatingOrder(orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/orders/${encodeURIComponent(orderNumber)}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": adminKey,
+          },
+          body: JSON.stringify({
+            status,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      await fetchOrders(adminKey);
+
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update order."
+      );
+
+    } finally {
+      setUpdatingOrder("");
+    }
+  };
+
+  // ==========================================
+  // CANCEL ORDER AND RESTORE INVENTORY
+  // ==========================================
+
+  const cancelOrder = async (orderNumber: string) => {
+
+    const confirmed = window.confirm(
+      "Cancel this order? If ingredients were deducted, stock will be restored automatically."
+    );
+
+    if (!confirmed) return;
+
+    await updateStatus(orderNumber, "CANCELLED");
+  };
+
+  // ==========================================
+  // MARK CASH PAYMENT AS PAID
+  // ==========================================
+
+  const markCashAsPaid = async (orderNumber: string) => {
+
+    const confirmed = window.confirm(
+      "Confirm that cash payment has been received?"
+    );
+
+    if (!confirmed) return;
+
+    setUpdatingOrder(orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/orders/${encodeURIComponent(orderNumber)}/cash-payment`,
+        {
+          method: "PATCH",
+          headers: {
+            "X-Admin-Key": adminKey,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      await fetchOrders(adminKey);
+
+    } catch (err) {
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to record cash payment."
+      );
+
+    } finally {
+
+      setUpdatingOrder("");
+
+    }
+  };
+
+  // ==========================================
+  // REJECT ORDER
+  // ==========================================
+
+  const rejectOrder = async (orderNumber: string) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to reject this order?"
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    await updateStatus(orderNumber, "REJECTED");
+  };
+
+  // ==========================================
+  // LOGOUT
+  // ==========================================
+
+  const logout = () => {
+    setAdminKey("");
+    setAdminKeyInput("");
+    setAuthenticated(false);
+    setActiveView("ORDERS");
+    setOrders([]);
+    setFilter("ALL");
+    setError("");
+    setLastUpdated(null);
+  };
+
+  // ==========================================
+  // DASHBOARD STATISTICS
+  // ==========================================
+
+  const pendingCount = orders.filter(
+    (order) => order.status === "PENDING"
+  ).length;
+
+  const preparingCount = orders.filter(
+    (order) => order.status === "PREPARING"
+  ).length;
+
+  const readyCount = orders.filter(
+    (order) => order.status === "READY"
+  ).length;
+
+  const totalRevenue = orders
+    .filter((order) => order.paymentStatus === "PAID")
+    .reduce(
+      (total, order) =>
+        total + Number(order.paymentAmount ?? 0),
+      0
+    );
+
+  // ==========================================
+  // FILTER ORDERS
+  // ==========================================
+
+  const filteredOrders = useMemo(() => {
+    if (filter === "ALL") {
+      return orders;
+    }
+
+    return orders.filter(
+      (order) => order.status === filter
+    );
+  }, [orders, filter]);
+
+  // ==========================================
+  // LOGIN SCREEN
+  // ==========================================
+
+  if (!authenticated) {
+    return (
+      <main className="manager-login-page">
+
+        <section className="manager-login-card">
+
+          <div className="manager-brand">
+            KHAI<span>-</span>DAI
+          </div>
+
+          <span className="manager-eyebrow">
+            RESTAURANT MANAGEMENT
+          </span>
+
+          <h1>Manager Login</h1>
+
+          <p>
+            Sign in to manage incoming restaurant orders.
+          </p>
+
+          <form onSubmit={handleLogin}>
+
+            <label htmlFor="manager-key">
+              Administrator key
+            </label>
+
+            <input
+              id="manager-key"
+              type="password"
+              value={adminKeyInput}
+              onChange={(event) =>
+                setAdminKeyInput(event.target.value)
+              }
+              placeholder="Enter your admin key"
+              autoComplete="off"
+              required
+            />
+
+            {error && (
+              <div className="manager-error">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="manager-primary-button"
+            >
+              {loading ? "Signing in..." : "Open Dashboard"}
+            </button>
+
+          </form>
+
+          <a href="/" className="manager-back-link">
+            Back to restaurant
+          </a>
+
+        </section>
+
+      </main>
+    );
+  }
+
+  // ==========================================
+  // MAIN DASHBOARD
+  // ==========================================
+
+  return (
+    <main className="manager-page">
+
+      <header className="manager-header">
+
+        <div>
+          <div className="manager-brand">
+            KHAI<span>-</span>DAI
+          </div>
+
+          <span className="manager-eyebrow">
+            RESTAURANT MANAGEMENT
+          </span>
+
+          <h1>
+            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Sales Analytics" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
+          </h1>
+
+          <p>
+            {activeView === "KITCHEN" ? "Monitor live kitchen tickets and preparation." : activeView === "ANALYTICS" ? "Review revenue, payments and restaurant performance." : activeView === "INVENTORY" ? "Manage ingredients, stock and reorder levels." : activeView === "RECIPES" ? "Manage menu recipes and ingredient quantities." : activeView === "PURCHASING" ? "Manage suppliers, purchase orders and stock receipts." : "Manage customer orders and kitchen preparation."}
+          </p>
+        </div>
+
+        <div className="manager-header-actions">
+
+          <button
+  onClick={enableNotifications}
+  disabled={notificationsEnabled}
+  className="manager-refresh-button"
+>
+  {notificationsEnabled
+    ? "✓ Alerts enabled"
+    : "🔔 Enable alerts"}
+</button>
+
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="manager-refresh-button"
+          >
+            {refreshing ? "Refreshing..." : "↻ Refresh"}
+          </button>
+
+          <button
+            onClick={() => setActiveView("ORDERS")}
+            className="manager-link-button"
+          >
+            Orders
+          </button>
+
+          <button
+            onClick={() => setActiveView("KITCHEN")}
+            className="manager-link-button"
+          >
+            Kitchen Display
+          </button>
+
+          <button
+            onClick={() => setActiveView("ANALYTICS")}
+            className="manager-link-button"
+          >
+            Sales Analytics
+          </button>
+
+          <button
+            onClick={() => setActiveView("INVENTORY")}
+            className="manager-link-button"
+          >
+            Inventory
+          </button>
+
+          <button
+            onClick={() => setActiveView("RECIPES")}
+            className="manager-link-button"
+          >
+            Recipes
+          </button>
+
+          <button
+            onClick={() => setActiveView("PURCHASING")}
+            className="manager-link-button"
+          >
+            Purchase Orders
+          </button>
+
+          <button
+            onClick={() => setActiveView("STAFF")}
+            className="manager-link-button"
+          >
+            Staff Management
+          </button>
+
+          <a href="/admin/qr" className="manager-link-button">
+            QR Management
+          </a>
+
+          <button
+            onClick={logout}
+            className="manager-logout-button"
+          >
+            Logout
+          </button>
+
+        </div>
+
+      </header>
+
+      {error && (
+        <div className="manager-error manager-dashboard-error">
+          {error}
+        </div>
+      )}
+
+      {activeView === "STAFF" ? (
+        <StaffManagement adminKey={adminKey} />
+      ) : activeView === "KITCHEN" ? (
+        <KitchenDisplay adminKey={adminKey} />
+      ) : activeView === "ANALYTICS" ? (
+        <SalesAnalytics adminKey={adminKey} />
+      ) : activeView === "INVENTORY" ? (
+        <InventoryManagement
+          adminKey={adminKey}
+          notificationsEnabled={notificationsEnabled}
+        />
+      ) : activeView === "RECIPES" ? (
+        <RecipeManagement adminKey={adminKey} />
+      ) : activeView === "PURCHASING" ? (
+        <PurchaseOrderManagement adminKey={adminKey} />
+      ) : (
+        <>
+      {/* STATISTICS */}
+
+      <section className="manager-stats">
+
+        <article className="manager-stat-card">
+          <span>Total orders</span>
+          <strong>{orders.length}</strong>
+        </article>
+
+        <article className="manager-stat-card pending-stat">
+          <span>Pending orders</span>
+          <strong>{pendingCount}</strong>
+        </article>
+
+        <article className="manager-stat-card preparing-stat">
+          <span>Preparing</span>
+          <strong>{preparingCount}</strong>
+        </article>
+
+        <article className="manager-stat-card ready-stat">
+          <span>Ready to serve</span>
+          <strong>{readyCount}</strong>
+        </article>
+
+        <article className="manager-stat-card revenue-stat">
+          <span>Accepted order value</span>
+          <strong>{formatMoney(totalRevenue)}</strong>
+        </article>
+
+      </section>
+
+      {/* ORDER MANAGEMENT */}
+
+      <section className="manager-orders-section">
+
+        <div className="manager-orders-heading">
+
+          <div>
+            <span className="manager-eyebrow">
+              LIVE RESTAURANT ORDERS
+            </span>
+
+            <h2>Customer orders</h2>
+          </div>
+
+          <div className="manager-last-updated">
+            {lastUpdated
+              ? `Updated ${lastUpdated.toLocaleTimeString()}`
+              : "Waiting for orders"}
+          </div>
+
+        </div>
+
+        {/* FILTERS */}
+
+        <div className="manager-filters">
+
+          {(
+            [
+              "ALL",
+              "PENDING",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "SERVED",
+              "REJECTED",
+              "CANCELLED",
+            ] as OrderFilter[]
+          ).map((status) => (
+
+            <button
+              key={status}
+              className={
+                filter === status
+                  ? "manager-filter active"
+                  : "manager-filter"
+              }
+              onClick={() => setFilter(status)}
+            >
+              {status === "ALL"
+                ? "All orders"
+                : status.replace("_", " ")}
+            </button>
+
+          ))}
+
+        </div>
+
+        {/* ORDER CARDS */}
+
+        {filteredOrders.length === 0 ? (
+
+          <div className="manager-empty-state">
+            <span>🍽️</span>
+
+            <h3>No orders found</h3>
+
+            <p>
+              {filter === "ALL"
+                ? "New customer orders will appear here automatically."
+                : `There are currently no ${filter.toLowerCase()} orders.`}
+            </p>
+          </div>
+
+        ) : (
+
+          <div className="manager-order-list">
+
+            {filteredOrders.map((order) => {
+
+              const nextAction = getNextAction(order.status);
+
+              const isUpdating =
+                updatingOrder === order.orderNumber;
+
+              return (
+
+                <article
+                  className="manager-order-card"
+                  key={order.id}
+                >
+
+                  {/* ORDER HEADER */}
+
+                  <div className="manager-order-top">
+
+                    <div>
+                      <span className="manager-order-number">
+                        {order.orderNumber}
+                      </span>
+
+                      <h3>
+                        Table {order.tableNumber}
+                      </h3>
+
+                      <span className="manager-order-date">
+                        {formatDate(order.createdAt)}
+                      </span>
+                    </div>
+
+                    <span
+                      className={`manager-status status-${order.status.toLowerCase()}`}
+                    >
+                      {order.status.replace("_", " ")}
+                    </span>
+
+                  </div>
+
+                  {/* PAYMENT DETAILS */}
+
+                  <div className="manager-payment-panel">
+
+                    <div className="manager-payment-heading">
+                      <strong>PAYMENT DETAILS</strong>
+
+                      <span className={`manager-payment-badge payment-status-${order.paymentStatus.toLowerCase()}`}>
+                        {order.paymentStatus === "CASH_DUE"
+                          ? "CASH DUE"
+                          : order.paymentStatus.replace("_", " ")}
+                      </span>
+                    </div>
+
+                    <div className="manager-payment-grid">
+
+                      <div>
+                        <span>Payment method</span>
+                        <strong>
+                          {order.paymentMethod === "SSLCOMMERZ"
+                            ? "SSLCommerz"
+                            : "Cash"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Payment amount</span>
+                        <strong>
+                          {order.paymentAmount != null
+                            ? `${formatMoney(Number(order.paymentAmount))} ${order.paymentCurrency || "BDT"}`
+                            : "Not received"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Transaction ID</span>
+                        <strong>
+                          {order.transactionId || "Not applicable"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Payment date</span>
+                        <strong>
+                          {order.paidAt
+                            ? formatDate(order.paidAt)
+                            : "Not paid yet"}
+                        </strong>
+                      </div>
+
+                    </div>
+
+                    {order.paymentMethod === "CASH" &&
+                      order.paymentStatus === "CASH_DUE" && (
+
+                      <button
+                        className="manager-cash-paid-button"
+                        disabled={isUpdating}
+                        onClick={() => markCashAsPaid(order.orderNumber)}
+                      >
+                        {isUpdating
+                          ? "Updating..."
+                          : "Mark cash as paid"}
+                      </button>
+
+                    )}
+
+                  </div>
+
+                  {/* ORDER ITEMS */}
+
+                  <div className="manager-items">
+
+                    {order.items.map((item, index) => (
+
+                      <div
+                        className="manager-item"
+                        key={`${item.foodId}-${index}`}
+                      >
+
+                        <div className="manager-item-heading">
+
+                          <strong>
+                            {item.foodName}
+                          </strong>
+
+                          <span>
+                            × {item.quantity}
+                          </span>
+
+                        </div>
+
+                        <div className="manager-item-details">
+
+                          <span>
+                            Spice: {item.spiceLevel}
+                          </span>
+
+                          <span>
+                            Preparation: {item.preparationTimeMinutes} min
+                          </span>
+
+                        </div>
+
+                        {(item.selectedAddons ?? []).length > 0 && (
+
+                          <div className="manager-addons">
+
+                            <span>Add-ons:</span>
+
+                            {item.selectedAddons.map(
+                              (addon, addonIndex) => (
+
+                                <span key={addonIndex}>
+                                  {addon.name} (+{formatMoney(addon.price)})
+                                </span>
+
+                              )
+                            )}
+
+                          </div>
+
+                        )}
+
+                        <div className="manager-item-price">
+                          {formatMoney(item.lineTotal)}
+                        </div>
+
+                      </div>
+
+                    ))}
+
+                  </div>
+
+                  {/* CUSTOMER NOTE */}
+
+                  {order.customerNote && (
+
+                    <div className="manager-customer-note">
+                      <strong>Customer note:</strong>
+                      <p>{order.customerNote}</p>
+                    </div>
+
+                  )}
+
+                  {/* ORDER TOTAL */}
+
+                  <div className="manager-order-summary">
+
+                    <div>
+                      <span>Estimated preparation time</span>
+                      <strong>
+                        {order.totalPreparationWorkMinutes} min
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Order total</span>
+                      <strong>
+                        {formatMoney(order.totalAmount)}
+                      </strong>
+                    </div>
+
+                  </div>
+
+                  {/* ORDER ACTIONS */}
+
+                  {nextAction && (
+
+                    <div className="manager-order-actions">
+
+                      {order.status === "PENDING" && (
+
+                        <button
+                          className="manager-reject-button"
+                          disabled={isUpdating}
+                          onClick={() =>
+                            rejectOrder(order.orderNumber)
+                          }
+                        >
+                          Reject
+                        </button>
+
+                      )}
+
+                      {(order.status === "ACCEPTED" ||
+                        order.status === "PREPARING") && (
+                        <button
+                          className="manager-reject-button"
+                          disabled={isUpdating}
+                          onClick={() => cancelOrder(order.orderNumber)}
+                        >
+                          Cancel order
+                        </button>
+                      )}
+
+                      <button
+                        className="manager-primary-button"
+                        disabled={isUpdating}
+                        onClick={() =>
+                          updateStatus(
+                            order.orderNumber,
+                            nextAction.nextStatus
+                          )
+                        }
+                      >
+                        {isUpdating
+                          ? "Updating..."
+                          : nextAction.label}
+                      </button>
+
+                    </div>
+
+                  )}
+
+                </article>
+
+              );
+
+            })}
+
+          </div>
+
+        )}
+
+      </section>
+
+        </>
+      )}
+
+      <footer className="manager-footer">
+        Khai-Dai Restaurant Management System · Manager Dashboard
+      </footer>
+
+    </main>
+  );
+}
+
+
+================================================
+FILE: frontend\src\KitchenDisplay.tsx
+================================================
+import { useCallback, useEffect, useRef, useState } from "react";
+import "./KitchenDisplay.css";
+
+type KitchenOrder = {
+  id: number;
+  orderNumber: string;
+  tableNumber: number;
+  status: string;
+  assignedChefId?: number | null;
+  assignedChefName?: string | null;
+  createdAt: string;
+  customerNote: string | null;
+  totalPreparationWorkMinutes: number;
+  items: {
+    foodId: number;
+    foodName: string;
+    quantity: number;
+    spiceLevel: string;
+    preparationTimeMinutes: number;
+    selectedAddons?: {
+      name: string;
+      price: number | string;
+    }[];
+  }[];
+};
+
+type KitchenStaff = {
+  id: number;
+  name: string;
+  role: "CHEF" | "WAITER";
+  active: boolean;
+  activeOrderCount: number;
+};
+
+type LaneStatus = "ACCEPTED" | "PREPARING" | "READY";
+
+const API =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+const LANES: {
+  status: LaneStatus;
+  title: string;
+  description: string;
+}[] = [
+  {
+    status: "ACCEPTED",
+    title: "New Tickets",
+    description: "Waiting for preparation",
+  },
+  {
+    status: "PREPARING",
+    title: "Preparing",
+    description: "Currently being prepared",
+  },
+  {
+    status: "READY",
+    title: "Ready to Serve",
+    description: "Waiting for waiter collection",
+  },
+];
+
+async function errorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+
+  if (!body) return `Server error: ${response.status}`;
+
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Server error: ${response.status}`;
+  } catch {
+    return body;
+  }
+}
+
+function formatTime(value: string): string {
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? "Unavailable"
+    : date.toLocaleTimeString("en-BD", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+}
+
+function orderAge(value: string): string {
+  const created = new Date(value).getTime();
+
+  if (!Number.isFinite(created)) return "";
+
+  const minutes = Math.max(
+    0,
+    Math.floor((Date.now() - created) / 60000)
+  );
+
+  return minutes === 0 ? "Just now" : `${minutes} min ago`;
+}
+
+export default function KitchenDisplay({
+  adminKey,
+}: {
+  adminKey: string;
+}) {
+  const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [chefs, setChefs] = useState<KitchenStaff[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busyOrder, setBusyOrder] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const requestInProgress = useRef(false);
+
+  // ==========================================
+  // FETCH ORDERS
+  // ==========================================
+
+  const loadOrders = useCallback(async () => {
+    if (!adminKey || requestInProgress.current) return;
+
+    requestInProgress.current = true;
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/orders`,
+        {
+          method: "GET",
+          headers: {
+            "X-Admin-Key": adminKey,
+            Accept: "application/json",
+          },
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await errorMessage(response));
+      }
+
+      const data: KitchenOrder[] = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid kitchen order response.");
+      }
+
+      setOrders(
+        data.filter((order) =>
+          ["ACCEPTED", "PREPARING", "READY"].includes(order.status)
+        )
+      );
+
+      setLastUpdated(new Date());
+      setError("");
+
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load orders."
+      );
+    } finally {
+      requestInProgress.current = false;
+      setLoading(false);
+    }
+  }, [adminKey]);
+
+  // ==========================================
+  // FETCH CHEFS AND WORKLOAD
+  // ==========================================
+
+  const loadChefs = useCallback(async () => {
+    if (!adminKey) return;
+
+    try {
+      const response = await fetch(`${API}/api/admin/staff`, {
+        method: "GET",
+        headers: {
+          "X-Admin-Key": adminKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error(await errorMessage(response));
+      }
+
+      const data: KitchenStaff[] = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid staff response.");
+      }
+
+      setChefs(data.filter((member) => member.role === "CHEF"));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load chefs."
+      );
+    }
+  }, [adminKey]);
+
+  // ==========================================
+  // AUTO REFRESH
+  // ==========================================
+
+  useEffect(() => {
+    void loadOrders();
+    void loadChefs();
+
+    const interval = window.setInterval(() => {
+      void loadOrders();
+      void loadChefs();
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+  }, [loadOrders, loadChefs]);
+
+  // ==========================================
+  // UPDATE ORDER STATUS
+  // ==========================================
+
+  const updateStatus = async (
+    order: KitchenOrder,
+    nextStatus: "PREPARING" | "READY"
+  ) => {
+    if (busyOrder) return;
+
+    setBusyOrder(order.orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/orders/${encodeURIComponent(order.orderNumber)}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": adminKey,
+          },
+          body: JSON.stringify({
+            status: nextStatus,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await errorMessage(response));
+      }
+
+      const updated: KitchenOrder = await response.json();
+
+      setOrders((previous) =>
+        previous.map((existing) =>
+          existing.orderNumber === order.orderNumber
+            ? updated
+            : existing
+        )
+      );
+
+      setLastUpdated(new Date());
+
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to update order."
+      );
+    } finally {
+      setBusyOrder("");
+    }
+  };
+
+  // ==========================================
+  // ASSIGN OR REASSIGN CHEF
+  // ==========================================
+
+  const assignChef = async (
+    order: KitchenOrder,
+    chefId: number | null
+  ) => {
+    if (busyOrder) return;
+
+    if (order.status !== "ACCEPTED" &&
+        order.status !== "PREPARING") {
+      setError("Chef assignment is unavailable for this order.");
+      return;
+    }
+
+    setBusyOrder(order.orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/orders/${encodeURIComponent(order.orderNumber)}/chef`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": adminKey,
+          },
+          body: JSON.stringify({ chefId }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await errorMessage(response));
+      }
+
+      const updated: KitchenOrder = await response.json();
+
+      setOrders((previous) =>
+        previous.map((existing) =>
+          existing.orderNumber === order.orderNumber
+            ? updated
+            : existing
+        )
+      );
+
+      await loadChefs();
+      setLastUpdated(new Date());
+
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to assign chef."
+      );
+    } finally {
+      setBusyOrder("");
+    }
+  };
+
+  // ==========================================
+  // SUMMARY
+  // ==========================================
+
+  const accepted = orders.filter(
+    (o) => o.status === "ACCEPTED"
+  ).length;
+
+  const preparing = orders.filter(
+    (o) => o.status === "PREPARING"
+  ).length;
+
+  const ready = orders.filter(
+    (o) => o.status === "READY"
+  ).length;
+
+  // ==========================================
+  // RENDER
+  // ==========================================
+
+  return (
+    <section className="kds-page">
+
+      <header className="kds-toolbar">
+        <div>
+          <span className="kds-eyebrow">
+            KHAI-DAI KITCHEN OPERATIONS
+          </span>
+          <h2>Kitchen Display System</h2>
+          <p>Live kitchen order management.</p>
+        </div>
+
+        <button
+          className="kds-refresh"
+          onClick={() => void loadOrders()}
+          disabled={loading}
+        >
+          ↻ Refresh
+        </button>
+      </header>
+
+      {error && (
+        <div className="kds-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className="kds-summary">
+        <div>
+          <span>Active Orders</span>
+          <strong>{orders.length}</strong>
+        </div>
+        <div>
+          <span>Waiting</span>
+          <strong>{accepted}</strong>
+        </div>
+        <div>
+          <span>Preparing</span>
+          <strong>{preparing}</strong>
+        </div>
+        <div>
+          <span>Ready</span>
+          <strong>{ready}</strong>
+        </div>
+      </div>
+
+      <div className="kds-board">
+
+        {LANES.map((lane) => {
+          const laneOrders = orders
+            .filter((order) => order.status === lane.status)
+            .sort(
+              (a, b) =>
+                new Date(a.createdAt).getTime() -
+                new Date(b.createdAt).getTime()
+            );
+
+          return (
+            <section className="kds-lane" key={lane.status}>
+
+              <header className="kds-lane-header">
+                <div>
+                  <h3>{lane.title}</h3>
+                  <p>{lane.description}</p>
+                </div>
+                <strong>{laneOrders.length}</strong>
+              </header>
+
+              <div className="kds-tickets">
+
+                {laneOrders.map((order) => {
+                  const busy = busyOrder === order.orderNumber;
+
+                  return (
+                    <article className="kds-ticket" key={order.id}>
+
+                      <div className="kds-ticket-header">
+                        <div>
+                          <small>{order.orderNumber}</small>
+                          <h4>Table {order.tableNumber}</h4>
+                        </div>
+                        <span>{formatTime(order.createdAt)}</span>
+                      </div>
+
+                      <div className="kds-age">
+                        {orderAge(order.createdAt)}
+                      </div>
+
+                      <div className="kds-items">
+
+                        {order.items.map((item, index) => (
+                          <div
+                            className="kds-item"
+                            key={`${item.foodId}-${index}`}
+                          >
+                            <div className="kds-item-heading">
+                              <strong>{item.foodName}</strong>
+                              <strong>× {item.quantity}</strong>
+                            </div>
+
+                            <div className="kds-item-details">
+                              <span>Spice: {item.spiceLevel}</span>
+                              <span>
+                                {item.preparationTimeMinutes} min / serving
+                              </span>
+                            </div>
+
+                            {(item.selectedAddons ?? []).length > 0 && (
+                              <div className="kds-addons">
+                                <strong>Add-ons:</strong>
+                                {item.selectedAddons!.map(
+                                  (addon, i) => (
+                                    <span key={i}>+ {addon.name}</span>
+                                  )
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                      </div>
+
+                      {order.customerNote && (
+                        <div className="kds-note">
+                          <strong>Customer instructions</strong>
+                          <p>{order.customerNote}</p>
+                        </div>
+                      )}
+
+                      <div className="kds-workload">
+                        <span>Preparation workload</span>
+                        <strong>
+                          {order.totalPreparationWorkMinutes} min
+                        </strong>
+                      </div>
+
+                      <div className="kds-chef-assignment">
+                        <div className="kds-chef-heading">
+                          <strong>Assigned chef</strong>
+                          {order.assignedChefName ? (
+                            <span className="kds-chef-assigned">
+                              {order.assignedChefName}
+                            </span>
+                          ) : (
+                            <span className="kds-chef-unassigned">
+                              Not assigned
+                            </span>
+                          )}
+                        </div>
+
+                        {(lane.status === "ACCEPTED" ||
+                          lane.status === "PREPARING") && (
+                          <select
+                            aria-label={`Assign chef to ${order.orderNumber}`}
+                            value={order.assignedChefId ?? ""}
+                            disabled={!!busyOrder || chefs.length === 0}
+                            onChange={(event) => {
+                              const value = event.target.value;
+
+                              void assignChef(
+                                order,
+                                value ? Number(value) : null
+                              );
+                            }}
+                          >
+                            <option
+                              value=""
+                              disabled={lane.status === "PREPARING"}
+                            >
+                              {lane.status === "PREPARING"
+                                ? "Chef required"
+                                : "Select a chef"}
+                            </option>
+
+                            {chefs.map((chef) => (
+                              <option
+                                key={chef.id}
+                                value={chef.id}
+                                disabled={!chef.active}
+                              >
+                                {chef.name} · {chef.activeOrderCount} active
+                                {!chef.active ? " · Inactive" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        {order.assignedChefId != null && (
+                          <small>
+                            Chef assignment is saved automatically.
+                          </small>
+                        )}
+
+                        {chefs.filter((chef) => chef.active).length === 0 && (
+                          <small className="kds-chef-warning">
+                            No active chefs available.
+                          </small>
+                        )}
+                      </div>
+
+                      {lane.status === "ACCEPTED" && (
+                        <button
+                          className="kds-start"
+                          disabled={!!busyOrder || !order.assignedChefId}
+                          onClick={() =>
+                            void updateStatus(order, "PREPARING")
+                          }
+                        >
+                          {busy
+                            ? "Starting..."
+                            : !order.assignedChefId
+                              ? "Assign a chef first"
+                              : "Start Preparing →"}
+                        </button>
+                      )}
+
+                      {lane.status === "PREPARING" && (
+                        <button
+                          className="kds-complete"
+                          disabled={!!busyOrder}
+                          onClick={() =>
+                            void updateStatus(order, "READY")
+                          }
+                        >
+                          {busy ? "Updating..." : "✓ Mark as Ready"}
+                        </button>
+                      )}
+
+                      {lane.status === "READY" && (
+                        <div className="kds-ready">
+                          ✓ Preparation complete
+                          <small>
+                            Waiter collection pending.
+                          </small>
+                        </div>
+                      )}
+
+                    </article>
+                  );
+                })}
+
+                {laneOrders.length === 0 && (
+                  <div className="kds-empty">
+                    {loading ? "Loading..." : "No orders here."}
+                  </div>
+                )}
+
+              </div>
+            </section>
+          );
+        })}
+
+      </div>
+
+      <footer className="kds-sync">
+        {lastUpdated
+          ? `Last synchronized: ${lastUpdated.toLocaleTimeString()}`
+          : "Connecting..."}
+        {" · "}Auto refresh: 5 seconds
+      </footer>
+
+    </section>
+  );
+}
+
+================================================
+FILE: frontend\src\KitchenDisplay.css
+================================================
+.kds-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.kds-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.kds-toolbar h2 {
+  margin: 8px 0;
+  color: #203e30;
+  font: 29px Georgia, serif;
+}
+
+.kds-toolbar p,
+.kds-lane-header p {
+  color: #888;
+  font-size: 12px;
+}
+
+.kds-eyebrow {
+  color: #c77d4e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.kds-refresh {
+  padding: 11px 16px;
+  border: 1px solid #deded5;
+  border-radius: 8px;
+  background: white;
+  color: #294637;
+  cursor: pointer;
+}
+
+.kds-error {
+  padding: 13px;
+  border-radius: 8px;
+  background: #f9e8e5;
+  color: #a43c32;
+  font-size: 12px;
+}
+
+.kds-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.kds-summary > div {
+  padding: 18px;
+  border: 1px solid #eae8e0;
+  border-radius: 12px;
+  background: white;
+}
+
+.kds-summary span {
+  display: block;
+  margin-bottom: 10px;
+  color: #888;
+  font-size: 11px;
+}
+
+.kds-summary strong {
+  color: #203e30;
+  font-size: 27px;
+}
+
+.kds-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 15px;
+}
+
+.kds-lane {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e7e5dd;
+  border-radius: 12px;
+  background: #efeee8;
+}
+
+.kds-lane-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.kds-lane-header h3 {
+  color: #203e30;
+  font: 18px Georgia, serif;
+}
+
+.kds-lane-header p {
+  margin-top: 5px;
+  font-size: 10px;
+}
+
+.kds-lane-header > strong {
+  padding: 8px 11px;
+  border-radius: 50%;
+  background: #203e30;
+  color: white;
+}
+
+.kds-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.kds-ticket {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e9e7df;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 4px 13px rgba(35, 50, 40, .035);
+}
+
+.kds-ticket-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #efeee9;
+}
+
+.kds-ticket-header small {
+  color: #999;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.kds-ticket-header h4 {
+  margin-top: 7px;
+  color: #203e30;
+  font: 21px Georgia, serif;
+}
+
+.kds-ticket-header > span {
+  color: #888;
+  font-size: 10px;
+}
+
+.kds-age {
+  margin-top: 9px;
+  color: #b07842;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.kds-items {
+  padding: 8px 0;
+}
+
+.kds-item {
+  padding: 12px 0;
+  border-bottom: 1px dashed #e9e8e2;
+}
+
+.kds-item:last-child {
+  border-bottom: 0;
+}
+
+.kds-item-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #294637;
+  font-size: 13px;
+}
+
+.kds-item-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  color: #858585;
+  font-size: 10px;
+}
+
+.kds-addons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 9px;
+  color: #9a704d;
+  font-size: 10px;
+}
+
+.kds-note {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff7e7;
+  color: #755d38;
+  font-size: 11px;
+}
+
+.kds-note p {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.kds-workload {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid #efeee9;
+  color: #888;
+  font-size: 11px;
+}
+
+.kds-workload strong {
+  color: #294637;
+}
+
+.kds-start,
+.kds-complete {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #203e30;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kds-complete {
+  background: #39774f;
+}
+
+.kds-start:disabled,
+.kds-complete:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.kds-ready {
+  padding: 12px;
+  border-radius: 8px;
+  background: #e6f2e8;
+  color: #36774b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kds-ready small {
+  display: block;
+  margin-top: 5px;
+  font-weight: 400;
+}
+
+.kds-empty {
+  padding: 25px 10px;
+  border: 1px dashed #d8d7cf;
+  border-radius: 8px;
+  color: #888;
+  font-size: 11px;
+  text-align: center;
+}
+
+.kds-sync {
+  color: #999;
+  font-size: 11px;
+  text-align: right;
+}
+
+@media (max-width: 1050px) {
+  .kds-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kds-lane:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 650px) {
+  .kds-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .kds-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kds-board {
+    grid-template-columns: 1fr;
+  }
+
+  .kds-lane:last-child {
+    grid-column: auto;
+  }
+}
+/* Phase 3B.3 - Chef assignment */
+
+.kds-chef-assignment {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 14px 0;
+  padding: 13px;
+  border: 1px solid #e9e4dc;
+  border-radius: 9px;
+  background: #faf9f6;
+}
+
+.kds-chef-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.kds-chef-assigned {
+  color: #286c42;
+  font-weight: 700;
+}
+
+.kds-chef-unassigned {
+  color: #ad6a22;
+  font-weight: 700;
+}
+
+.kds-chef-assignment select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #dcd7cd;
+  border-radius: 7px;
+  background: #fff;
+  color: #263c31;
+  font: inherit;
+}
+
+.kds-chef-assignment select:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.kds-chef-assignment small {
+  color: #777;
+  font-size: 11px;
+}
+
+.kds-chef-assignment .kds-chef-warning {
+  color: #a23b35;
+  font-weight: 700;
+}
+
+================================================
+FILE: frontend\package.json
+================================================
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "oxlint": "^1.90.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6"
+  }
+}
+
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\controller\ChefAuthController.java
+================================================
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.ChefAuthRequests;
+import com.khaidai.backend.dto.ChefAuthResponse;
+import com.khaidai.backend.dto.ChefProfileResponse;
+import com.khaidai.backend.service.ChefAuthService;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/chef/auth")
+@CrossOrigin(
+    originPatterns = {
+        "http://localhost:*",
+        "http://127.0.0.1:*",
+        "http://192.168.*:*",
+        "http://10.*:*",
+        "http://172.*:*"
+    }
+)
+public class ChefAuthController {
+
+    private final ChefAuthService chefAuthService;
+
+    public ChefAuthController(ChefAuthService chefAuthService) {
+        this.chefAuthService = chefAuthService;
+    }
+
+    @PostMapping("/login")
+    public ChefAuthResponse login(
+            @RequestBody ChefAuthRequests.LoginRequest request
+    ) {
+        return chefAuthService.login(request);
+    }
+
+    @GetMapping("/me")
+    public ChefProfileResponse me(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return chefAuthService.authenticate(authorization);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        chefAuthService.logout(authorization);
+        return ResponseEntity.noContent().build();
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\controller\ChefOrderController.java
+================================================
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.AdminOrderResponse;
+import com.khaidai.backend.dto.ChefOrderStatusRequest;
+import com.khaidai.backend.service.OrderAdminService;
+
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/chef/orders")
+@CrossOrigin(
+    originPatterns = {
+        "http://localhost:*",
+        "http://127.0.0.1:*",
+        "http://192.168.*:*",
+        "http://10.*:*",
+        "http://172.*:*"
+    }
+)
+public class ChefOrderController {
+
+    private final OrderAdminService orderAdminService;
+
+    public ChefOrderController(OrderAdminService orderAdminService) {
+        this.orderAdminService = orderAdminService;
+    }
+
+    @GetMapping
+    public List<AdminOrderResponse> getMyOrders(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return orderAdminService.getChefOrders(authorization);
+    }
+
+    @PatchMapping("/{orderNumber}/status")
+    public AdminOrderResponse updateMyOrderStatus(
+            @PathVariable String orderNumber,
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization,
+            @RequestBody(required = false)
+            ChefOrderStatusRequest request
+    ) {
+        return orderAdminService.updateChefOrderStatus(
+                orderNumber,
+                request == null ? null : request.status(),
+                authorization
+        );
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\controller\StaffController.java
+================================================
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.StaffResponse;
+import com.khaidai.backend.service.StaffService;
+
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/staff")
+@CrossOrigin(
+        originPatterns = {
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "http://192.168.*:*",
+                "http://10.*:*",
+                "http://172.*:*"
+        }
+)
+public class StaffController {
+
+    private final StaffService staffService;
+
+    public StaffController(StaffService staffService) {
+        this.staffService = staffService;
+    }
+
+    @GetMapping
+    public List<StaffResponse> getStaff(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey
+    ) {
+        return staffService.getStaff(adminKey);
+    }
+
+    @PostMapping
+    public StaffResponse createStaff(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.CreateStaffRequest request
+    ) {
+        return staffService.createStaff(request, adminKey);
+    }
+
+    @PatchMapping("/{id}")
+    public StaffResponse updateStaff(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.UpdateStaffRequest request
+    ) {
+        return staffService.updateStaff(id, request, adminKey);
+    }
+
+    @PutMapping("/{id}/credentials")
+    public StaffResponse setCredentials(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.SetCredentialsRequest request
+    ) {
+        return staffService.setCredentials(id, request, adminKey);
+    }
+
+    @PatchMapping("/{id}/active")
+    public StaffResponse setActive(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.ActiveRequest request
+    ) {
+        return staffService.setActive(id, request, adminKey);
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\service\ChefAuthService.java
+================================================
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.ChefAuthRequests;
+import com.khaidai.backend.dto.ChefAuthResponse;
+import com.khaidai.backend.dto.ChefProfileResponse;
+import com.khaidai.backend.entity.ChefSession;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.ChefSessionRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Base64;
+import java.util.HexFormat;
+
+@Service
+public class ChefAuthService {
+
+    private static final long SESSION_HOURS = 12;
+
+    private final StaffRepository staffRepository;
+    private final ChefSessionRepository sessionRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public ChefAuthService(
+            StaffRepository staffRepository,
+            ChefSessionRepository sessionRepository
+    ) {
+        this.staffRepository = staffRepository;
+        this.sessionRepository = sessionRepository;
+    }
+
+    @Transactional
+    public ChefAuthResponse login(ChefAuthRequests.LoginRequest request) {
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null ||
+                request.username().isBlank() ||
+                request.password().isBlank()) {
+            throw unauthorized();
+        }
+
+        StaffMember staff = staffRepository
+                .findByUsernameIgnoreCase(request.username().trim())
+                .orElseThrow(this::unauthorized);
+
+        if (!staff.isActive() ||
+                staff.getRole() != StaffRole.CHEF ||
+                staff.getPasswordHash() == null ||
+                !passwordEncoder.matches(
+                        request.password(),
+                        staff.getPasswordHash()
+                )) {
+            throw unauthorized();
+        }
+
+        // Remove expired sessions for this chef.
+        sessionRepository.deleteByExpiresAtBefore(Instant.now());
+
+        byte[] randomBytes = new byte[32];
+        secureRandom.nextBytes(randomBytes);
+
+        String rawToken = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(randomBytes);
+
+        Instant expiresAt = Instant.now().plus(SESSION_HOURS, ChronoUnit.HOURS);
+
+        sessionRepository.save(
+                new ChefSession(
+                        staff.getId(),
+                        hashToken(rawToken),
+                        expiresAt
+                )
+        );
+
+        return new ChefAuthResponse(
+                rawToken,
+                "Bearer",
+                expiresAt,
+                staff.getId(),
+                staff.getName(),
+                staff.getUsername(),
+                staff.getRole().name()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ChefProfileResponse authenticate(String authorization) {
+
+        String token = extractToken(authorization);
+        String tokenHash = hashToken(token);
+
+        ChefSession session = sessionRepository.findByTokenHash(tokenHash)
+                .filter(value -> value.getExpiresAt().isAfter(Instant.now()))
+                .orElseThrow(this::unauthorized);
+
+        StaffMember staff = staffRepository.findById(session.getStaffId())
+                .filter(StaffMember::isActive)
+                .filter(value -> value.getRole() == StaffRole.CHEF)
+                .orElseThrow(this::unauthorized);
+
+        return new ChefProfileResponse(
+                staff.getId(),
+                staff.getName(),
+                staff.getUsername(),
+                staff.getRole().name()
+        );
+    }
+
+    @Transactional
+    public void logout(String authorization) {
+
+        String token = extractToken(authorization);
+
+        sessionRepository.deleteByTokenHash(hashToken(token));
+    }
+
+    private String extractToken(String authorization) {
+
+        if (authorization == null ||
+                !authorization.startsWith("Bearer ")) {
+            throw unauthorized();
+        }
+
+        String token = authorization.substring(7).trim();
+
+        if (token.length() < 40 || token.length() > 100) {
+            throw unauthorized();
+        }
+
+        return token;
+    }
+
+    private String hashToken(String token) {
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    token.getBytes(StandardCharsets.UTF_8)
+            );
+
+            return HexFormat.of().formatHex(hash);
+
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Unable to process authentication token.",
+                    exception
+            );
+        }
+    }
+
+    private ResponseStatusException unauthorized() {
+
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username, password or session."
+        );
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\service\StaffService.java
+================================================
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.StaffResponse;
+import com.khaidai.backend.entity.OrderStatus;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+@Service
+public class StaffService {
+
+    private static final List<OrderStatus> ACTIVE_ORDER_STATUSES =
+            List.of(OrderStatus.ACCEPTED, OrderStatus.PREPARING);
+
+    private final StaffRepository staffRepository;
+    private final OrderRepository orderRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
+
+    @Value("${khaidai.admin.api-key:}")
+    private String configuredAdminKey;
+
+    public StaffService(
+            StaffRepository staffRepository,
+            OrderRepository orderRepository
+    ) {
+        this.staffRepository = staffRepository;
+        this.orderRepository = orderRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffResponse> getStaff(String adminKey) {
+        validateAdminKey(adminKey);
+
+        return staffRepository.findAllByOrderByRoleAscNameAsc()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public StaffResponse createStaff(
+            StaffRequests.CreateStaffRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.name() == null ||
+                request.name().isBlank() ||
+                request.role() == null) {
+            throw badRequest("Staff name and role are required.");
+        }
+
+        String name = request.name().trim();
+
+        if (name.length() > 100) {
+            throw badRequest("Staff name cannot exceed 100 characters.");
+        }
+
+        StaffMember staff = new StaffMember(
+                name,
+                request.role(),
+                cleanPhone(request.phone())
+        );
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse updateStaff(
+            Long id,
+            StaffRequests.UpdateStaffRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.name() == null ||
+                request.name().isBlank()) {
+            throw badRequest("Staff name is required.");
+        }
+
+        StaffMember staff = findStaff(id);
+        String name = request.name().trim();
+
+        if (name.length() > 100) {
+            throw badRequest("Staff name cannot exceed 100 characters.");
+        }
+
+        staff.setName(name);
+        staff.setPhone(cleanPhone(request.phone()));
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setActive(
+            Long id,
+            StaffRequests.ActiveRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null || request.active() == null) {
+            throw badRequest("Active status is required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (!request.active() && staff.getRole() == StaffRole.CHEF) {
+            long activeOrders =
+                    orderRepository.countByAssignedChef_IdAndStatusIn(
+                            id, ACTIVE_ORDER_STATUSES
+                    );
+
+            if (activeOrders > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reassign or complete this chef's active orders first."
+                );
+            }
+        }
+
+        staff.setActive(request.active());
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setCredentials(
+            Long id,
+            StaffRequests.SetCredentialsRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null) {
+            throw badRequest("Username and password are required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (staff.getRole() != StaffRole.CHEF) {
+            throw badRequest("Only chefs can receive chef login credentials.");
+        }
+
+        String username = request.username().trim().toLowerCase(Locale.ROOT);
+        String password = request.password();
+
+        if (!username.matches("[a-z0-9._-]{3,50}")) {
+            throw badRequest(
+                    "Username must be 3-50 characters using letters, numbers, dots, underscores or hyphens."
+            );
+        }
+
+        if (password.length() < 10 || password.length() > 72) {
+            throw badRequest("Password must contain 10-72 characters.");
+        }
+
+        if (staffRepository.findByUsernameIgnoreCase(username)
+                .filter(existing -> !existing.getId().equals(id))
+                .isPresent()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username is already in use."
+            );
+        }
+
+        staff.setUsername(username);
+        staff.setPasswordHash(passwordEncoder.encode(password));
+
+        staffRepository.save(staff);
+
+        return toResponse(staff);
+    }
+
+    private StaffMember findStaff(Long id) {
+        return staffRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Staff member not found."
+                ));
+    }
+
+    private StaffResponse toResponse(StaffMember staff) {
+        long activeOrders = staff.getRole() == StaffRole.CHEF
+                ? orderRepository.countByAssignedChef_IdAndStatusIn(
+                        staff.getId(), ACTIVE_ORDER_STATUSES
+                )
+                : 0;
+
+        return new StaffResponse(
+                staff.getId(),
+                staff.getName(),
+                staff.getRole(),
+                staff.getPhone(),
+                staff.isActive(),
+                activeOrders,
+                staff.getCreatedAt(),
+                staff.getUpdatedAt()
+        );
+    }
+
+    private String cleanPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+
+        String value = phone.trim();
+
+        if (value.length() > 30) {
+            throw badRequest("Phone cannot exceed 30 characters.");
+        }
+
+        return value;
+    }
+
+    private void validateAdminKey(String provided) {
+        if (configuredAdminKey == null || configuredAdminKey.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Admin API key is not configured."
+            );
+        }
+
+        if (provided == null || !MessageDigest.isEqual(
+                configuredAdminKey.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8)
+        )) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid admin API key."
+            );
+        }
+    }
+
+    private ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, message
+        );
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\service\OrderAdminService.java
+================================================
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.AdminOrderResponse;
+import com.khaidai.backend.entity.OrderStatus;
+import com.khaidai.backend.entity.Payment;
+import com.khaidai.backend.entity.PaymentMethod;
+import com.khaidai.backend.entity.PaymentStatus;
+import com.khaidai.backend.entity.RestaurantOrder;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.StaffRepository;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.PaymentRepository;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class OrderAdminService {
+
+    private final OrderRepository orderRepository;
+    private final PaymentRepository paymentRepository;
+    private final OrderInventoryService orderInventoryService;
+    private final StaffRepository staffRepository;
+    private final ChefAuthService chefAuthService;
+
+    @Value("${khaidai.admin.api-key:}")
+    private String configuredAdminKey;
+
+    public OrderAdminService(
+            OrderRepository orderRepository,
+            PaymentRepository paymentRepository,
+            OrderInventoryService orderInventoryService,
+            StaffRepository staffRepository,
+            ChefAuthService chefAuthService
+    ) {
+        this.orderRepository = orderRepository;
+        this.paymentRepository = paymentRepository;
+        this.orderInventoryService = orderInventoryService;
+        this.staffRepository = staffRepository;
+        this.chefAuthService = chefAuthService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getAllOrders(String adminKey) {
+
+        validateAdminKey(adminKey);
+
+        return orderRepository
+                .findAllByOrderByCreatedAtDesc()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public AdminOrderResponse updateOrderStatus(
+            String orderNumber,
+            String requestedStatus,
+            String adminKey
+    ) {
+
+        validateAdminKey(adminKey);
+
+        if (requestedStatus == null || requestedStatus.isBlank()) {
+            throw badRequest("Order status is required.");
+        }
+
+        OrderStatus newStatus;
+
+        try {
+            newStatus = OrderStatus.valueOf(
+                    requestedStatus.trim().toUpperCase(Locale.ROOT)
+            );
+        } catch (IllegalArgumentException exception) {
+            throw badRequest("Invalid order status.");
+        }
+
+        RestaurantOrder order = findOrder(orderNumber);
+
+        if (!isValidTransition(order.getStatus(), newStatus)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot change order status from "
+                            + order.getStatus() + " to " + newStatus + "."
+            );
+        }
+
+        if (newStatus == OrderStatus.ACCEPTED) {
+            orderInventoryService.validateAvailability(order);
+        } else if (newStatus == OrderStatus.PREPARING) {
+            if (order.getAssignedChef() == null ||
+                    !order.getAssignedChef().isActive() ||
+                    order.getAssignedChef().getRole() != StaffRole.CHEF) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Assign an active chef before starting preparation."
+                );
+            }
+
+            orderInventoryService.deductForOrder(order);
+        } else if (newStatus == OrderStatus.CANCELLED) {
+            orderInventoryService.restoreForOrder(order);
+        }
+
+        order.setStatus(newStatus);
+
+        RestaurantOrder savedOrder = orderRepository.save(order);
+
+        return toResponse(savedOrder);
+    }
+
+    @Transactional
+    public AdminOrderResponse assignChef(
+            String orderNumber,
+            Long chefId,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        RestaurantOrder order = findOrder(orderNumber);
+
+        if (order.getStatus() != OrderStatus.ACCEPTED &&
+                order.getStatus() != OrderStatus.PREPARING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Chef assignment is only allowed for accepted or preparing orders."
+            );
+        }
+
+        if (chefId == null) {
+            if (order.getStatus() == OrderStatus.PREPARING) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Cannot remove the chef while preparation is in progress."
+                );
+            }
+
+            order.setAssignedChef(null);
+        } else {
+            StaffMember chef = staffRepository.findById(chefId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Chef not found."
+                    ));
+
+            if (chef.getRole() != StaffRole.CHEF || !chef.isActive()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Select an active chef."
+                );
+            }
+
+            order.setAssignedChef(chef);
+        }
+
+        return toResponse(orderRepository.save(order));
+    }
+
+    // ==========================================
+    // MARK CASH PAYMENT AS PAID
+    // ==========================================
+
+    @Transactional
+    public AdminOrderResponse markCashPaymentAsPaid(
+            String orderNumber,
+            String adminKey
+    ) {
+
+        validateAdminKey(adminKey);
+
+        RestaurantOrder order = findOrder(orderNumber);
+
+        if (order.getStatus() == OrderStatus.AWAITING_PAYMENT) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This order is awaiting online payment."
+            );
+        }
+
+        List<Payment> existingPayments =
+                paymentRepository.findAllByOrder_IdOrderByCreatedAtDesc(
+                        order.getId()
+                );
+
+        Payment latest = existingPayments.isEmpty()
+                ? null
+                : existingPayments.get(0);
+
+        if (latest != null &&
+                latest.getStatus() == PaymentStatus.PAID) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This order is already marked as paid."
+            );
+        }
+
+        if (latest != null &&
+                latest.getPaymentMethod() == PaymentMethod.SSLCOMMERZ &&
+                latest.getStatus() == PaymentStatus.PENDING) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "An online payment is still pending."
+            );
+        }
+
+        Payment cashPayment = new Payment();
+
+        cashPayment.setOrder(order);
+
+        cashPayment.setTransactionId(
+                "CASH-" + UUID.randomUUID()
+                        .toString()
+                        .replace("-", "")
+                        .substring(0, 24)
+                        .toUpperCase(Locale.ROOT)
+        );
+
+        cashPayment.setPaymentMethod(PaymentMethod.CASH);
+        cashPayment.setStatus(PaymentStatus.PAID);
+        cashPayment.setAmount(order.getTotalAmount());
+        cashPayment.setCurrency("BDT");
+
+        paymentRepository.saveAndFlush(cashPayment);
+
+        return toResponse(order);
+    }
+
+    // ==========================================
+    // CHEF-ONLY ORDER OPERATIONS
+    // ==========================================
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getChefOrders(String authorization) {
+
+        var chef = chefAuthService.authenticate(authorization);
+
+        return orderRepository
+                .findAllByAssignedChef_IdOrderByCreatedAtDesc(chef.chefId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public AdminOrderResponse updateChefOrderStatus(
+            String orderNumber,
+            String requestedStatus,
+            String authorization
+    ) {
+
+        var chef = chefAuthService.authenticate(authorization);
+
+        if (requestedStatus == null || requestedStatus.isBlank()) {
+            throw badRequest("Order status is required.");
+        }
+
+        OrderStatus newStatus;
+
+        try {
+            newStatus = OrderStatus.valueOf(
+                    requestedStatus.trim().toUpperCase(Locale.ROOT)
+            );
+        } catch (IllegalArgumentException exception) {
+            throw badRequest("Invalid order status.");
+        }
+
+        // Chefs can only start preparation or mark their own orders ready.
+        if (newStatus != OrderStatus.PREPARING &&
+                newStatus != OrderStatus.READY) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Chefs can only start preparation or mark orders ready."
+            );
+        }
+
+        RestaurantOrder order = findOrder(orderNumber);
+
+        if (order.getAssignedChef() == null ||
+                !order.getAssignedChef().getId().equals(chef.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to your account."
+            );
+        }
+
+        if (!isValidTransition(order.getStatus(), newStatus)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot change order status from "
+                            + order.getStatus() + " to " + newStatus + "."
+            );
+        }
+
+        if (newStatus == OrderStatus.PREPARING) {
+            if (!order.getAssignedChef().isActive() ||
+                    order.getAssignedChef().getRole() != StaffRole.CHEF) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Your chef account is not active."
+                );
+            }
+
+            orderInventoryService.deductForOrder(order);
+        }
+
+        order.setStatus(newStatus);
+
+        return toResponse(orderRepository.save(order));
+    }
+
+    private RestaurantOrder findOrder(String orderNumber) {
+
+        return orderRepository
+                .findByOrderNumberForUpdate(orderNumber)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found."
+                ));
+    }
+
+    private boolean isValidTransition(
+            OrderStatus current,
+            OrderStatus next
+    ) {
+
+        return switch (current) {
+
+            case PENDING ->
+                    next == OrderStatus.ACCEPTED ||
+                    next == OrderStatus.REJECTED ||
+                    next == OrderStatus.CANCELLED;
+
+            case ACCEPTED ->
+                    next == OrderStatus.PREPARING ||
+                    next == OrderStatus.CANCELLED;
+
+            case PREPARING ->
+                    next == OrderStatus.READY ||
+                    next == OrderStatus.CANCELLED;
+
+            case READY ->
+                    next == OrderStatus.SERVED;
+
+            default -> false;
+        };
+    }
+
+    private void validateAdminKey(String providedAdminKey) {
+
+        if (configuredAdminKey == null ||
+                configuredAdminKey.isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Admin API key is not configured."
+            );
+        }
+
+        if (providedAdminKey == null ||
+                !MessageDigest.isEqual(
+                        configuredAdminKey.getBytes(StandardCharsets.UTF_8),
+                        providedAdminKey.getBytes(StandardCharsets.UTF_8)
+                )) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid admin API key."
+            );
+        }
+    }
+
+    // ==========================================
+    // MAP ORDER AND LATEST PAYMENT
+    // ==========================================
+
+    private AdminOrderResponse toResponse(RestaurantOrder order) {
+
+        List<Payment> payments =
+                paymentRepository.findAllByOrder_IdOrderByCreatedAtDesc(
+                        order.getId()
+                );
+
+        Payment latest = payments.isEmpty()
+                ? null
+                : payments.get(0);
+
+        String paymentMethod = latest != null
+                ? latest.getPaymentMethod().name()
+                : order.getStatus() == OrderStatus.AWAITING_PAYMENT
+                    ? "SSLCOMMERZ"
+                    : "CASH";
+
+        String paymentStatus = latest != null
+                ? latest.getStatus().name()
+                : "CASH".equals(paymentMethod)
+                    ? "CASH_DUE"
+                    : "PENDING";
+
+        List<AdminOrderResponse.ItemResponse> items =
+                order.getItems()
+                        .stream()
+                        .map(item ->
+                                new AdminOrderResponse.ItemResponse(
+                                        item.getFoodId(),
+                                        item.getFoodName(),
+                                        item.getQuantity(),
+                                        item.getUnitPrice(),
+                                        item.getLineTotal(),
+                                        item.getSpiceLevel(),
+                                        item.getPreparationTimeMinutes(),
+                                        item.getSelectedAddons()
+                                                .stream()
+                                                .map(addon ->
+                                                        new AdminOrderResponse.AddonResponse(
+                                                                addon.getName(),
+                                                                addon.getPrice()
+                                                        )
+                                                )
+                                                .toList()
+                                )
+                        )
+                        .toList();
+
+        return new AdminOrderResponse(
+                order.getId(),
+                order.getOrderNumber(),
+                order.getRestaurantTable().getTableNumber(),
+                order.getStatus(),
+                order.getTotalAmount(),
+                order.getTotalPreparationWorkMinutes(),
+                order.getCustomerNote(),
+                order.getCreatedAt(),
+                order.getUpdatedAt(),
+
+                paymentMethod,
+                paymentStatus,
+                latest != null ? latest.getTransactionId() : null,
+                latest != null ? latest.getAmount() : null,
+                latest != null ? latest.getCurrency() : "BDT",
+                latest != null ? latest.getPaidAt() : null,
+
+                order.getAssignedChef() != null
+                        ? order.getAssignedChef().getId() : null,
+                order.getAssignedChef() != null
+                        ? order.getAssignedChef().getName() : null,
+
+                items
+        );
+    }
+
+    private ResponseStatusException badRequest(String message) {
+
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                message
+        );
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\entity\StaffMember.java
+================================================
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "staff_members")
+public class StaffMember {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StaffRole role;
+
+    @Column(length = 30)
+    private String phone;
+
+    @Column(name = "username", unique = true, length = 50)
+    private String username;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected StaffMember() {
+    }
+
+    public StaffMember(String name, StaffRole role, String phone) {
+        this.name = name;
+        this.role = role;
+        this.phone = phone;
+        this.active = true;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public StaffRole getRole() { return role; }
+    public String getPhone() { return phone; }
+    public String getUsername() { return username; }
+    public String getPasswordHash() { return passwordHash; }
+    public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+
+    public void setName(String name) { this.name = name; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public void setUsername(String username) { this.username = username; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setActive(boolean active) { this.active = active; }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\entity\ChefSession.java
+================================================
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(
+    name = "chef_sessions",
+    indexes = @Index(name = "idx_chef_session_staff", columnList = "staff_id")
+)
+public class ChefSession {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "staff_id", nullable = false)
+    private Long staffId;
+
+    @Column(name = "token_hash", nullable = false, unique = true, length = 64)
+    private String tokenHash;
+
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected ChefSession() {
+    }
+
+    public ChefSession(Long staffId, String tokenHash, Instant expiresAt) {
+        this.staffId = staffId;
+        this.tokenHash = tokenHash;
+        this.expiresAt = expiresAt;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public Long getStaffId() { return staffId; }
+    public String getTokenHash() { return tokenHash; }
+    public Instant getExpiresAt() { return expiresAt; }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\entity\RestaurantOrder.java
+================================================
+
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "restaurant_orders")
+public class RestaurantOrder {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "order_number", nullable = false, unique = true, length = 50)
+    private String orderNumber;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "table_id", nullable = false)
+    private RestaurantTable restaurantTable;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private OrderStatus status = OrderStatus.PENDING;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_chef_id")
+    private StaffMember assignedChef;
+
+    @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalAmount = BigDecimal.ZERO;
+
+    @Column(name = "total_preparation_work_minutes", nullable = false)
+    private Integer totalPreparationWorkMinutes = 0;
+
+    @Column(name = "customer_note", length = 500)
+    private String customerNote;
+
+    @Column(name = "inventory_deducted", nullable = false)
+    private boolean inventoryDeducted = false;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @OneToMany(
+        mappedBy = "order",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true
+    )
+    private List<OrderItem> items = new ArrayList<>();
+
+    public RestaurantOrder() {
+    }
+
+    public RestaurantOrder(
+            String orderNumber,
+            RestaurantTable restaurantTable,
+            String customerNote
+    ) {
+        this.orderNumber = orderNumber;
+        this.restaurantTable = restaurantTable;
+        this.customerNote = customerNote;
+        this.status = OrderStatus.PENDING;
+    }
+
+    public void addItem(OrderItem item) {
+        items.add(item);
+        item.setOrder(this);
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getOrderNumber() {
+        return orderNumber;
+    }
+
+    public RestaurantTable getRestaurantTable() {
+        return restaurantTable;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(OrderStatus status) {
+        this.status = status;
+    }
+
+    public boolean isInventoryDeducted() {
+        return inventoryDeducted;
+    }
+
+    public void setInventoryDeducted(boolean inventoryDeducted) {
+        this.inventoryDeducted = inventoryDeducted;
+    }
+
+    public StaffMember getAssignedChef() {
+        return assignedChef;
+    }
+
+    public void setAssignedChef(StaffMember assignedChef) {
+        this.assignedChef = assignedChef;
+    }
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
+
+    public Integer getTotalPreparationWorkMinutes() {
+        return totalPreparationWorkMinutes;
+    }
+
+    public void setTotalPreparationWorkMinutes(
+            Integer totalPreparationWorkMinutes
+    ) {
+        this.totalPreparationWorkMinutes = totalPreparationWorkMinutes;
+    }
+
+    public String getCustomerNote() {
+        return customerNote;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public List<OrderItem> getItems() {
+        return items;
+    }
+}
+
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\entity\OrderStatus.java
+================================================
+package com.khaidai.backend.entity;
+
+public enum OrderStatus {
+    AWAITING_PAYMENT,
+    PENDING,
+    ACCEPTED,
+    REJECTED,
+    PREPARING,
+    READY,
+    SERVED,
+    CANCELLED
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\dto\StaffRequests.java
+================================================
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.StaffRole;
+
+public final class StaffRequests {
+
+    private StaffRequests() {
+    }
+
+    public record CreateStaffRequest(
+            String name,
+            StaffRole role,
+            String phone
+    ) {
+    }
+
+    public record UpdateStaffRequest(
+            String name,
+            String phone
+    ) {
+    }
+
+    public record ActiveRequest(Boolean active) {
+    }
+
+    public record SetCredentialsRequest(
+            String username,
+            String password
+    ) {
+    }
+
+    public record AssignChefRequest(Long chefId) {
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\dto\StaffResponse.java
+================================================
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.StaffRole;
+import java.time.Instant;
+
+public record StaffResponse(
+        Long id,
+        String name,
+        StaffRole role,
+        String phone,
+        boolean active,
+        long activeOrderCount,
+        Instant createdAt,
+        Instant updatedAt
+) {
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\dto\AdminOrderResponse.java
+================================================
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.OrderStatus;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+public record AdminOrderResponse(
+        Long id,
+        String orderNumber,
+        Integer tableNumber,
+        OrderStatus status,
+        BigDecimal totalAmount,
+        Integer totalPreparationWorkMinutes,
+        String customerNote,
+        Instant createdAt,
+        Instant updatedAt,
+
+        String paymentMethod,
+        String paymentStatus,
+        String transactionId,
+        BigDecimal paymentAmount,
+        String paymentCurrency,
+        Instant paidAt,
+
+        Long assignedChefId,
+        String assignedChefName,
+
+        List<ItemResponse> items
+) {
+
+    public record ItemResponse(
+            Integer foodId,
+            String foodName,
+            Integer quantity,
+            BigDecimal unitPrice,
+            BigDecimal lineTotal,
+            String spiceLevel,
+            Integer preparationTimeMinutes,
+            List<AddonResponse> selectedAddons
+    ) {
+    }
+
+    public record AddonResponse(
+            String name,
+            BigDecimal price
+    ) {
+    }
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\dto\ChefOrderStatusRequest.java
+================================================
+package com.khaidai.backend.dto;
+
+public record ChefOrderStatusRequest(String status) {
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\repository\StaffRepository.java
+================================================
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface StaffRepository extends JpaRepository<StaffMember, Long> {
+
+    List<StaffMember> findAllByOrderByRoleAscNameAsc();
+
+    List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
+
+    long countByRoleAndActiveTrue(StaffRole role);
+
+    boolean existsByUsernameIgnoreCase(String username);
+
+    java.util.Optional<StaffMember> findByUsernameIgnoreCase(String username);
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\repository\ChefSessionRepository.java
+================================================
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.ChefSession;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.time.Instant;
+import java.util.Optional;
+
+public interface ChefSessionRepository extends JpaRepository<ChefSession, Long> {
+
+    Optional<ChefSession> findByTokenHash(String tokenHash);
+
+    long deleteByTokenHash(String tokenHash);
+
+    long deleteByExpiresAtBefore(Instant time);
+}
+
+================================================
+FILE: backend\src\main\java\com\khaidai\backend\repository\OrderRepository.java
+================================================
+
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.RestaurantOrder;
+import com.khaidai.backend.entity.OrderStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+public interface OrderRepository
+        extends JpaRepository<RestaurantOrder, Long> {
+
+    Optional<RestaurantOrder> findByOrderNumber(String orderNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select restaurantOrder
+        from RestaurantOrder restaurantOrder
+        where restaurantOrder.orderNumber = :orderNumber
+    """)
+    Optional<RestaurantOrder> findByOrderNumberForUpdate(
+            @Param("orderNumber") String orderNumber
+    );
+
+    List<RestaurantOrder> findAllByOrderByCreatedAtDesc();
+
+    List<RestaurantOrder> findAllByAssignedChef_IdOrderByCreatedAtDesc(Long chefId);
+
+    long countByAssignedChef_IdAndStatusIn(
+            Long chefId,
+            List<OrderStatus> statuses
+    );
+
+    List<RestaurantOrder> findAllByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
+            Instant fromInclusive,
+            Instant toExclusive
+    );
+}
+
+
+================================================
+FILE: frontend\src\App.tsx - IMPORTS
+================================================
+import { useMemo, useState } from "react";
+
+import "./App.css";
+import ManagerDashboard from "./ManagerDashboard";
+
+import AdminQrPage from "./AdminQrPage";
+import OrderTracking from "./OrderTracking";
+
+import TableSessionBanner from "./TableSessionBanner";
+
+// ==========================================
+
+// TYPES
+
+// ==========================================
+
+type SpiceLevel = "Not Spicy" | "Mild" | "Medium" | "Hot";
+
+type AddOn = {
+
+  id: string;
+
+  name: string;
+
+  price: number;
+
+};
+
+type Food = {
+
+  id: number;
+
+  name: string;
+
+  category: string;
+
+  description: string;
+
+  price: number;
+
+  time: number;
+
+  defaultSpice: SpiceLevel;
+
+  spiceOptions: SpiceLevel[];
+
+================================================
+FILE: frontend\src\App.tsx - ROUTING
+================================================
+
+                <button
+
+                  className="modal-add-button order-submit-button"
+
+                  onClick={submitOrder}
+
+                  disabled={isSubmittingOrder || !tableToken}
+
+                >
+
+{isSubmittingOrder
+  ? "Processing..."
+  : paymentMethod === "SSLCOMMERZ"
+    ? pendingPaymentOrderNumber
+      ? "Retry online payment"
+      : `Continue to payment — ৳${subtotal}`
+    : `Place cash order — ৳${subtotal}`}
+
+                </button>
+
+                <button
+
+                  className="order-continue-button"
+
+                  onClick={() => setIsCartOpen(false)}
+
+                  disabled={isSubmittingOrder}
+
+                >
+
+                  Continue browsing
+
+                </button>
+
+              </>
+
+            )}
+
+          </section>
+
+        </div>
+
+      )}
+
+      {/* FOOTER */}
+
+      <footer className="footer">
+
+        <a className="logo" href="#">
+
+          Khai<span>-</span>Dai
+
+          <span className="logo-dot">.</span>
+
+        </a>
+
+        <p>Made with ❤️ for food lovers.</p>
+
+        <small>
+
+          © 2026 Khai-Dai. All rights reserved.
+
+        </small>
+
+      </footer>
+
+    </div>
+
+  );
+
+}
+
+// ==========================================
+// MAIN APPLICATION ROUTING
+// ==========================================
+
+
+function App() {
+
+  // Restaurant manager dashboard
+  if (window.location.pathname === "/admin/orders") {
+    return <ManagerDashboard />;
+  }
+
+  // Administrator QR management page
+  if (window.location.pathname === "/admin/qr") {
+    return <AdminQrPage />;
+  }
+
+  // Customer restaurant application
+  return (
+    <>
+      <TableSessionBanner />
+      <CustomerApp />
+    </>
+  );
+}
+
+export default App;

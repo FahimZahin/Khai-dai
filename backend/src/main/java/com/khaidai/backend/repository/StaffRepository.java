@@ -13,4 +13,8 @@ public interface StaffRepository extends JpaRepository<StaffMember, Long> {
     List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
 
     long countByRoleAndActiveTrue(StaffRole role);
+
+    boolean existsByUsernameIgnoreCase(String username);
+
+    java.util.Optional<StaffMember> findByUsernameIgnoreCase(String username);
 }

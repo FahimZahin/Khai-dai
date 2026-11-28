@@ -31,6 +31,7 @@ public class OrderAdminService {
     private final PaymentRepository paymentRepository;
     private final OrderInventoryService orderInventoryService;
     private final StaffRepository staffRepository;
+    private final ChefAuthService chefAuthService;
 
     @Value("${khaidai.admin.api-key:}")
     private String configuredAdminKey;
@@ -39,12 +40,14 @@ public class OrderAdminService {
             OrderRepository orderRepository,
             PaymentRepository paymentRepository,
             OrderInventoryService orderInventoryService,
-            StaffRepository staffRepository
+            StaffRepository staffRepository,
+            ChefAuthService chefAuthService
     ) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
         this.orderInventoryService = orderInventoryService;
         this.staffRepository = staffRepository;
+        this.chefAuthService = chefAuthService;
     }
 
     @Transactional(readOnly = true)
@@ -232,6 +235,89 @@ public class OrderAdminService {
         paymentRepository.saveAndFlush(cashPayment);
 
         return toResponse(order);
+    }
+
+    // ==========================================
+    // CHEF-ONLY ORDER OPERATIONS
+    // ==========================================
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getChefOrders(String authorization) {
+
+        var chef = chefAuthService.authenticate(authorization);
+
+        return orderRepository
+                .findAllByAssignedChef_IdOrderByCreatedAtDesc(chef.chefId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public AdminOrderResponse updateChefOrderStatus(
+            String orderNumber,
+            String requestedStatus,
+            String authorization
+    ) {
+
+        var chef = chefAuthService.authenticate(authorization);
+
+        if (requestedStatus == null || requestedStatus.isBlank()) {
+            throw badRequest("Order status is required.");
+        }
+
+        OrderStatus newStatus;
+
+        try {
+            newStatus = OrderStatus.valueOf(
+                    requestedStatus.trim().toUpperCase(Locale.ROOT)
+            );
+        } catch (IllegalArgumentException exception) {
+            throw badRequest("Invalid order status.");
+        }
+
+        // Chefs can only start preparation or mark their own orders ready.
+        if (newStatus != OrderStatus.PREPARING &&
+                newStatus != OrderStatus.READY) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Chefs can only start preparation or mark orders ready."
+            );
+        }
+
+        RestaurantOrder order = findOrder(orderNumber);
+
+        if (order.getAssignedChef() == null ||
+                !order.getAssignedChef().getId().equals(chef.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to your account."
+            );
+        }
+
+        if (!isValidTransition(order.getStatus(), newStatus)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot change order status from "
+                            + order.getStatus() + " to " + newStatus + "."
+            );
+        }
+
+        if (newStatus == OrderStatus.PREPARING) {
+            if (!order.getAssignedChef().isActive() ||
+                    order.getAssignedChef().getRole() != StaffRole.CHEF) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Your chef account is not active."
+                );
+            }
+
+            orderInventoryService.deductForOrder(order);
+        }
+
+        order.setStatus(newStatus);
+
+        return toResponse(orderRepository.save(order));
     }
 
     private RestaurantOrder findOrder(String orderNumber) {

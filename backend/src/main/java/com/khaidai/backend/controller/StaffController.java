@@ -53,6 +53,16 @@ public class StaffController {
         return staffService.updateStaff(id, request, adminKey);
     }
 
+    @PutMapping("/{id}/credentials")
+    public StaffResponse setCredentials(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.SetCredentialsRequest request
+    ) {
+        return staffService.setCredentials(id, request, adminKey);
+    }
+
     @PatchMapping("/{id}/active")
     public StaffResponse setActive(
             @PathVariable Long id,

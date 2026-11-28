@@ -30,6 +30,8 @@ public interface OrderRepository
 
     List<RestaurantOrder> findAllByOrderByCreatedAtDesc();
 
+    List<RestaurantOrder> findAllByAssignedChef_IdOrderByCreatedAtDesc(Long chefId);
+
     long countByAssignedChef_IdAndStatusIn(
             Long chefId,
             List<OrderStatus> statuses
