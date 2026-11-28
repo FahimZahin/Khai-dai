@@ -284,3 +284,93 @@
     padding: 14px;
   }
 }
+/* Phase 3C.5 - Chef credential management */
+.staff-credential-button {
+  border: 1px solid #b99a70 !important;
+  color: #805323;
+  background: #fbf7f0 !important;
+}
+
+.staff-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(20, 20, 20, .58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.staff-credential-modal {
+  width: min(100%, 440px);
+  background: #fff;
+  border-radius: 16px;
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, .2);
+}
+
+.staff-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.staff-modal-heading h3 {
+  margin: 8px 0;
+  font-size: 21px;
+}
+
+.staff-modal-heading p,
+.staff-credential-hint {
+  color: #777;
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.staff-modal-close {
+  border: 0;
+  background: #f1f1f1;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 23px;
+  cursor: pointer;
+}
+
+.staff-credential-modal label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.staff-credential-modal input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.staff-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.staff-modal-actions button {
+  min-width: 110px;
+}
+
+.staff-modal-actions button:disabled,
+.staff-modal-close:disabled {
+  opacity: .6;
+  cursor: wait;
+}

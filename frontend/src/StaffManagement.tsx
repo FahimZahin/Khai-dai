@@ -39,6 +39,11 @@ export default function StaffManagement({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [credentialStaff, setCredentialStaff] = useState<Staff | null>(null);
+  const [credentialUsername, setCredentialUsername] = useState("");
+  const [credentialPassword, setCredentialPassword] = useState("");
+  const [credentialSaving, setCredentialSaving] = useState(false);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<StaffRole>("CHEF");
@@ -163,6 +168,63 @@ export default function StaffManagement({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to update staff.");
     }
+  };
+
+  const saveCredentials = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!credentialStaff) return;
+
+    const username = credentialUsername.trim().toLowerCase();
+
+    if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
+      setError("Username must be 3-50 characters using letters, numbers, dots, underscores or hyphens.");
+      return;
+    }
+
+    if (credentialPassword.length < 5 || credentialPassword.length > 72) {
+      setError("Password must contain 5-72 characters.");
+      return;
+    }
+
+    setCredentialSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/staff/${credentialStaff.id}/credentials`,
+        {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            username,
+            password: credentialPassword
+          })
+        }
+      );
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      setCredentialStaff(null);
+      setCredentialUsername("");
+      setCredentialPassword("");
+
+      setSuccess(`Login credentials saved for ${credentialStaff.name}.`);
+      await loadStaff();
+    }catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save credentials.");
+    }finally {
+      setCredentialSaving(false);
+    }
+  };
+
+  const openCredentials = (member: Staff) => {
+    setCredentialStaff(member);
+    setCredentialUsername("");
+    setCredentialPassword("");
+    setError("");
+    setSuccess("");
   };
 
   const chefs = staff.filter((s) => s.role === "CHEF");
@@ -327,6 +389,14 @@ export default function StaffManagement({
                       <td>
                         <div className="staff-actions">
                           <button onClick={() => editStaff(member)}>Edit</button>
+                          {member.role === "CHEF" && (
+                            <button
+                              className="staff-credential-button"
+                              onClick={() => openCredentials(member)}
+                            >
+                              Set / Reset Login
+                            </button>
+                          )}
                           <button
                             className={member.active ? "staff-deactivate" : "staff-activate"}
                             onClick={() => void toggleActive(member)}
@@ -343,6 +413,83 @@ export default function StaffManagement({
           )}
         </div>
       </div>
+      {credentialStaff && (
+        <div
+          className="staff-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !credentialSaving) {
+              setCredentialStaff(null);
+              setCredentialUsername("");
+              setCredentialPassword("");
+            }
+          }}
+        >
+          <form className="staff-credential-modal" onSubmit={saveCredentials}>
+            <div className="staff-modal-heading">
+              <div>
+                <span className="staff-eyebrow">ACCOUNT SECURITY</span>
+                <h3>Chef Login Credentials</h3>
+                <p>Set or reset login access for {credentialStaff.name}.</p>
+              </div>
+              <button
+                type="button"
+                className="staff-modal-close"
+                disabled={credentialSaving}
+                onClick={() => setCredentialStaff(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <label htmlFor="credential-username">Username</label>
+            <input
+              id="credential-username"
+              value={credentialUsername}
+              onChange={(e) => setCredentialUsername(e.target.value)}
+              placeholder="e.g. chef1"
+              minLength={3}
+              maxLength={50}
+              autoComplete="off"
+              required
+            />
+
+            <label htmlFor="credential-password">New password</label>
+            <input
+              id="credential-password"
+              type="password"
+              value={credentialPassword}
+              onChange={(e) => setCredentialPassword(e.target.value)}
+              placeholder="Enter new password"
+              minLength={5}
+              maxLength={72}
+              autoComplete="new-password"
+              required
+            />
+
+            <p className="staff-credential-hint">
+              Password must contain 5-72 characters. Existing passwords cannot be viewed.
+            </p>
+
+            <div className="staff-modal-actions">
+              <button
+                type="button"
+                className="staff-cancel"
+                disabled={credentialSaving}
+                onClick={() => setCredentialStaff(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="staff-submit"
+                disabled={credentialSaving}
+              >
+                {credentialSaving ? "Saving..." : "Save Credentials"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }
