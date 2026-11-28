@@ -170,8 +170,8 @@ public class StaffService {
             );
         }
 
-        if (password.length() < 10 || password.length() > 72) {
-            throw badRequest("Password must contain 10-72 characters.");
+        if (password.length() < 5 || password.length() > 72) {
+            throw badRequest("Password must contain 5-72 characters.");
         }
 
         if (staffRepository.findByUsernameIgnoreCase(username)
