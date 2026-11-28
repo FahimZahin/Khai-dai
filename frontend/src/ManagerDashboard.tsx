@@ -13,6 +13,7 @@ import InventoryManagement from "./InventoryManagement";
 import RecipeManagement from "./RecipeManagement";
 import PurchaseOrderManagement from "./PurchaseOrderManagement";
 import KitchenDisplay from "./KitchenDisplay";
+import StaffManagement from "./StaffManagement";
 
 type OrderStatus =
   | "AWAITING_PAYMENT"
@@ -128,7 +129,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING">("ORDERS");
+  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
 
@@ -608,7 +609,7 @@ const enableNotifications = async () => {
           </span>
 
           <h1>
-            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Sales Analytics" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : "Order Dashboard"}
+            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Sales Analytics" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
           </h1>
 
           <p>
@@ -678,6 +679,13 @@ const enableNotifications = async () => {
             Purchase Orders
           </button>
 
+          <button
+            onClick={() => setActiveView("STAFF")}
+            className="manager-link-button"
+          >
+            Staff Management
+          </button>
+
           <a href="/admin/qr" className="manager-link-button">
             QR Management
           </a>
@@ -699,7 +707,9 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "KITCHEN" ? (
+      {activeView === "STAFF" ? (
+        <StaffManagement adminKey={adminKey} />
+      ) : activeView === "KITCHEN" ? (
         <KitchenDisplay adminKey={adminKey} />
       ) : activeView === "ANALYTICS" ? (
         <SalesAnalytics adminKey={adminKey} />

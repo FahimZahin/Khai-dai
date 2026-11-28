@@ -24,6 +24,9 @@ public record AdminOrderResponse(
         String paymentCurrency,
         Instant paidAt,
 
+        Long assignedChefId,
+        String assignedChefName,
+
         List<ItemResponse> items
 ) {
 

@@ -2,6 +2,7 @@
 package com.khaidai.backend.repository;
 
 import com.khaidai.backend.entity.RestaurantOrder;
+import com.khaidai.backend.entity.OrderStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -28,6 +29,11 @@ public interface OrderRepository
     );
 
     List<RestaurantOrder> findAllByOrderByCreatedAtDesc();
+
+    long countByAssignedChef_IdAndStatusIn(
+            Long chefId,
+            List<OrderStatus> statuses
+    );
 
     List<RestaurantOrder> findAllByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
             Instant fromInclusive,

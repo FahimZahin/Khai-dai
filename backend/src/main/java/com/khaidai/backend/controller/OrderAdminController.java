@@ -2,6 +2,7 @@ package com.khaidai.backend.controller;
 
 import com.khaidai.backend.dto.AdminOrderResponse;
 import com.khaidai.backend.dto.UpdateOrderStatusRequest;
+import com.khaidai.backend.dto.StaffRequests;
 import com.khaidai.backend.service.OrderAdminService;
 
 import org.springframework.web.bind.annotation.*;
@@ -54,6 +55,21 @@ public class OrderAdminController {
         return orderAdminService.updateOrderStatus(
                 orderNumber,
                 request == null ? null : request.status(),
+                adminKey
+        );
+    }
+
+    @PatchMapping("/{orderNumber}/chef")
+    public AdminOrderResponse assignChef(
+            @PathVariable String orderNumber,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody(required = false)
+            StaffRequests.AssignChefRequest request
+    ) {
+        return orderAdminService.assignChef(
+                orderNumber,
+                request == null ? null : request.chefId(),
                 adminKey
         );
     }

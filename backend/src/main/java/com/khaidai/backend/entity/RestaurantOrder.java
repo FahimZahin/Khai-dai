@@ -27,6 +27,10 @@ public class RestaurantOrder {
     @Column(nullable = false, length = 30)
     private OrderStatus status = OrderStatus.PENDING;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_chef_id")
+    private StaffMember assignedChef;
+
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
@@ -109,6 +113,14 @@ public class RestaurantOrder {
 
     public void setInventoryDeducted(boolean inventoryDeducted) {
         this.inventoryDeducted = inventoryDeducted;
+    }
+
+    public StaffMember getAssignedChef() {
+        return assignedChef;
+    }
+
+    public void setAssignedChef(StaffMember assignedChef) {
+        this.assignedChef = assignedChef;
     }
 
     public BigDecimal getTotalAmount() {

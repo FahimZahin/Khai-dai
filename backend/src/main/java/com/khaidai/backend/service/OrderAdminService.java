@@ -6,6 +6,9 @@ import com.khaidai.backend.entity.Payment;
 import com.khaidai.backend.entity.PaymentMethod;
 import com.khaidai.backend.entity.PaymentStatus;
 import com.khaidai.backend.entity.RestaurantOrder;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.StaffRepository;
 import com.khaidai.backend.repository.OrderRepository;
 import com.khaidai.backend.repository.PaymentRepository;
 
@@ -27,6 +30,7 @@ public class OrderAdminService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final OrderInventoryService orderInventoryService;
+    private final StaffRepository staffRepository;
 
     @Value("${khaidai.admin.api-key:}")
     private String configuredAdminKey;
@@ -34,11 +38,13 @@ public class OrderAdminService {
     public OrderAdminService(
             OrderRepository orderRepository,
             PaymentRepository paymentRepository,
-            OrderInventoryService orderInventoryService
+            OrderInventoryService orderInventoryService,
+            StaffRepository staffRepository
     ) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
         this.orderInventoryService = orderInventoryService;
+        this.staffRepository = staffRepository;
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +95,15 @@ public class OrderAdminService {
         if (newStatus == OrderStatus.ACCEPTED) {
             orderInventoryService.validateAvailability(order);
         } else if (newStatus == OrderStatus.PREPARING) {
+            if (order.getAssignedChef() == null ||
+                    !order.getAssignedChef().isActive() ||
+                    order.getAssignedChef().getRole() != StaffRole.CHEF) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Assign an active chef before starting preparation."
+                );
+            }
+
             orderInventoryService.deductForOrder(order);
         } else if (newStatus == OrderStatus.CANCELLED) {
             orderInventoryService.restoreForOrder(order);
@@ -99,6 +114,53 @@ public class OrderAdminService {
         RestaurantOrder savedOrder = orderRepository.save(order);
 
         return toResponse(savedOrder);
+    }
+
+    @Transactional
+    public AdminOrderResponse assignChef(
+            String orderNumber,
+            Long chefId,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        RestaurantOrder order = findOrder(orderNumber);
+
+        if (order.getStatus() != OrderStatus.ACCEPTED &&
+                order.getStatus() != OrderStatus.PREPARING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Chef assignment is only allowed for accepted or preparing orders."
+            );
+        }
+
+        if (chefId == null) {
+            if (order.getStatus() == OrderStatus.PREPARING) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Cannot remove the chef while preparation is in progress."
+                );
+            }
+
+            order.setAssignedChef(null);
+        } else {
+            StaffMember chef = staffRepository.findById(chefId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Chef not found."
+                    ));
+
+            if (chef.getRole() != StaffRole.CHEF || !chef.isActive()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Select an active chef."
+                );
+            }
+
+            order.setAssignedChef(chef);
+        }
+
+        return toResponse(orderRepository.save(order));
     }
 
     // ==========================================
@@ -302,6 +364,11 @@ public class OrderAdminService {
                 latest != null ? latest.getAmount() : null,
                 latest != null ? latest.getCurrency() : "BDT",
                 latest != null ? latest.getPaidAt() : null,
+
+                order.getAssignedChef() != null
+                        ? order.getAssignedChef().getId() : null,
+                order.getAssignedChef() != null
+                        ? order.getAssignedChef().getName() : null,
 
                 items
         );

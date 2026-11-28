@@ -1,0 +1,286 @@
+.staff-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 8px 0 40px;
+  color: #242424;
+}
+
+.staff-heading,
+.staff-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.staff-heading h2 {
+  margin: 7px 0;
+  font-size: 28px;
+}
+
+.staff-heading p,
+.staff-list-heading p {
+  margin: 0;
+  color: #777;
+}
+
+.staff-eyebrow {
+  color: #a36d35;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.staff-refresh,
+.staff-actions button {
+  border: 1px solid #dedbd5;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.staff-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.staff-stats article {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.staff-stats article span {
+  color: #777;
+  font-size: 13px;
+}
+
+.staff-stats article strong {
+  font-size: 28px;
+}
+
+.staff-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.staff-form,
+.staff-list-panel {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.staff-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.staff-form h3,
+.staff-list-heading h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.staff-form label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.staff-form input,
+.staff-form select,
+.staff-list-heading select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  padding: 11px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+}
+
+.staff-submit,
+.staff-cancel {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 700;
+  margin-top: 7px;
+}
+
+.staff-submit {
+  background: #242424;
+  color: #fff;
+}
+
+.staff-submit:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.staff-cancel {
+  background: #eee;
+  color: #333;
+}
+
+.staff-list-heading {
+  margin-bottom: 18px;
+}
+
+.staff-list-heading select {
+  width: auto;
+}
+
+.staff-table-wrap {
+  overflow-x: auto;
+}
+
+.staff-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #eee;
+  white-space: nowrap;
+}
+
+.staff-table th {
+  color: #777;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.staff-table td:first-child {
+  white-space: normal;
+  min-width: 125px;
+}
+
+.staff-table td small {
+  display: block;
+  color: #888;
+  margin-top: 4px;
+}
+
+.staff-role,
+.staff-status-active,
+.staff-status-inactive {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.staff-role-chef {
+  background: #f2e9dc;
+  color: #805323;
+}
+
+.staff-role-waiter {
+  background: #e8edf4;
+  color: #385574;
+}
+
+.staff-status-active {
+  background: #e7f3e9;
+  color: #28713a;
+}
+
+.staff-status-inactive {
+  background: #f2e8e8;
+  color: #9b4141;
+}
+
+.staff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.staff-actions button {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.staff-actions .staff-deactivate {
+  color: #a23b35;
+}
+
+.staff-actions .staff-activate {
+  color: #28713a;
+}
+
+.staff-alert,
+.staff-empty {
+  padding: 13px 15px;
+  border-radius: 8px;
+}
+
+.staff-alert-error {
+  background: #fff0ef;
+  color: #a52e2e;
+}
+
+.staff-alert-success {
+  background: #edf7ee;
+  color: #28713a;
+}
+
+.staff-empty {
+  color: #777;
+  text-align: center;
+  padding: 35px 12px;
+}
+
+@media (max-width: 900px) {
+  .staff-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .staff-heading {
+    align-items: flex-start;
+  }
+
+  .staff-stats {
+    gap: 9px;
+  }
+
+  .staff-stats article {
+    padding: 13px;
+  }
+
+  .staff-stats article strong {
+    font-size: 23px;
+  }
+
+  .staff-list-panel,
+  .staff-form {
+    padding: 14px;
+  }
+}
