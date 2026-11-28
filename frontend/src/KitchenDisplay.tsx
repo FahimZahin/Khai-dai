@@ -6,6 +6,8 @@ type KitchenOrder = {
   orderNumber: string;
   tableNumber: number;
   status: string;
+  assignedChefId?: number | null;
+  assignedChefName?: string | null;
   createdAt: string;
   customerNote: string | null;
   totalPreparationWorkMinutes: number;
@@ -20,6 +22,14 @@ type KitchenOrder = {
       price: number | string;
     }[];
   }[];
+};
+
+type KitchenStaff = {
+  id: number;
+  name: string;
+  role: "CHEF" | "WAITER";
+  active: boolean;
+  activeOrderCount: number;
 };
 
 type LaneStatus = "ACCEPTED" | "PREPARING" | "READY";
@@ -92,6 +102,7 @@ export default function KitchenDisplay({
   adminKey: string;
 }) {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [chefs, setChefs] = useState<KitchenStaff[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyOrder, setBusyOrder] = useState("");
@@ -151,18 +162,55 @@ export default function KitchenDisplay({
   }, [adminKey]);
 
   // ==========================================
+  // FETCH CHEFS AND WORKLOAD
+  // ==========================================
+
+  const loadChefs = useCallback(async () => {
+    if (!adminKey) return;
+
+    try {
+      const response = await fetch(`${API}/api/admin/staff`, {
+        method: "GET",
+        headers: {
+          "X-Admin-Key": adminKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error(await errorMessage(response));
+      }
+
+      const data: KitchenStaff[] = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid staff response.");
+      }
+
+      setChefs(data.filter((member) => member.role === "CHEF"));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load chefs."
+      );
+    }
+  }, [adminKey]);
+
+  // ==========================================
   // AUTO REFRESH
   // ==========================================
 
   useEffect(() => {
     void loadOrders();
+    void loadChefs();
 
     const interval = window.setInterval(() => {
       void loadOrders();
+      void loadChefs();
     }, 5000);
 
     return () => window.clearInterval(interval);
-  }, [loadOrders]);
+  }, [loadOrders, loadChefs]);
 
   // ==========================================
   // UPDATE ORDER STATUS
@@ -211,6 +259,64 @@ export default function KitchenDisplay({
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to update order."
+      );
+    } finally {
+      setBusyOrder("");
+    }
+  };
+
+  // ==========================================
+  // ASSIGN OR REASSIGN CHEF
+  // ==========================================
+
+  const assignChef = async (
+    order: KitchenOrder,
+    chefId: number | null
+  ) => {
+    if (busyOrder) return;
+
+    if (order.status !== "ACCEPTED" &&
+        order.status !== "PREPARING") {
+      setError("Chef assignment is unavailable for this order.");
+      return;
+    }
+
+    setBusyOrder(order.orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/admin/orders/${encodeURIComponent(order.orderNumber)}/chef`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": adminKey,
+          },
+          body: JSON.stringify({ chefId }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await errorMessage(response));
+      }
+
+      const updated: KitchenOrder = await response.json();
+
+      setOrders((previous) =>
+        previous.map((existing) =>
+          existing.orderNumber === order.orderNumber
+            ? updated
+            : existing
+        )
+      );
+
+      await loadChefs();
+      setLastUpdated(new Date());
+
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to assign chef."
       );
     } finally {
       setBusyOrder("");
@@ -373,15 +479,83 @@ export default function KitchenDisplay({
                         </strong>
                       </div>
 
+                      <div className="kds-chef-assignment">
+                        <div className="kds-chef-heading">
+                          <strong>Assigned chef</strong>
+                          {order.assignedChefName ? (
+                            <span className="kds-chef-assigned">
+                              {order.assignedChefName}
+                            </span>
+                          ) : (
+                            <span className="kds-chef-unassigned">
+                              Not assigned
+                            </span>
+                          )}
+                        </div>
+
+                        {(lane.status === "ACCEPTED" ||
+                          lane.status === "PREPARING") && (
+                          <select
+                            aria-label={`Assign chef to ${order.orderNumber}`}
+                            value={order.assignedChefId ?? ""}
+                            disabled={!!busyOrder || chefs.length === 0}
+                            onChange={(event) => {
+                              const value = event.target.value;
+
+                              void assignChef(
+                                order,
+                                value ? Number(value) : null
+                              );
+                            }}
+                          >
+                            <option
+                              value=""
+                              disabled={lane.status === "PREPARING"}
+                            >
+                              {lane.status === "PREPARING"
+                                ? "Chef required"
+                                : "Select a chef"}
+                            </option>
+
+                            {chefs.map((chef) => (
+                              <option
+                                key={chef.id}
+                                value={chef.id}
+                                disabled={!chef.active}
+                              >
+                                {chef.name} · {chef.activeOrderCount} active
+                                {!chef.active ? " · Inactive" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        {order.assignedChefId != null && (
+                          <small>
+                            Chef assignment is saved automatically.
+                          </small>
+                        )}
+
+                        {chefs.filter((chef) => chef.active).length === 0 && (
+                          <small className="kds-chef-warning">
+                            No active chefs available.
+                          </small>
+                        )}
+                      </div>
+
                       {lane.status === "ACCEPTED" && (
                         <button
                           className="kds-start"
-                          disabled={!!busyOrder}
+                          disabled={!!busyOrder || !order.assignedChefId}
                           onClick={() =>
                             void updateStatus(order, "PREPARING")
                           }
                         >
-                          {busy ? "Starting..." : "Start Preparing →"}
+                          {busy
+                            ? "Starting..."
+                            : !order.assignedChefId
+                              ? "Assign a chef first"
+                              : "Start Preparing →"}
                         </button>
                       )}
 

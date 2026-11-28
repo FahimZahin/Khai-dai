@@ -308,3 +308,60 @@
     grid-column: auto;
   }
 }
+/* Phase 3B.3 - Chef assignment */
+
+.kds-chef-assignment {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 14px 0;
+  padding: 13px;
+  border: 1px solid #e9e4dc;
+  border-radius: 9px;
+  background: #faf9f6;
+}
+
+.kds-chef-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.kds-chef-assigned {
+  color: #286c42;
+  font-weight: 700;
+}
+
+.kds-chef-unassigned {
+  color: #ad6a22;
+  font-weight: 700;
+}
+
+.kds-chef-assignment select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #dcd7cd;
+  border-radius: 7px;
+  background: #fff;
+  color: #263c31;
+  font: inherit;
+}
+
+.kds-chef-assignment select:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.kds-chef-assignment small {
+  color: #777;
+  font-size: 11px;
+}
+
+.kds-chef-assignment .kds-chef-warning {
+  color: #a23b35;
+  font-weight: 700;
+}
