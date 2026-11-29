@@ -358,3 +358,36 @@
   .waiter-alert-banner { align-items: flex-start; flex-direction: column; }
   .waiter-alert-enable { font-size: 12px; }
 }
+/* PHASE 3G.1 - REQUEST PRIORITIES */
+.waiter-request-priority {
+  display: inline-flex;
+  width: fit-content;
+  padding: 5px 10px;
+  margin: 2px 0 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .8px;
+}
+.priority-urgent {
+  background: #fde5e3;
+  color: #a52222;
+}
+.priority-high {
+  background: #fff0db;
+  color: #a65a13;
+}
+.priority-medium {
+  background: #e9edf8;
+  color: #405c96;
+}
+.priority-normal {
+  background: #e9eee5;
+  color: #536b4f;
+}
+.waiter-request-waiting {
+  margin: 0 0 12px;
+  color: var(--waiter-muted);
+  font-size: 12px;
+  font-weight: 650;
+}

@@ -28,6 +28,29 @@ const requestLabels: Record<ServiceRequest["requestType"], string> = {
   NEED_ASSISTANCE: "Need assistance",
 };
 
+const requestPriorityRank: Record<ServiceRequest["requestType"], number> = {
+  NEED_ASSISTANCE: 1,
+  CALL_WAITER: 2,
+  REQUEST_BILL: 3,
+  REQUEST_WATER: 4,
+};
+
+const requestPriorityLabel: Record<ServiceRequest["requestType"], string> = {
+  NEED_ASSISTANCE: "URGENT",
+  CALL_WAITER: "HIGH",
+  REQUEST_BILL: "MEDIUM",
+  REQUEST_WATER: "NORMAL",
+};
+
+function waitingLabel(value: string) {
+  const created = new Date(value).getTime();
+  if (Number.isNaN(created)) return "Time unavailable";
+  const minutes = Math.max(0, Math.floor((Date.now() - created) / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `Waiting ${minutes} min`;
+  return `Waiting ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 type Order = {
   id: number;
   orderNumber: string;
@@ -194,7 +217,7 @@ export default function WaiterPortal() {
       seenReadyOrderIdsRef.current = readyIds;
       if (newRequests.length || newReadyOrders.length) {
         const messages = [
-          ...newRequests.map(request => `Table ${request.tableNumber}: ${requestLabels[request.requestType]}`),
+          ...newRequests.map(request => `New request assigned to you: Table ${request.tableNumber} — ${requestLabels[request.requestType]}`),
           ...newReadyOrders.map(order => `Order ${order.orderNumber} is ready for Table ${order.tableNumber}`)
         ];
         const summary = messages.slice(0, 3).join(" • ") + (messages.length > 3 ? ` • +${messages.length - 3} more` : "");
@@ -412,13 +435,19 @@ export default function WaiterPortal() {
           <p className="waiter-service-empty">No pending customer requests.</p>
         ) : (
           <div className="waiter-service-grid">
-            {serviceRequests.map(request => (
+            {[...serviceRequests].sort((a, b) => requestPriorityRank[a.requestType] - requestPriorityRank[b.requestType] || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()).map(request => (
               <article className="waiter-service-card" key={request.id}>
                 <div className="waiter-service-card-top">
                   <span>TABLE {request.tableNumber}</span>
                   <time>{timeLabel(request.createdAt)}</time>
                 </div>
                 <h3>{requestLabels[request.requestType]}</h3>
+                <div className={`waiter-request-priority priority-${requestPriorityLabel[request.requestType].toLowerCase()}`}>
+                  {requestPriorityLabel[request.requestType]} PRIORITY
+                </div>
+                <p className="waiter-request-waiting">
+                  {waitingLabel(request.createdAt)}
+                </p>
                 <button className="waiter-primary" disabled={busyRequest === request.id}
                   onClick={() => void completeServiceRequest(request)}>
                   {busyRequest === request.id ? "Updating..." : "✓ Mark completed"}
@@ -446,6 +475,12 @@ export default function WaiterPortal() {
                   <time>{request.completedAt?timeLabel(request.completedAt):timeLabel(request.createdAt)}</time>
                 </div>
                 <h3>{requestLabels[request.requestType]}</h3>
+                <div className={`waiter-request-priority priority-${requestPriorityLabel[request.requestType].toLowerCase()}`}>
+                  {requestPriorityLabel[request.requestType]} PRIORITY
+                </div>
+                <p className="waiter-request-waiting">
+                  {waitingLabel(request.createdAt)}
+                </p>
                 <span className="waiter-status served">COMPLETED</span>
               </article>
             ))}
