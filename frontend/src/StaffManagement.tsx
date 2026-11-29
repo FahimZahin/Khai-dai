@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import "./StaffManagement.css";
+import TableWaiterAssignments from "./TableWaiterAssignments";
 
 type StaffRole = "CHEF" | "WAITER";
 
@@ -238,6 +239,7 @@ export default function StaffManagement({
 
   return (
     <section className="staff-page">
+      <TableWaiterAssignments adminKey={adminKey} />
       <header className="staff-heading">
         <div>
           <span className="staff-eyebrow">RESTAURANT OPERATIONS</span>

@@ -8,6 +8,7 @@ import com.khaidai.backend.entity.StaffRole;
 import com.khaidai.backend.repository.OrderRepository;
 import com.khaidai.backend.repository.StaffRepository;
 import com.khaidai.backend.repository.ChefSessionRepository;
+import com.khaidai.backend.repository.TableRepository;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,7 @@ public class StaffService {
     private final StaffRepository staffRepository;
     private final OrderRepository orderRepository;
     private final ChefSessionRepository chefSessionRepository;
+    private final TableRepository tableRepository;
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder(12);
 
@@ -39,11 +41,13 @@ public class StaffService {
     public StaffService(
             StaffRepository staffRepository,
             OrderRepository orderRepository,
-            ChefSessionRepository chefSessionRepository
+            ChefSessionRepository chefSessionRepository,
+            TableRepository tableRepository
     ) {
         this.staffRepository = staffRepository;
         this.orderRepository = orderRepository;
         this.chefSessionRepository = chefSessionRepository;
+        this.tableRepository = tableRepository;
     }
 
     @Transactional(readOnly = true)
@@ -140,9 +144,23 @@ public class StaffService {
             }
         }
 
+        if (!request.active() && staff.getRole() == StaffRole.WAITER) {
+            long assignedTables =
+                    tableRepository.countByAssignedWaiter_IdAndActiveTrue(id);
+
+            if (assignedTables > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reassign or unassign this waiter's tables before deactivating them."
+                );
+            }
+        }
+
         staff.setActive(request.active());
 
-        if (!request.active() && staff.getRole() == StaffRole.CHEF) {
+        if (!request.active() &&
+                (staff.getRole() == StaffRole.CHEF ||
+                 staff.getRole() == StaffRole.WAITER)) {
             chefSessionRepository.deleteByStaffId(id);
         }
 

@@ -21,4 +21,12 @@ public interface TableRepository
     boolean existsByTableNumber(Integer tableNumber);
 
     List<RestaurantTable> findAllByOrderByTableNumberAsc();
+
+    List<RestaurantTable> findAllByActiveTrueOrderByTableNumberAsc();
+
+    List<RestaurantTable> findAllByAssignedWaiter_IdAndActiveTrueOrderByTableNumberAsc(
+            Long waiterId
+    );
+
+    long countByAssignedWaiter_IdAndActiveTrue(Long waiterId);
 }

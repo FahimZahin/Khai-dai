@@ -31,4 +31,7 @@ public final class StaffRequests {
 
     public record AssignChefRequest(Long chefId) {
     }
+
+    public record AssignWaiterRequest(Long waiterId) {
+    }
 }

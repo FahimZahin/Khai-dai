@@ -1,0 +1,138 @@
+.table-assignments {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.table-assignments-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.table-assignments-heading h3 {
+  margin: 7px 0;
+  font-size: 19px;
+}
+
+.table-assignments-heading p {
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+}
+
+.table-assignments-heading button {
+  border: 1px solid #dedbd5;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.table-assignment-waiter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.table-assignment-waiter-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #e9e6e0;
+  border-radius: 9px;
+  padding: 10px 13px;
+  min-width: 130px;
+}
+
+.table-assignment-waiter-summary span,
+.table-assignment-waiter-summary p {
+  color: #777;
+  font-size: 12px;
+  margin: 0;
+}
+
+.table-assignment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.table-assignment-card {
+  border: 1px solid #e9e6e0;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.table-assignment-card > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.table-assignment-card > div span {
+  color: #9a815f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.table-assignment-card > div strong {
+  font-size: 22px;
+}
+
+.table-assignment-card label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.table-assignment-card select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+}
+
+.table-assignment-card small,
+.table-assignment-empty {
+  color: #777;
+  font-size: 12px;
+}
+
+.table-assignment-error,
+.table-assignment-notice {
+  padding: 11px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.table-assignment-error {
+  color: #a52e2e;
+  background: #fff0ef;
+}
+
+.table-assignment-notice {
+  color: #28713a;
+  background: #edf7ee;
+}
+
+@media (max-width: 560px) {
+  .table-assignments {
+    padding: 14px;
+  }
+
+  .table-assignments-heading {
+    align-items: flex-start;
+  }
+}

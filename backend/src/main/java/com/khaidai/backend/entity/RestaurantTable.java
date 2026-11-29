@@ -21,6 +21,10 @@ public class RestaurantTable {
     @Column(nullable = false)
     private boolean active = true;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_waiter_id")
+    private StaffMember assignedWaiter;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -58,6 +62,13 @@ public class RestaurantTable {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+    public StaffMember getAssignedWaiter() {
+        return assignedWaiter;
+    }
+
+    public void setAssignedWaiter(StaffMember assignedWaiter) {
+        this.assignedWaiter = assignedWaiter;
     }
 
     public void setActive(boolean active) {

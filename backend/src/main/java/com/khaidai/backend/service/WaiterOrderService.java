@@ -26,10 +26,12 @@ public class WaiterOrderService {
 
     @Transactional(readOnly = true)
     public List<AdminOrderResponse> getQueue(String authorization) {
-        waiterAuthService.authenticate(authorization);
+        var waiter = waiterAuthService.authenticate(authorization);
 
         return orderRepository
-                .findAllByStatusOrderByCreatedAtAsc(OrderStatus.READY)
+                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusOrderByCreatedAtAsc(
+                        waiter.chefId(), OrderStatus.READY
+                )
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -37,11 +39,11 @@ public class WaiterOrderService {
 
     @Transactional(readOnly = true)
     public List<AdminOrderResponse> getHistory(String authorization) {
-        waiterAuthService.authenticate(authorization);
+        var waiter = waiterAuthService.authenticate(authorization);
 
         return orderRepository
-                .findAllByStatusInOrderByCreatedAtDesc(
-                        List.of(OrderStatus.SERVED)
+                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusInOrderByCreatedAtDesc(
+                        waiter.chefId(), List.of(OrderStatus.SERVED)
                 )
                 .stream()
                 .map(this::toResponse)
@@ -53,7 +55,7 @@ public class WaiterOrderService {
             String orderNumber,
             String authorization
     ) {
-        waiterAuthService.authenticate(authorization);
+        var waiter = waiterAuthService.authenticate(authorization);
 
         RestaurantOrder order = orderRepository
                 .findByOrderNumberForUpdate(orderNumber)
@@ -61,6 +63,14 @@ public class WaiterOrderService {
                         HttpStatus.NOT_FOUND,
                         "Order not found."
                 ));
+
+        if (order.getRestaurantTable().getAssignedWaiter() == null ||
+                !order.getRestaurantTable().getAssignedWaiter().getId().equals(waiter.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order belongs to a table that is not assigned to you."
+            );
+        }
 
         if (order.getStatus() != OrderStatus.READY) {
             throw new ResponseStatusException(
