@@ -12,6 +12,22 @@ type Profile = {
 
 type Addon = { name: string; price: number | string };
 
+type ServiceRequest = {
+  id: number;
+  tableNumber: number;
+  requestType: "CALL_WAITER" | "REQUEST_WATER" | "REQUEST_BILL" | "NEED_ASSISTANCE";
+  status: "OPEN" | "COMPLETED";
+  createdAt: string;
+  completedAt: string | null;
+};
+
+const requestLabels: Record<ServiceRequest["requestType"], string> = {
+  CALL_WAITER: "Call waiter",
+  REQUEST_WATER: "Request water",
+  REQUEST_BILL: "Request bill",
+  NEED_ASSISTANCE: "Need assistance",
+};
+
 type Order = {
   id: number;
   orderNumber: string;
@@ -58,6 +74,9 @@ export default function WaiterPortal() {
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [history, setHistory] = useState<Order[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
+  const [requestHistory, setRequestHistory] = useState<ServiceRequest[]>([]);
+  const [busyRequest, setBusyRequest] = useState<number | null>(null);
   const [tab, setTab] = useState<"queue" | "history">("queue");
   const [busy, setBusy] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
@@ -88,6 +107,8 @@ export default function WaiterPortal() {
     setProfile(null);
     setOrders([]);
     setHistory([]);
+    setServiceRequests([]);
+    setRequestHistory([]);
     setPassword("");
   }, [token]);
 
@@ -95,15 +116,11 @@ export default function WaiterPortal() {
     if (!token) return;
     setLoading(true);
     try {
-      const [queueResponse, historyResponse] = await Promise.all([
-        fetch(`${API}/api/waiter/orders`, {
-          headers,
-          cache: "no-store",
-        }),
-        fetch(`${API}/api/waiter/orders/history`, {
-          headers,
-          cache: "no-store",
-        }),
+      const [queueResponse, historyResponse, requestsResponse, requestHistoryResponse] = await Promise.all([
+        fetch(`${API}/api/waiter/orders`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/orders/history`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests/history`, { headers, cache: "no-store" }),
       ]);
 
       if (queueResponse.status === 401 || historyResponse.status === 401) {
@@ -112,12 +129,20 @@ export default function WaiterPortal() {
       }
       if (!queueResponse.ok) throw new Error(await errorMessage(queueResponse));
       if (!historyResponse.ok) throw new Error(await errorMessage(historyResponse));
-
+      if (requestsResponse.status === 401 || requestHistoryResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!requestsResponse.ok) throw new Error(await errorMessage(requestsResponse));
+      if (!requestHistoryResponse.ok) throw new Error(await errorMessage(requestHistoryResponse));
       const queue: Order[] = await queueResponse.json();
       const served: Order[] = await historyResponse.json();
-
+      const activeRequests: ServiceRequest[] = await requestsResponse.json();
+      const completedRequests: ServiceRequest[] = await requestHistoryResponse.json();
       setOrders(Array.isArray(queue) ? queue : []);
       setHistory(Array.isArray(served) ? served : []);
+      setServiceRequests(Array.isArray(activeRequests) ? activeRequests : []);
+      setRequestHistory(Array.isArray(completedRequests) ? completedRequests : []);
       setLastUpdated(new Date().toLocaleTimeString());
       setError("");
     } catch (err) {
@@ -185,6 +210,24 @@ export default function WaiterPortal() {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
       setLoginBusy(false);
+    }
+  };
+  const completeServiceRequest = async (request: ServiceRequest) => {
+    setBusyRequest(request.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/waiter/requests/${request.id}/complete`, {
+        method: "PATCH",
+        headers,
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`Table ${request.tableNumber}: ${requestLabels[request.requestType]} completed.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to complete request.");
+    } finally {
+      setBusyRequest(null);
     }
   };
 
@@ -277,8 +320,58 @@ export default function WaiterPortal() {
           {loading ? "Refreshing..." : "↻ Refresh"}
         </button>
       </nav>
-
-      <p className="waiter-updated">
+      <section className="waiter-service-requests">
+        <div className="waiter-service-requests-heading">
+          <div>
+            <p className="waiter-eyebrow">TABLE SERVICE</p>
+            <h2>Customer requests <span>{serviceRequests.length}</span></h2>
+          </div>
+          <small>Auto-refreshes with your order queue</small>
+        </div>
+        {serviceRequests.length === 0 ? (
+          <p className="waiter-service-empty">No pending customer requests.</p>
+        ) : (
+          <div className="waiter-service-grid">
+            {serviceRequests.map(request => (
+              <article className="waiter-service-card" key={request.id}>
+                <div className="waiter-service-card-top">
+                  <span>TABLE {request.tableNumber}</span>
+                  <time>{timeLabel(request.createdAt)}</time>
+                </div>
+                <h3>{requestLabels[request.requestType]}</h3>
+                <button className="waiter-primary" disabled={busyRequest === request.id}
+                  onClick={() => void completeServiceRequest(request)}>
+                  {busyRequest === request.id ? "Updating..." : "✓ Mark completed"}
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className="waiter-service-requests">
+        <div className="waiter-service-requests-heading">
+          <div>
+            <p className="waiter-eyebrow">TABLE SERVICE HISTORY</p>
+            <h2>Completed customer requests <span>{requestHistory.length}</span></h2>
+          </div>
+        </div>
+        {requestHistory.length===0?(
+          <p className="waiter-service-empty">No completed customer requests yet.</p>
+        ):(
+          <div className="waiter-service-grid">
+            {requestHistory.map(request=>(
+              <article className="waiter-service-card" key={request.id}>
+                <div className="waiter-service-card-top">
+                  <span>TABLE {request.tableNumber}</span>
+                  <time>{request.completedAt?timeLabel(request.completedAt):timeLabel(request.createdAt)}</time>
+                </div>
+                <h3>{requestLabels[request.requestType]}</h3>
+                <span className="waiter-status served">COMPLETED</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>      <p className="waiter-updated">
         Auto-refresh every 7 seconds · Last updated: {lastUpdated || "Loading"}
       </p>
 

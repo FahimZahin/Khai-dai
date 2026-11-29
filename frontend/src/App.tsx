@@ -9,7 +9,7 @@ import AdminQrPage from "./AdminQrPage";
 import OrderTracking from "./OrderTracking";
 
 import TableSessionBanner from "./TableSessionBanner";
-
+import CustomerWaiterRequests from "./CustomerWaiterRequests";
 // ==========================================
 
 // TYPES
@@ -2453,6 +2453,7 @@ function App() {
   return (
     <>
       <TableSessionBanner />
+      <CustomerWaiterRequests />
       <CustomerApp />
     </>
   );

@@ -1,20 +1,20 @@
 package com.khaidai.backend.repository;
-
 import com.khaidai.backend.entity.StaffMember;
 import com.khaidai.backend.entity.StaffRole;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.List;
-
-public interface StaffRepository extends JpaRepository<StaffMember, Long> {
-
-    List<StaffMember> findAllByOrderByRoleAscNameAsc();
-
-    List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
-
-    long countByRoleAndActiveTrue(StaffRole role);
-
-    boolean existsByUsernameIgnoreCase(String username);
-
-    java.util.Optional<StaffMember> findByUsernameIgnoreCase(String username);
+import java.util.Optional;
+public interface StaffRepository extends JpaRepository<StaffMember,Long>{
+List<StaffMember> findAllByOrderByRoleAscNameAsc();
+List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
+long countByRoleAndActiveTrue(StaffRole role);
+boolean existsByUsernameIgnoreCase(String username);
+Optional<StaffMember> findByUsernameIgnoreCase(String username);
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select s from StaffMember s where s.role=:role and s.active=true order by s.name asc,s.id asc")
+List<StaffMember> findActiveWaitersForDispatch(@Param("role") StaffRole role);
 }

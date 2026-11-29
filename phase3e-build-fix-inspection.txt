@@ -1,0 +1,581 @@
+﻿
+========== FILE: backend\src\main\java\com\khaidai\backend\repository\StaffRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.util.Optional;
+public interface StaffRepository extends JpaRepository<StaffMember,Long>{
+List<StaffMember> findAllByOrderByRoleAscNameAsc();
+List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
+long countByRoleAndActiveTrue(StaffRole role);
+boolean existsByUsernameIgnoreCase(String username);
+Optional<StaffMember> findByUsernameIgnoreCase(String username);
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select s from StaffMember s where s.role=:role and s.active=true order by s.name asc,s.id asc")
+List<StaffMember> findActiveWaitersForDispatch(@Param("role") StaffRole role);
+}
+
+========== FILE: backend\src\main\java\com\khaidai\backend\repository\TableServiceRequestRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.TableServiceRequest;
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+public interface TableServiceRequestRepository extends JpaRepository<TableServiceRequest,Long>{
+boolean existsByTable_IdAndRequestTypeAndStatusIn(Long tableId,TableServiceRequestType requestType,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(Long waiterId,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(Long waiterId,TableServiceRequestStatus status);
+long countByAssignedWaiter_IdAndStatus(Long waiterId,TableServiceRequestStatus status);
+List<TableServiceRequest> findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(TableServiceRequestStatus status);
+Optional<TableServiceRequest> findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc();
+}
+
+========== FILE: backend\src\main\java\com\khaidai\backend\entity\StaffMember.java ==========
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "staff_members")
+public class StaffMember {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StaffRole role;
+
+    @Column(length = 30)
+    private String phone;
+
+    @Column(name = "username", unique = true, length = 50)
+    private String username;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected StaffMember() {
+    }
+
+    public StaffMember(String name, StaffRole role, String phone) {
+        this.name = name;
+        this.role = role;
+        this.phone = phone;
+        this.active = true;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public StaffRole getRole() { return role; }
+    public String getPhone() { return phone; }
+    public String getUsername() { return username; }
+    public String getPasswordHash() { return passwordHash; }
+    public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+
+    public void setName(String name) { this.name = name; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public void setUsername(String username) { this.username = username; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setActive(boolean active) { this.active = active; }
+}
+
+========== FILE: backend\src\main\java\com\khaidai\backend\entity\TableServiceRequest.java ==========
+package com.khaidai.backend.entity;
+import jakarta.persistence.*;
+import java.time.Instant;
+@Entity
+@Table(name="table_service_requests",indexes={
+@Index(name="idx_table_service_request_status",columnList="status, created_at"),
+@Index(name="idx_table_service_request_table",columnList="table_id, status"),
+@Index(name="idx_table_service_request_waiter",columnList="assigned_waiter_id, status, created_at")
+})
+public class TableServiceRequest {
+@Id
+@GeneratedValue(strategy=GenerationType.IDENTITY)
+private Long id;
+@ManyToOne(fetch=FetchType.LAZY,optional=false)
+@JoinColumn(name="table_id",nullable=false)
+private RestaurantTable table;
+@ManyToOne(fetch=FetchType.LAZY)
+@JoinColumn(name="assigned_waiter_id")
+private StaffMember assignedWaiter;
+@Enumerated(EnumType.STRING)
+@Column(name="request_type",nullable=false,length=30)
+private TableServiceRequestType requestType;
+@Enumerated(EnumType.STRING)
+@Column(nullable=false,length=20)
+private TableServiceRequestStatus status=TableServiceRequestStatus.OPEN;
+@Column(name="created_at",nullable=false,updatable=false)
+private Instant createdAt;
+@Column(name="completed_at")
+private Instant completedAt;
+protected TableServiceRequest(){}
+public TableServiceRequest(RestaurantTable table,TableServiceRequestType requestType){
+this.table=table;
+this.requestType=requestType;
+this.status=TableServiceRequestStatus.OPEN;
+}
+@PrePersist
+protected void onCreate(){if(createdAt==null)createdAt=Instant.now();}
+public void assignTo(StaffMember waiter){this.assignedWaiter=waiter;}
+public void complete(){this.status=TableServiceRequestStatus.COMPLETED;this.completedAt=Instant.now();}
+public Long getId(){return id;}
+public RestaurantTable getTable(){return table;}
+public StaffMember getAssignedWaiter(){return assignedWaiter;}
+public TableServiceRequestType getRequestType(){return requestType;}
+public TableServiceRequestStatus getStatus(){return status;}
+public Instant getCreatedAt(){return createdAt;}
+public Instant getCompletedAt(){return completedAt;}
+}
+
+========== FILE: frontend\src\WaiterPortal.tsx ==========
+import { useCallback, useEffect, useState } from "react";
+import "./WaiterPortal.css";
+
+type Profile = {
+  id?: number;
+  waiterId?: number;
+  name?: string;
+  waiterName?: string;
+  username: string;
+  role: string;
+};
+
+type Addon = { name: string; price: number | string };
+
+type ServiceRequest = {
+  id: number;
+  tableNumber: number;
+  requestType: "CALL_WAITER" | "REQUEST_WATER" | "REQUEST_BILL" | "NEED_ASSISTANCE";
+  status: "OPEN" | "COMPLETED";
+  createdAt: string;
+  completedAt: string | null;
+};
+
+const requestLabels: Record<ServiceRequest["requestType"], string> = {
+  CALL_WAITER: "Call waiter",
+  REQUEST_WATER: "Request water",
+  REQUEST_BILL: "Request bill",
+  NEED_ASSISTANCE: "Need assistance",
+};
+
+type Order = {
+  id: number;
+  orderNumber: string;
+  tableNumber: number;
+  status: string;
+  totalAmount: number | string;
+  totalPreparationWorkMinutes: number;
+  customerNote: string | null;
+  createdAt: string;
+  items: {
+    foodName: string;
+    quantity: number;
+    spiceLevel: string;
+    selectedAddons: Addon[];
+  }[];
+};
+
+const API = `${window.location.protocol}//${window.location.hostname}:8090`;
+const TOKEN_KEY = "khaidai_waiter_token";
+
+async function errorMessage(response: Response) {
+  const body = await response.text();
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Request failed (${response.status})`;
+  } catch {
+    return body || `Request failed (${response.status})`;
+  }
+}
+
+function timeLabel(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Time unavailable"
+    : date.toLocaleTimeString("en-BD", { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function WaiterPortal() {
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem(TOKEN_KEY) || ""
+  );
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [history, setHistory] = useState<Order[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
+  const [requestHistory, setRequestHistory] = useState<ServiceRequest[]>([]);
+  const [busyRequest, setBusyRequest] = useState<number | null>(null);
+  const [tab, setTab] = useState<"queue" | "history">("queue");
+  const [busy, setBusy] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [lastUpdated, setLastUpdated] = useState("");
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  const logout = useCallback(async () => {
+    if (token) {
+      try {
+        await fetch(`${API}/api/waiter/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Always complete local logout.
+      }
+    }
+    sessionStorage.removeItem(TOKEN_KEY);
+    setToken("");
+    setProfile(null);
+    setOrders([]);
+    setHistory([]);
+    setServiceRequests([]);
+    setRequestHistory([]);
+    setPassword("");
+  }, [token]);
+
+  const loadData = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const [queueResponse, historyResponse, requestsResponse, requestHistoryResponse] = await Promise.all([
+        fetch(`${API}/api/waiter/orders`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/orders/history`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests/history`, { headers, cache: "no-store" }),
+      ]);
+
+      if (queueResponse.status === 401 || historyResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!queueResponse.ok) throw new Error(await errorMessage(queueResponse));
+      if (!historyResponse.ok) throw new Error(await errorMessage(historyResponse));
+      if (requestsResponse.status === 401 || requestHistoryResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!requestsResponse.ok) throw new Error(await errorMessage(requestsResponse));
+      if (!requestHistoryResponse.ok) throw new Error(await errorMessage(requestHistoryResponse));
+      const queue: Order[] = await queueResponse.json();
+      const served: Order[] = await historyResponse.json();
+      const activeRequests: ServiceRequest[] = await requestsResponse.json();
+      const completedRequests: ServiceRequest[] = await requestHistoryResponse.json();
+      setOrders(Array.isArray(queue) ? queue : []);
+      setHistory(Array.isArray(served) ? served : []);
+      setServiceRequests(Array.isArray(activeRequests) ? activeRequests : []);
+      setRequestHistory(Array.isArray(completedRequests) ? completedRequests : []);
+      setLastUpdated(new Date().toLocaleTimeString());
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load orders.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, logout]);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+
+    const verify = async () => {
+      try {
+        const response = await fetch(`${API}/api/waiter/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(await errorMessage(response));
+        const data: Profile = await response.json();
+        if (data.role !== "WAITER") throw new Error("Waiter access only.");
+        if (!cancelled) {
+          setProfile(data);
+          await loadData();
+        }
+      } catch (err) {
+        if (!cancelled) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          setToken("");
+          setProfile(null);
+          setError(err instanceof Error ? err.message : "Please sign in again.");
+        }
+      }
+    };
+
+    void verify();
+    const interval = window.setInterval(() => {
+      if (!cancelled) void loadData();
+    }, 7000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [token, loadData]);
+
+  const login = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/waiter/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      const data = await response.json();
+      if (data.role !== "WAITER") throw new Error("This account is not a waiter account.");
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed.");
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+  const completeServiceRequest = async (request: ServiceRequest) => {
+    setBusyRequest(request.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/waiter/requests/${request.id}/complete`, {
+        method: "PATCH",
+        headers,
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`Table ${request.tableNumber}: ${requestLabels[request.requestType]} completed.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to complete request.");
+    } finally {
+      setBusyRequest(null);
+    }
+  };
+
+  const markServed = async (order: Order) => {
+    setBusy(order.orderNumber);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `${API}/api/waiter/orders/${encodeURIComponent(order.orderNumber)}/served`,
+        { method: "PATCH", headers }
+      );
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`${order.orderNumber} marked as served.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to mark served.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  if (!token || !profile) {
+    return (
+      <main className="waiter-login-page">
+        <form className="waiter-login-card" onSubmit={login}>
+          <div className="waiter-brand">Khai<span>-</span>Dai.</div>
+          <p className="waiter-eyebrow">RESTAURANT OPERATIONS</p>
+          <h1>Waiter Portal</h1>
+          <p className="waiter-muted">Sign in to manage table service.</p>
+          {error && <div className="waiter-error" role="alert">{error}</div>}
+          <label htmlFor="waiter-username">Username</label>
+          <input id="waiter-username" value={username}
+            onChange={e => setUsername(e.target.value)}
+            autoComplete="username" required />
+          <label htmlFor="waiter-password">Password</label>
+          <input id="waiter-password" type="password" value={password}
+            onChange={e => setPassword(e.target.value)}
+            autoComplete="current-password" required />
+          <button className="waiter-primary" disabled={loginBusy}>
+            {loginBusy ? "Signing in..." : "Sign In"}
+          </button>
+          <a className="waiter-back" href="/">Back to restaurant</a>
+        </form>
+      </main>
+    );
+  }
+
+  const visibleOrders = tab === "queue" ? orders : history;
+
+  return (
+    <main className="waiter-page">
+      <header className="waiter-header">
+        <div>
+          <div className="waiter-brand">Khai<span>-</span>Dai.</div>
+          <p className="waiter-eyebrow">SERVICE OPERATIONS</p>
+        </div>
+        <div className="waiter-user">
+          <span>{profile.name || profile.waiterName || profile.username}</span>
+          <button onClick={() => void logout()}>Log out</button>
+        </div>
+      </header>
+
+      <section className="waiter-welcome">
+        <div>
+          <p className="waiter-eyebrow">WAITER WORKSPACE</p>
+          <h1>Ready for service?</h1>
+          <p className="waiter-muted">Collect prepared orders and deliver them to the right table.</p>
+        </div>
+        <div className="waiter-stat">
+          <strong>{orders.length}</strong>
+          <span>Waiting for collection</span>
+        </div>
+      </section>
+
+      {error && <div className="waiter-error" role="alert">{error}</div>}
+      {notice && <div className="waiter-notice" role="status">{notice}</div>}
+
+      <nav className="waiter-tabs">
+        <button className={tab === "queue" ? "active" : ""}
+          onClick={() => setTab("queue")}>
+          Ready to collect <span>{orders.length}</span>
+        </button>
+        <button className={tab === "history" ? "active" : ""}
+          onClick={() => setTab("history")}>
+          Served history <span>{history.length}</span>
+        </button>
+        <button className="waiter-refresh" onClick={() => void loadData()}
+          disabled={loading}>
+          {loading ? "Refreshing..." : "â†» Refresh"}
+        </button>
+      </nav>
+      <section className="waiter-service-requests">
+        <div className="waiter-service-requests-heading">
+          <div>
+            <p className="waiter-eyebrow">TABLE SERVICE</p>
+            <h2>Customer requests <span>{serviceRequests.length}</span></h2>
+          </div>
+          <small>Auto-refreshes with your order queue</small>
+        </div>
+        {serviceRequests.length === 0 ? (
+          <p className="waiter-service-empty">No pending customer requests.</p>
+        ) : (
+          <div className="waiter-service-grid">
+            {serviceRequests.map(request => (
+              <article className="waiter-service-card" key={request.id}>
+                <div className="waiter-service-card-top">
+                  <span>TABLE {request.tableNumber}</span>
+                  <time>{timeLabel(request.createdAt)}</time>
+                </div>
+                <h3>{requestLabels[request.requestType]}</h3>
+                <button className="waiter-primary" disabled={busyRequest === request.id}
+                  onClick={() => void completeServiceRequest(request)}>
+                  {busyRequest === request.id ? "Updating..." : "âœ“ Mark completed"}
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <p className="waiter-updated">
+        Auto-refresh every 7 seconds Â· Last updated: {lastUpdated || "Loading"}
+      </p>
+
+      {visibleOrders.length === 0 ? (
+        <section className="waiter-empty">
+          <div>{tab === "queue" ? "âœ“" : "â–¤"}</div>
+          <h2>{tab === "queue" ? "All caught up!" : "No served orders yet"}</h2>
+          <p>{tab === "queue"
+            ? "New ready orders will appear here automatically."
+            : "Completed table deliveries will appear here."}</p>
+        </section>
+      ) : (
+        <section className="waiter-order-grid">
+          {visibleOrders.map(order => (
+            <article className="waiter-order-card" key={order.id}>
+              <div className="waiter-order-top">
+                <div>
+                  <span className="waiter-eyebrow">ORDER</span>
+                  <h2>{order.orderNumber}</h2>
+                </div>
+                <span className={order.status === "READY" ? "waiter-status ready" : "waiter-status served"}>
+                  {order.status}
+                </span>
+              </div>
+              <div className="waiter-table">
+                <span>TABLE</span>
+                <strong>{order.tableNumber}</strong>
+              </div>
+              <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>
+              <div className="waiter-items">
+                {order.items.map((item, index) => (
+                  <div className="waiter-item" key={`${item.foodName}-${index}`}>
+                    <div>
+                      <strong>{item.quantity} Ã— {item.foodName}</strong>
+                      <small>{item.spiceLevel}</small>
+                      {item.selectedAddons?.length > 0 &&
+                        <small>Extras: {item.selectedAddons.map(a => a.name).join(", ")}</small>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {order.customerNote && (
+                <div className="waiter-note">
+                  <strong>Customer note</strong>
+                  <p>{order.customerNote}</p>
+                </div>
+              )}
+              {tab === "queue" && (
+                <button className="waiter-primary waiter-served-button"
+                  disabled={busy === order.orderNumber}
+                  onClick={() => void markServed(order)}>
+                  {busy === order.orderNumber ? "Updating..." : "âœ“ Mark as Served"}
+                </button>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+    </main>
+  );
+}

@@ -253,3 +253,70 @@
   .waiter-tabs { overflow-x: auto; }
   .waiter-tabs button { white-space: nowrap; }
 }
+.waiter-service-requests, .waiter-service-history {
+  margin: 18px clamp(18px, 5vw, 65px);
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--waiter-line);
+  border-radius: 14px;
+}
+.waiter-service-requests-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.waiter-service-requests-heading h2 { margin: 5px 0; font-size: 20px; }
+.waiter-service-requests-heading h2 span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 23px;
+  height: 23px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #f3eee4;
+  font-size: 12px;
+}
+.waiter-service-requests-heading small, .waiter-service-card time {
+  color: var(--waiter-muted);
+  font-size: 11px;
+}
+.waiter-service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 11px;
+  margin-top: 14px;
+}
+.waiter-service-card {
+  padding: 14px;
+  border: 1px solid var(--waiter-line);
+  border-radius: 10px;
+}
+.waiter-service-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.waiter-service-card-top span {
+  color: #9a815f;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1px;
+}
+.waiter-service-card h3 { margin: 12px 0; font-size: 16px; }
+.waiter-service-card button { width: 100%; }
+.waiter-service-empty { color: var(--waiter-muted); font-size: 13px; }
+.waiter-service-history summary { cursor: pointer; font-weight: 750; font-size: 13px; }
+.waiter-service-history-list > div {
+  display: grid;
+  grid-template-columns: 100px 1fr auto;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--waiter-line);
+  font-size: 12px;
+}
+.waiter-service-history-list time { color: var(--waiter-muted); }
+@media (max-width: 600px) {
+  .waiter-service-requests-heading { align-items: flex-start; flex-direction: column; }
+  .waiter-service-history-list > div { grid-template-columns: 1fr; gap: 4px; }
+}
