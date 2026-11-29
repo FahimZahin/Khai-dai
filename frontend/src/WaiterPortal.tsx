@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./WaiterPortal.css";
 
 type Profile = {
@@ -84,6 +84,12 @@ export default function WaiterPortal() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [notificationMessage, setNotificationMessage] = useState("");
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const seenRequestIdsRef = useRef<Set<number> | null>(null);
+  const seenReadyOrderIdsRef = useRef<Set<number> | null>(null);
+  const audioEnabledRef = useRef(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -91,6 +97,45 @@ export default function WaiterPortal() {
     "Content-Type": "application/json",
   };
 
+  const playNotificationSound = useCallback(() => {
+    if (!audioEnabledRef.current) return;
+    try {
+      const AudioContextClass = window.AudioContext;
+      const context = audioContextRef.current || new AudioContextClass();
+      audioContextRef.current = context;
+      if (context.state === "suspended") void context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, context.currentTime);
+      oscillator.frequency.setValueAtTime(660, context.currentTime + 0.16);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.45);
+    } catch {
+      // Audio may be unavailable or blocked by browser settings.
+    }
+  }, []);
+  const enableAlerts = async () => {
+    audioEnabledRef.current = true;
+    try {
+      const AudioContextClass = window.AudioContext;
+      const context = audioContextRef.current || new AudioContextClass();
+      audioContextRef.current = context;
+      await context.resume();
+      setAlertsEnabled(true);
+      playNotificationSound();
+    } catch {
+      setAlertsEnabled(true);
+    }
+    if ("Notification" in window && Notification.permission === "default") {
+      try { await Notification.requestPermission(); } catch { /* optional */ }
+    }
+  };
   const logout = useCallback(async () => {
     if (token) {
       try {
@@ -139,9 +184,35 @@ export default function WaiterPortal() {
       const served: Order[] = await historyResponse.json();
       const activeRequests: ServiceRequest[] = await requestsResponse.json();
       const completedRequests: ServiceRequest[] = await requestHistoryResponse.json();
-      setOrders(Array.isArray(queue) ? queue : []);
+      const safeQueue = Array.isArray(queue) ? queue : [];
+      const safeRequests = Array.isArray(activeRequests) ? activeRequests : [];
+      const readyIds = new Set(safeQueue.filter(order => order.status === "READY").map(order => order.id));
+      const requestIds = new Set(safeRequests.map(request => request.id));
+      const newRequests = seenRequestIdsRef.current === null ? [] : safeRequests.filter(request => !seenRequestIdsRef.current!.has(request.id));
+      const newReadyOrders = seenReadyOrderIdsRef.current === null ? [] : safeQueue.filter(order => order.status === "READY" && !seenReadyOrderIdsRef.current!.has(order.id));
+      seenRequestIdsRef.current = requestIds;
+      seenReadyOrderIdsRef.current = readyIds;
+      if (newRequests.length || newReadyOrders.length) {
+        const messages = [
+          ...newRequests.map(request => `Table ${request.tableNumber}: ${requestLabels[request.requestType]}`),
+          ...newReadyOrders.map(order => `Order ${order.orderNumber} is ready for Table ${order.tableNumber}`)
+        ];
+        const summary = messages.slice(0, 3).join(" • ") + (messages.length > 3 ? ` • +${messages.length - 3} more` : "");
+        setNotificationMessage(summary);
+        playNotificationSound();
+        if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+          try {
+            new Notification("Khai-Dai · New service alert", {
+              body: summary,
+              tag: `khaidai-${Date.now()}`
+            });
+          } catch { /* browser notification unavailable */ }
+        }
+        if (typeof navigator.vibrate === "function") navigator.vibrate([180, 80, 180]);
+      }
+      setOrders(safeQueue);
       setHistory(Array.isArray(served) ? served : []);
-      setServiceRequests(Array.isArray(activeRequests) ? activeRequests : []);
+      setServiceRequests(safeRequests);
       setRequestHistory(Array.isArray(completedRequests) ? completedRequests : []);
       setLastUpdated(new Date().toLocaleTimeString());
       setError("");
@@ -287,6 +358,9 @@ export default function WaiterPortal() {
         </div>
         <div className="waiter-user">
           <span>{profile.name || profile.waiterName || profile.username}</span>
+          <button type="button" className="waiter-alert-enable" onClick={() => void enableAlerts()}>
+            {alertsEnabled ? "🔔 Alerts enabled" : "Enable sound alerts"}
+          </button>
           <button onClick={() => void logout()}>Log out</button>
         </div>
       </header>
@@ -305,6 +379,12 @@ export default function WaiterPortal() {
 
       {error && <div className="waiter-error" role="alert">{error}</div>}
       {notice && <div className="waiter-notice" role="status">{notice}</div>}
+      {notificationMessage && (
+        <div className="waiter-alert-banner" role="alert" aria-live="assertive">
+          <span>🔔 {notificationMessage}</span>
+          <button type="button" onClick={() => setNotificationMessage("")} aria-label="Dismiss notification">Dismiss</button>
+        </div>
+      )}
 
       <nav className="waiter-tabs">
         <button className={tab === "queue" ? "active" : ""}

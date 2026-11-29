@@ -320,3 +320,41 @@
   .waiter-service-requests-heading { align-items: flex-start; flex-direction: column; }
   .waiter-service-history-list > div { grid-template-columns: 1fr; gap: 4px; }
 }
+/* PHASE 3G - WAITER NOTIFICATIONS */
+.waiter-alert-banner {
+  margin: 16px clamp(18px, 5vw, 65px);
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff4d8;
+  border: 1px solid #e9c879;
+  border-left: 5px solid #c28b32;
+  border-radius: 10px;
+  color: #624715;
+  font-size: 14px;
+  font-weight: 750;
+}
+.waiter-alert-banner button {
+  flex-shrink: 0;
+  border: 1px solid #d6b46d;
+  border-radius: 7px;
+  padding: 7px 11px;
+  background: white;
+  color: #624715;
+  cursor: pointer;
+}
+.waiter-alert-enable {
+  border: 1px solid var(--waiter-line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: #f7f6f1;
+  color: var(--waiter-green);
+  font-weight: 750;
+  cursor: pointer;
+}
+@media(max-width:600px) {
+  .waiter-alert-banner { align-items: flex-start; flex-direction: column; }
+  .waiter-alert-enable { font-size: 12px; }
+}
