@@ -58,4 +58,8 @@ public interface OrderRepository
             Instant fromInclusive,
             Instant toExclusive
     );
+    long countByRestaurantTable_AssignedWaiter_IdAndStatus(
+            Long waiterId,
+            OrderStatus status
+    );
 }

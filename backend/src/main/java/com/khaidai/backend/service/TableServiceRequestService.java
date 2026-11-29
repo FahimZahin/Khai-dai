@@ -3,6 +3,7 @@ import com.khaidai.backend.dto.CreateTableServiceRequest;
 import com.khaidai.backend.dto.TableServiceRequestResponse;
 import com.khaidai.backend.entity.*;
 import com.khaidai.backend.repository.TableRepository;
+import com.khaidai.backend.repository.OrderRepository;
 import com.khaidai.backend.repository.TableServiceRequestRepository;
 import com.khaidai.backend.repository.StaffRepository;
 import org.springframework.http.HttpStatus;
@@ -14,14 +15,16 @@ import java.util.*;
 public class TableServiceRequestService {
 private static final List<TableServiceRequestStatus> ACTIVE=List.of(TableServiceRequestStatus.OPEN);
 private final TableRepository tableRepository;
+private final OrderRepository orderRepository;
 private final TableServiceRequestRepository requestRepository;
 private final StaffRepository staffRepository;
 private final WaiterAuthService waiterAuthService;
-public TableServiceRequestService(TableRepository tableRepository,TableServiceRequestRepository requestRepository,StaffRepository staffRepository,WaiterAuthService waiterAuthService){
+public TableServiceRequestService(TableRepository tableRepository,TableServiceRequestRepository requestRepository,StaffRepository staffRepository,WaiterAuthService waiterAuthService,OrderRepository orderRepository){
 this.tableRepository=tableRepository;
 this.requestRepository=requestRepository;
 this.staffRepository=staffRepository;
 this.waiterAuthService=waiterAuthService;
+this.orderRepository=orderRepository;
 }
 @Transactional
 public TableServiceRequestResponse create(CreateTableServiceRequest request){
@@ -86,7 +89,9 @@ private StaffMember chooseWaiter(List<StaffMember> waiters,Long lastAssignedId){
 long lowest=Long.MAX_VALUE;
 List<StaffMember> leastLoaded=new ArrayList<>();
 for(StaffMember waiter:waiters){
-long workload=requestRepository.countByAssignedWaiter_IdAndStatus(waiter.getId(),TableServiceRequestStatus.OPEN);
+long activeRequests=requestRepository.countByAssignedWaiter_IdAndStatus(waiter.getId(),TableServiceRequestStatus.OPEN);
+long readyOrders=orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(waiter.getId(),OrderStatus.READY);
+long workload=activeRequests+readyOrders;
 if(workload<lowest){lowest=workload;leastLoaded.clear();leastLoaded.add(waiter);}
 else if(workload==lowest){leastLoaded.add(waiter);}
 }
