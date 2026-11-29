@@ -165,8 +165,9 @@ public class StaffService {
 
         StaffMember staff = findStaff(id);
 
-        if (staff.getRole() != StaffRole.CHEF) {
-            throw badRequest("Only chefs can receive chef login credentials.");
+        if (staff.getRole() != StaffRole.CHEF &&
+                staff.getRole() != StaffRole.WAITER) {
+            throw badRequest("This staff role cannot receive login credentials.");
         }
 
         String username = request.username().trim().toLowerCase(Locale.ROOT);

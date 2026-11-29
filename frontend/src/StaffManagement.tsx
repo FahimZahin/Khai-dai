@@ -389,7 +389,7 @@ export default function StaffManagement({
                       <td>
                         <div className="staff-actions">
                           <button onClick={() => editStaff(member)}>Edit</button>
-                          {member.role === "CHEF" && (
+                          {(member.role === "CHEF" || member.role === "WAITER") && (
                             <button
                               className="staff-credential-button"
                               onClick={() => openCredentials(member)}

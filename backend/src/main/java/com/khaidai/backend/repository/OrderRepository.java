@@ -28,6 +28,13 @@ public interface OrderRepository
             @Param("orderNumber") String orderNumber
     );
 
+    List<RestaurantOrder> findAllByStatusOrderByCreatedAtAsc(
+            OrderStatus status
+    );
+
+    List<RestaurantOrder> findAllByStatusInOrderByCreatedAtDesc(
+            List<OrderStatus> statuses
+    );
     List<RestaurantOrder> findAllByOrderByCreatedAtDesc();
 
     List<RestaurantOrder> findAllByAssignedChef_IdOrderByCreatedAtDesc(Long chefId);

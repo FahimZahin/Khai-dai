@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import "./App.css";
 import ManagerDashboard from "./ManagerDashboard";
 import ChefPortal from "./ChefPortal";
+import WaiterPortal from "./WaiterPortal";
 
 import AdminQrPage from "./AdminQrPage";
 import OrderTracking from "./OrderTracking";
@@ -2429,6 +2430,10 @@ orderNumber = confirmedOrderNumber;
 
 function App() {
 
+  // Waiter service portal
+  if (window.location.pathname === "/waiter") {
+    return <WaiterPortal />;
+  }
   // Chef portal
   if (window.location.pathname === "/chef") {
     return <ChefPortal />;
