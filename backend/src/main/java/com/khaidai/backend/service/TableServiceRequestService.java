@@ -9,6 +9,7 @@ import com.khaidai.backend.repository.TableServiceRequestRepository;
 import com.khaidai.backend.repository.StaffRepository;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 @Service
 public class TableServiceRequestService {
@@ -28,6 +31,10 @@ public class TableServiceRequestService {
     private final TableServiceRequestRepository requestRepository;
     private final StaffRepository staffRepository;
     private final WaiterAuthService waiterAuthService;
+
+    @Value("${khaidai.admin.api-key:}")
+    private String configuredAdminKey;
+
 
     public TableServiceRequestService(
             TableRepository tableRepository,
@@ -89,6 +96,34 @@ public class TableServiceRequestService {
         return toResponse(requestRepository.saveAndFlush(serviceRequest));
     }
 
+    @Transactional(readOnly = true)
+    public List<TableServiceRequestResponse> getAllForAdmin(String adminKey) {
+        validateAdminKey(adminKey);
+
+        return requestRepository
+                .findAllByStatusOrderByCreatedAtAsc(TableServiceRequestStatus.OPEN)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private void validateAdminKey(String providedKey) {
+        if (configuredAdminKey == null || configuredAdminKey.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Admin API key is not configured."
+            );
+        }
+
+        if (providedKey == null || !MessageDigest.isEqual(
+                configuredAdminKey.getBytes(StandardCharsets.UTF_8),
+                providedKey.getBytes(StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid admin API key."
+            );
+        }
+    }
     @Transactional
     public List<TableServiceRequestResponse> getActive(String authorization) {
 

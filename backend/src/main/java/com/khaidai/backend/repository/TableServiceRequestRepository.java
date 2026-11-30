@@ -13,4 +13,5 @@ List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtD
 long countByAssignedWaiter_IdAndStatus(Long waiterId,TableServiceRequestStatus status);
 List<TableServiceRequest> findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(TableServiceRequestStatus status);
 Optional<TableServiceRequest> findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc();
+List<TableServiceRequest> findAllByStatusOrderByCreatedAtAsc(TableServiceRequestStatus status);
 }

@@ -1,0 +1,90 @@
+.manager-service-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 0;
+}
+.msq-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.msq-header h2 { margin: 6px 0; color: #292a25; }
+.msq-header p { margin: 0; color: #777; }
+.msq-header button {
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.msq-stats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+}
+.msq-stats article {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.msq-stats span { color: #777; font-size: 13px; }
+.msq-stats strong { font-size: 27px; color: #292a25; }
+.msq-updated { color: #777; font-size: 12px; }
+.msq-error {
+  background: #fff0ef;
+  color: #a52222;
+  padding: 12px;
+  border-radius: 8px;
+}
+.msq-empty {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 28px;
+  text-align: center;
+  color: #777;
+}
+.msq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
+  gap: 14px;
+}
+.msq-card {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-left: 5px solid #536b4f;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.msq-card.warning { border-left-color: #c17a22; }
+.msq-card.critical { border-left-color: #b52d2d; }
+.msq-card-top { display:flex; justify-content:space-between; gap:8px; }
+.msq-card h3 { margin: 0; font-size: 17px; }
+.msq-priority {
+  font-size: 10px;
+  font-weight: 800;
+  border-radius: 20px;
+  padding: 5px 8px;
+}
+.msq-priority.urgent { background:#fde5e3; color:#a52222; }
+.msq-priority.high { background:#fff0db; color:#a65a13; }
+.msq-priority.medium { background:#e9edf8; color:#405c96; }
+.msq-priority.normal { background:#e9eee5; color:#536b4f; }
+.msq-age { font-weight: 800; color:#536b4f; }
+.msq-age.warning { color:#a65a13; }
+.msq-age.critical { color:#b52d2d; }
+.msq-assignment { font-size:13px; color:#555; }
+.msq-card time { color:#888; font-size:11px; }
+@media(max-width:700px) {
+  .msq-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .msq-header { align-items:flex-start; }
+}

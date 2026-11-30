@@ -26,6 +26,11 @@ public class TableServiceRequestController {
         return service.create(request);
     }
 
+    @GetMapping("/api/admin/table-requests")
+    public List<TableServiceRequestResponse> getAllForAdmin(
+            @RequestHeader(value = "X-Admin-Key", required = false) String adminKey) {
+        return service.getAllForAdmin(adminKey);
+    }
     @GetMapping("/api/waiter/requests")
     public List<TableServiceRequestResponse> getActive(
             @RequestHeader(value = "Authorization", required = false) String authorization) {

@@ -14,6 +14,7 @@ import RecipeManagement from "./RecipeManagement";
 import PurchaseOrderManagement from "./PurchaseOrderManagement";
 import KitchenDisplay from "./KitchenDisplay";
 import StaffManagement from "./StaffManagement";
+import ManagerServiceQueue from "./ManagerServiceQueue";
 
 type OrderStatus =
   | "AWAITING_PAYMENT"
@@ -84,7 +85,7 @@ async function getErrorMessage(response: Response): Promise<string> {
 }
 
 function formatMoney(amount: number): string {
-  return `৳${Number(amount).toFixed(2)}`;
+  return `à§³${Number(amount).toFixed(2)}`;
 }
 
 function formatDate(date: string): string {
@@ -129,7 +130,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF">("ORDERS");
+  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
 
@@ -625,8 +626,8 @@ const enableNotifications = async () => {
   className="manager-refresh-button"
 >
   {notificationsEnabled
-    ? "✓ Alerts enabled"
-    : "🔔 Enable alerts"}
+    ? "âœ“ Alerts enabled"
+    : "ðŸ”” Enable alerts"}
 </button>
 
           <button
@@ -634,7 +635,7 @@ const enableNotifications = async () => {
             disabled={refreshing}
             className="manager-refresh-button"
           >
-            {refreshing ? "Refreshing..." : "↻ Refresh"}
+            {refreshing ? "Refreshing..." : "â†» Refresh"}
           </button>
 
           <button
@@ -642,6 +643,12 @@ const enableNotifications = async () => {
             className="manager-link-button"
           >
             Orders
+          </button>
+          <button
+            onClick={() => setActiveView("SERVICE_QUEUE")}
+            className="manager-link-button"
+          >
+            Service Queue
           </button>
 
           <button
@@ -707,7 +714,9 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "STAFF" ? (
+      {activeView === "SERVICE_QUEUE" ? (
+        <ManagerServiceQueue adminKey={adminKey} />
+      ) : activeView === "STAFF" ? (
         <StaffManagement adminKey={adminKey} />
       ) : activeView === "KITCHEN" ? (
         <KitchenDisplay adminKey={adminKey} />
@@ -817,7 +826,7 @@ const enableNotifications = async () => {
         {filteredOrders.length === 0 ? (
 
           <div className="manager-empty-state">
-            <span>🍽️</span>
+            <span>ðŸ½ï¸</span>
 
             <h3>No orders found</h3>
 
@@ -959,7 +968,7 @@ const enableNotifications = async () => {
                           </strong>
 
                           <span>
-                            × {item.quantity}
+                            Ã— {item.quantity}
                           </span>
 
                         </div>
@@ -1103,7 +1112,7 @@ const enableNotifications = async () => {
       )}
 
       <footer className="manager-footer">
-        Khai-Dai Restaurant Management System · Manager Dashboard
+        Khai-Dai Restaurant Management System Â· Manager Dashboard
       </footer>
 
     </main>
