@@ -1,0 +1,16 @@
+﻿========== POM DEPENDENCIES ==========
+Group: org.springframework.boot | Artifact: spring-boot-starter-data-jpa | Scope: 
+Group: org.springframework.boot | Artifact: spring-boot-starter-validation | Scope: 
+Group: org.springframework.boot | Artifact: spring-boot-starter-webmvc | Scope: 
+Group: org.springframework.security | Artifact: spring-security-crypto | Scope: 
+Group: org.postgresql | Artifact: postgresql | Scope: runtime
+Group: org.springframework.boot | Artifact: spring-boot-starter-data-jpa-test | Scope: test
+Group: org.springframework.boot | Artifact: spring-boot-starter-validation-test | Scope: test
+Group: org.springframework.boot | Artifact: spring-boot-starter-webmvc-test | Scope: test
+========== DATABASE PROPERTY FORMAT ==========
+spring.datasource.url=jdbc:postgresql://localhost:5432/khaidai_db
+spring.datasource.username=${DB_USERNAME:postgres}
+spring.datasource.driver-class-name=org.postgresql.Driver
+Password uses environment placeholder
+========== TEST FILES ==========
+C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\test\java\com\khaidai\backend\BackendApplicationTests.java

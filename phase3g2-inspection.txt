@@ -1,0 +1,2976 @@
+﻿
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\controller\TableAssignmentController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.TableAssignmentResponse;
+import com.khaidai.backend.service.TableAssignmentService;
+
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/tables")
+@CrossOrigin(originPatterns = {
+        "http://localhost:*",
+        "http://127.0.0.1:*",
+        "http://192.168.*:*",
+        "http://10.*:*",
+        "http://172.*:*"
+})
+public class TableAssignmentController {
+
+    private final TableAssignmentService tableAssignmentService;
+
+    public TableAssignmentController(
+            TableAssignmentService tableAssignmentService
+    ) {
+        this.tableAssignmentService = tableAssignmentService;
+    }
+
+    @GetMapping("/assignments")
+    public List<TableAssignmentResponse> getAssignments(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey
+    ) {
+        return tableAssignmentService.getAssignments(adminKey);
+    }
+
+    @PatchMapping("/{tableNumber}/waiter")
+    public TableAssignmentResponse assignWaiter(
+            @PathVariable Integer tableNumber,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody(required = false)
+            StaffRequests.AssignWaiterRequest request
+    ) {
+        return tableAssignmentService.assignWaiter(
+                tableNumber, request, adminKey
+        );
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\controller\TableServiceRequestController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.CreateTableServiceRequest;
+import com.khaidai.backend.dto.TableServiceRequestResponse;
+import com.khaidai.backend.service.TableServiceRequestService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@CrossOrigin(originPatterns = {
+        "http://localhost:*", "http://127.0.0.1:*",
+        "http://192.168.*:*", "http://10.*:*", "http://172.*:*"
+})
+public class TableServiceRequestController {
+
+    private final TableServiceRequestService service;
+
+    public TableServiceRequestController(TableServiceRequestService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/api/table-requests")
+    public TableServiceRequestResponse create(
+            @RequestBody CreateTableServiceRequest request) {
+        return service.create(request);
+    }
+
+    @GetMapping("/api/waiter/requests")
+    public List<TableServiceRequestResponse> getActive(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.getActive(authorization);
+    }
+
+    @GetMapping("/api/waiter/requests/history")
+    public List<TableServiceRequestResponse> getHistory(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.getHistory(authorization);
+    }
+
+    @PatchMapping("/api/waiter/requests/{requestId}/complete")
+    public TableServiceRequestResponse complete(
+            @PathVariable Long requestId,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.complete(requestId, authorization);
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\controller\WaiterAuthController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.ChefAuthRequests;
+import com.khaidai.backend.dto.ChefAuthResponse;
+import com.khaidai.backend.dto.ChefProfileResponse;
+import com.khaidai.backend.service.WaiterAuthService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/waiter/auth")
+@CrossOrigin(originPatterns = {
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+    "http://192.168.*:*",
+    "http://10.*:*",
+    "http://172.*:*"
+})
+public class WaiterAuthController {
+
+    private final WaiterAuthService waiterAuthService;
+
+    public WaiterAuthController(WaiterAuthService waiterAuthService) {
+        this.waiterAuthService = waiterAuthService;
+    }
+
+    @PostMapping("/login")
+    public ChefAuthResponse login(
+            @RequestBody ChefAuthRequests.LoginRequest request
+    ) {
+        return waiterAuthService.login(request);
+    }
+
+    @GetMapping("/me")
+    public ChefProfileResponse me(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterAuthService.authenticate(authorization);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        waiterAuthService.logout(authorization);
+        return ResponseEntity.noContent().build();
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\controller\WaiterOrderController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.AdminOrderResponse;
+import com.khaidai.backend.service.WaiterOrderService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/waiter/orders")
+@CrossOrigin(originPatterns = {
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+    "http://192.168.*:*",
+    "http://10.*:*",
+    "http://172.*:*"
+})
+public class WaiterOrderController {
+
+    private final WaiterOrderService waiterOrderService;
+
+    public WaiterOrderController(WaiterOrderService waiterOrderService) {
+        this.waiterOrderService = waiterOrderService;
+    }
+
+    @GetMapping
+    public List<AdminOrderResponse> getQueue(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterOrderService.getQueue(authorization);
+    }
+
+    @GetMapping("/history")
+    public List<AdminOrderResponse> getHistory(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterOrderService.getHistory(authorization);
+    }
+
+    @PatchMapping("/{orderNumber}/served")
+    public AdminOrderResponse markServed(
+            @PathVariable String orderNumber,
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterOrderService.markServed(orderNumber, authorization);
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\dto\CreateTableServiceRequest.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.TableServiceRequestType;
+
+public record CreateTableServiceRequest(
+        String tableToken,
+        TableServiceRequestType requestType
+) {
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\dto\TableAssignmentResponse.java ==========
+package com.khaidai.backend.dto;
+
+public record TableAssignmentResponse(
+        Long tableId,
+        Integer tableNumber,
+        boolean active,
+        Long assignedWaiterId,
+        String assignedWaiterName
+) {
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\dto\TableServiceRequestResponse.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import java.time.Instant;
+
+public record TableServiceRequestResponse(
+        Long id,
+        Integer tableNumber,
+        TableServiceRequestType requestType,
+        TableServiceRequestStatus status,
+        Instant createdAt,
+        Instant completedAt
+) {
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\entity\RestaurantTable.java ==========
+
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "restaurant_tables")
+public class RestaurantTable {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "table_number", nullable = false, unique = true)
+    private Integer tableNumber;
+
+    @Column(name = "qr_token", nullable = false, unique = true, length = 64)
+    private String qrToken;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_waiter_id")
+    private StaffMember assignedWaiter;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public RestaurantTable() {
+    }
+
+    public RestaurantTable(Integer tableNumber, String qrToken) {
+        this.tableNumber = tableNumber;
+        this.qrToken = qrToken;
+        this.active = true;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Integer getTableNumber() {
+        return tableNumber;
+    }
+
+    public String getQrToken() {
+        return qrToken;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+    public StaffMember getAssignedWaiter() {
+        return assignedWaiter;
+    }
+
+    public void setAssignedWaiter(StaffMember assignedWaiter) {
+        this.assignedWaiter = assignedWaiter;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+}
+
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\entity\StaffMember.java ==========
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "staff_members")
+public class StaffMember {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StaffRole role;
+
+    @Column(length = 30)
+    private String phone;
+
+    @Column(name = "username", unique = true, length = 50)
+    private String username;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected StaffMember() {
+    }
+
+    public StaffMember(String name, StaffRole role, String phone) {
+        this.name = name;
+        this.role = role;
+        this.phone = phone;
+        this.active = true;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public StaffRole getRole() { return role; }
+    public String getPhone() { return phone; }
+    public String getUsername() { return username; }
+    public String getPasswordHash() { return passwordHash; }
+    public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+
+    public void setName(String name) { this.name = name; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public void setUsername(String username) { this.username = username; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setActive(boolean active) { this.active = active; }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\entity\StaffMember.java.phase3c-1.bak ==========
+package com.khaidai.backend.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "staff_members")
+public class StaffMember {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StaffRole role;
+
+    @Column(length = 30)
+    private String phone;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected StaffMember() {
+    }
+
+    public StaffMember(String name, StaffRole role, String phone) {
+        this.name = name;
+        this.role = role;
+        this.phone = phone;
+        this.active = true;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public StaffRole getRole() { return role; }
+    public String getPhone() { return phone; }
+    public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+
+    public void setName(String name) { this.name = name; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public void setActive(boolean active) { this.active = active; }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\entity\TableServiceRequest.java ==========
+package com.khaidai.backend.entity;
+import jakarta.persistence.*;
+import java.time.Instant;
+@Entity
+@Table(name="table_service_requests",indexes={
+@Index(name="idx_table_service_request_status",columnList="status, created_at"),
+@Index(name="idx_table_service_request_table",columnList="table_id, status"),
+@Index(name="idx_table_service_request_waiter",columnList="assigned_waiter_id, status, created_at")
+})
+public class TableServiceRequest {
+@Id
+@GeneratedValue(strategy=GenerationType.IDENTITY)
+private Long id;
+@ManyToOne(fetch=FetchType.LAZY,optional=false)
+@JoinColumn(name="table_id",nullable=false)
+private RestaurantTable table;
+@ManyToOne(fetch=FetchType.LAZY)
+@JoinColumn(name="assigned_waiter_id")
+private StaffMember assignedWaiter;
+@Enumerated(EnumType.STRING)
+@Column(name="request_type",nullable=false,length=30)
+private TableServiceRequestType requestType;
+@Enumerated(EnumType.STRING)
+@Column(nullable=false,length=20)
+private TableServiceRequestStatus status=TableServiceRequestStatus.OPEN;
+@Column(name="created_at",nullable=false,updatable=false)
+private Instant createdAt;
+@Column(name="completed_at")
+private Instant completedAt;
+protected TableServiceRequest(){}
+public TableServiceRequest(RestaurantTable table,TableServiceRequestType requestType){
+this.table=table;
+this.requestType=requestType;
+this.status=TableServiceRequestStatus.OPEN;
+}
+@PrePersist
+protected void onCreate(){if(createdAt==null)createdAt=Instant.now();}
+public void assignTo(StaffMember waiter){this.assignedWaiter=waiter;}
+public void complete(){this.status=TableServiceRequestStatus.COMPLETED;this.completedAt=Instant.now();}
+public Long getId(){return id;}
+public RestaurantTable getTable(){return table;}
+public StaffMember getAssignedWaiter(){return assignedWaiter;}
+public TableServiceRequestType getRequestType(){return requestType;}
+public TableServiceRequestStatus getStatus(){return status;}
+public Instant getCreatedAt(){return createdAt;}
+public Instant getCompletedAt(){return completedAt;}
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\entity\TableServiceRequestStatus.java ==========
+package com.khaidai.backend.entity;
+
+public enum TableServiceRequestStatus {
+    OPEN,
+    COMPLETED
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\entity\TableServiceRequestType.java ==========
+package com.khaidai.backend.entity;
+
+public enum TableServiceRequestType {
+    CALL_WAITER,
+    REQUEST_WATER,
+    REQUEST_BILL,
+    NEED_ASSISTANCE
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\repository\StaffRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.util.Optional;
+public interface StaffRepository extends JpaRepository<StaffMember,Long>{
+List<StaffMember> findAllByOrderByRoleAscNameAsc();
+List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
+long countByRoleAndActiveTrue(StaffRole role);
+boolean existsByUsernameIgnoreCase(String username);
+Optional<StaffMember> findByUsernameIgnoreCase(String username);
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select s from StaffMember s where s.role=:role and s.active=true order by s.name asc,s.id asc")
+List<StaffMember> findActiveWaitersForDispatch(@Param("role") StaffRole role);
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\repository\StaffRepository.java.phase3c-1.bak ==========
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface StaffRepository extends JpaRepository<StaffMember, Long> {
+
+    List<StaffMember> findAllByOrderByRoleAscNameAsc();
+
+    List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
+
+    long countByRoleAndActiveTrue(StaffRole role);
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\repository\TableRepository.java ==========
+
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.RestaurantTable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface TableRepository
+        extends JpaRepository<RestaurantTable, Long> {
+
+    Optional<RestaurantTable> findByQrTokenAndActiveTrue(
+            String qrToken
+    );
+
+    Optional<RestaurantTable> findByTableNumber(
+            Integer tableNumber
+    );
+
+    boolean existsByTableNumber(Integer tableNumber);
+
+    List<RestaurantTable> findAllByOrderByTableNumberAsc();
+
+    List<RestaurantTable> findAllByActiveTrueOrderByTableNumberAsc();
+
+    List<RestaurantTable> findAllByAssignedWaiter_IdAndActiveTrueOrderByTableNumberAsc(
+            Long waiterId
+    );
+
+    long countByAssignedWaiter_IdAndActiveTrue(Long waiterId);
+}
+
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\repository\TableServiceRequestRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.TableServiceRequest;
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+public interface TableServiceRequestRepository extends JpaRepository<TableServiceRequest,Long>{
+boolean existsByTable_IdAndRequestTypeAndStatusIn(Long tableId,TableServiceRequestType requestType,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(Long waiterId,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(Long waiterId,TableServiceRequestStatus status);
+long countByAssignedWaiter_IdAndStatus(Long waiterId,TableServiceRequestStatus status);
+List<TableServiceRequest> findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(TableServiceRequestStatus status);
+Optional<TableServiceRequest> findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc();
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\service\TableAssignmentService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.TableAssignmentResponse;
+import com.khaidai.backend.entity.RestaurantTable;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.StaffRepository;
+import com.khaidai.backend.repository.TableRepository;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+
+@Service
+public class TableAssignmentService {
+
+    private final TableRepository tableRepository;
+    private final StaffRepository staffRepository;
+
+    @Value("${khaidai.admin.api-key:}")
+    private String configuredAdminKey;
+
+    public TableAssignmentService(
+            TableRepository tableRepository,
+            StaffRepository staffRepository
+    ) {
+        this.tableRepository = tableRepository;
+        this.staffRepository = staffRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TableAssignmentResponse> getAssignments(String adminKey) {
+        validateAdminKey(adminKey);
+        return tableRepository.findAllByOrderByTableNumberAsc()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public TableAssignmentResponse assignWaiter(
+            Integer tableNumber,
+            StaffRequests.AssignWaiterRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        RestaurantTable table = tableRepository.findByTableNumber(tableNumber)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Restaurant table not found."
+                ));
+
+        if (request == null || request.waiterId() == null) {
+            table.setAssignedWaiter(null);
+            return toResponse(tableRepository.save(table));
+        }
+
+        StaffMember waiter = staffRepository.findById(request.waiterId())
+                .filter(StaffMember::isActive)
+                .filter(member -> member.getRole() == StaffRole.WAITER)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Select an active waiter. The selected staff member may not be a waiter."
+                ));
+
+        table.setAssignedWaiter(waiter);
+        return toResponse(tableRepository.save(table));
+    }
+
+    private TableAssignmentResponse toResponse(RestaurantTable table) {
+        StaffMember waiter = table.getAssignedWaiter();
+        return new TableAssignmentResponse(
+                table.getId(),
+                table.getTableNumber(),
+                table.isActive(),
+                waiter == null ? null : waiter.getId(),
+                waiter == null ? null : waiter.getName()
+        );
+    }
+
+    private void validateAdminKey(String provided) {
+        if (configuredAdminKey == null || configuredAdminKey.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Admin API key is not configured."
+            );
+        }
+
+        if (provided == null || !MessageDigest.isEqual(
+                configuredAdminKey.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8)
+        )) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid admin API key."
+            );
+        }
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\service\TableServiceRequestService.java ==========
+package com.khaidai.backend.service;
+import com.khaidai.backend.dto.CreateTableServiceRequest;
+import com.khaidai.backend.dto.TableServiceRequestResponse;
+import com.khaidai.backend.entity.*;
+import com.khaidai.backend.repository.TableRepository;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.TableServiceRequestRepository;
+import com.khaidai.backend.repository.StaffRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.*;
+@Service
+public class TableServiceRequestService {
+private static final List<TableServiceRequestStatus> ACTIVE=List.of(TableServiceRequestStatus.OPEN);
+private final TableRepository tableRepository;
+private final OrderRepository orderRepository;
+private final TableServiceRequestRepository requestRepository;
+private final StaffRepository staffRepository;
+private final WaiterAuthService waiterAuthService;
+public TableServiceRequestService(TableRepository tableRepository,TableServiceRequestRepository requestRepository,StaffRepository staffRepository,WaiterAuthService waiterAuthService,OrderRepository orderRepository){
+this.tableRepository=tableRepository;
+this.requestRepository=requestRepository;
+this.staffRepository=staffRepository;
+this.waiterAuthService=waiterAuthService;
+this.orderRepository=orderRepository;
+}
+@Transactional
+public TableServiceRequestResponse create(CreateTableServiceRequest request){
+if(request==null||request.tableToken()==null||request.tableToken().isBlank()||request.requestType()==null){
+throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A valid table QR token and request type are required.");
+}
+RestaurantTable table=tableRepository.findByQrTokenAndActiveTrue(request.tableToken().trim())
+.orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Invalid or inactive restaurant table."));
+if(requestRepository.existsByTable_IdAndRequestTypeAndStatusIn(table.getId(),request.requestType(),ACTIVE)){
+throw new ResponseStatusException(HttpStatus.CONFLICT,"This request is already active for your table.");
+}
+List<StaffMember> waiters=staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+Long lastAssigned=dispatchQueuedRequests(waiters);
+TableServiceRequest serviceRequest=new TableServiceRequest(table,request.requestType());
+if(!waiters.isEmpty()){
+serviceRequest.assignTo(chooseWaiter(waiters,lastAssigned));
+}
+return toResponse(requestRepository.saveAndFlush(serviceRequest));
+}
+@Transactional
+public List<TableServiceRequestResponse> getActive(String authorization){
+var waiter=waiterAuthService.authenticate(authorization);
+List<StaffMember> waiters=staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+dispatchQueuedRequests(waiters);
+return requestRepository.findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(waiter.chefId(),ACTIVE)
+.stream().map(this::toResponse).toList();
+}
+@Transactional(readOnly=true)
+public List<TableServiceRequestResponse> getHistory(String authorization){
+var waiter=waiterAuthService.authenticate(authorization);
+return requestRepository.findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(waiter.chefId(),TableServiceRequestStatus.COMPLETED)
+.stream().limit(100).map(this::toResponse).toList();
+}
+@Transactional
+public TableServiceRequestResponse complete(Long requestId,String authorization){
+var waiter=waiterAuthService.authenticate(authorization);
+TableServiceRequest request=requestRepository.findById(requestId)
+.orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Service request not found."));
+if(request.getAssignedWaiter()==null||!request.getAssignedWaiter().getId().equals(waiter.chefId())){
+throw new ResponseStatusException(HttpStatus.FORBIDDEN,"This request is not assigned to you.");
+}
+if(request.getStatus()!=TableServiceRequestStatus.OPEN){
+throw new ResponseStatusException(HttpStatus.CONFLICT,"This request has already been completed.");
+}
+request.complete();
+return toResponse(requestRepository.save(request));
+}
+private Long dispatchQueuedRequests(List<StaffMember> waiters){
+if(waiters.isEmpty())return null;
+Long lastAssigned=requestRepository.findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc()
+.map(r->r.getAssignedWaiter().getId()).orElse(null);
+List<TableServiceRequest> queued=requestRepository.findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(TableServiceRequestStatus.OPEN);
+for(TableServiceRequest pending:queued){
+StaffMember selected=chooseWaiter(waiters,lastAssigned);
+pending.assignTo(selected);
+requestRepository.saveAndFlush(pending);
+lastAssigned=selected.getId();
+}
+return lastAssigned;
+}
+private StaffMember chooseWaiter(List<StaffMember> waiters,Long lastAssignedId){
+long lowest=Long.MAX_VALUE;
+List<StaffMember> leastLoaded=new ArrayList<>();
+for(StaffMember waiter:waiters){
+long activeRequests=requestRepository.countByAssignedWaiter_IdAndStatus(waiter.getId(),TableServiceRequestStatus.OPEN);
+long readyOrders=orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(waiter.getId(),OrderStatus.READY);
+long workload=activeRequests+readyOrders;
+if(workload<lowest){lowest=workload;leastLoaded.clear();leastLoaded.add(waiter);}
+else if(workload==lowest){leastLoaded.add(waiter);}
+}
+if(lastAssignedId!=null&&!leastLoaded.isEmpty()){
+for(int i=0;i<leastLoaded.size();i++){
+if(leastLoaded.get(i).getId().equals(lastAssignedId)){
+return leastLoaded.get((i+1)%leastLoaded.size());
+}
+}
+}
+return leastLoaded.get(0);
+}
+private TableServiceRequestResponse toResponse(TableServiceRequest request){
+return new TableServiceRequestResponse(request.getId(),request.getTable().getTableNumber(),request.getRequestType(),request.getStatus(),request.getCreatedAt(),request.getCompletedAt());
+}
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\service\WaiterAuthService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.ChefAuthRequests;
+import com.khaidai.backend.dto.ChefAuthResponse;
+import com.khaidai.backend.dto.ChefProfileResponse;
+import com.khaidai.backend.entity.ChefSession;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.ChefSessionRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Base64;
+import java.util.HexFormat;
+
+@Service
+public class WaiterAuthService {
+
+    private static final long SESSION_HOURS = 12;
+
+    private final StaffRepository staffRepository;
+    private final ChefSessionRepository sessionRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public WaiterAuthService(
+            StaffRepository staffRepository,
+            ChefSessionRepository sessionRepository
+    ) {
+        this.staffRepository = staffRepository;
+        this.sessionRepository = sessionRepository;
+    }
+
+    @Transactional
+    public ChefAuthResponse login(ChefAuthRequests.LoginRequest request) {
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null ||
+                request.username().isBlank() ||
+                request.password().isBlank()) {
+            throw unauthorized();
+        }
+
+        StaffMember staff = staffRepository
+                .findByUsernameIgnoreCase(request.username().trim())
+                .orElseThrow(this::unauthorized);
+
+        if (!staff.isActive() ||
+                staff.getRole() != StaffRole.WAITER ||
+                staff.getPasswordHash() == null ||
+                !passwordEncoder.matches(
+                        request.password(),
+                        staff.getPasswordHash()
+                )) {
+            throw unauthorized();
+        }
+
+        // Remove expired sessions for this waiter.
+        sessionRepository.deleteByExpiresAtBefore(Instant.now());
+
+        byte[] randomBytes = new byte[32];
+        secureRandom.nextBytes(randomBytes);
+
+        String rawToken = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(randomBytes);
+
+        Instant expiresAt = Instant.now().plus(SESSION_HOURS, ChronoUnit.HOURS);
+
+        sessionRepository.save(
+                new ChefSession(
+                        staff.getId(),
+                        hashToken(rawToken),
+                        expiresAt
+                )
+        );
+
+        return new ChefAuthResponse(
+                rawToken,
+                "Bearer",
+                expiresAt,
+                staff.getId(),
+                staff.getName(),
+                staff.getUsername(),
+                staff.getRole().name()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ChefProfileResponse authenticate(String authorization) {
+
+        String token = extractToken(authorization);
+        String tokenHash = hashToken(token);
+
+        ChefSession session = sessionRepository.findByTokenHash(tokenHash)
+                .filter(value -> value.getExpiresAt().isAfter(Instant.now()))
+                .orElseThrow(this::unauthorized);
+
+        StaffMember staff = staffRepository.findById(session.getStaffId())
+                .filter(StaffMember::isActive)
+                .filter(value -> value.getRole() == StaffRole.WAITER)
+                .orElseThrow(this::unauthorized);
+
+        return new ChefProfileResponse(
+                staff.getId(),
+                staff.getName(),
+                staff.getUsername(),
+                staff.getRole().name()
+        );
+    }
+
+    @Transactional
+    public void logout(String authorization) {
+
+        String token = extractToken(authorization);
+
+        sessionRepository.deleteByTokenHash(hashToken(token));
+    }
+
+    private String extractToken(String authorization) {
+
+        if (authorization == null ||
+                !authorization.startsWith("Bearer ")) {
+            throw unauthorized();
+        }
+
+        String token = authorization.substring(7).trim();
+
+        if (token.length() < 40 || token.length() > 100) {
+            throw unauthorized();
+        }
+
+        return token;
+    }
+
+    private String hashToken(String token) {
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    token.getBytes(StandardCharsets.UTF_8)
+            );
+
+            return HexFormat.of().formatHex(hash);
+
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Unable to process authentication token.",
+                    exception
+            );
+        }
+    }
+
+    private ResponseStatusException unauthorized() {
+
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username, password or session."
+        );
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\java\com\khaidai\backend\service\WaiterOrderService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.AdminOrderResponse;
+import com.khaidai.backend.entity.*;
+import com.khaidai.backend.repository.OrderRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+@Service
+public class WaiterOrderService {
+
+    private final OrderRepository orderRepository;
+    private final WaiterAuthService waiterAuthService;
+
+    public WaiterOrderService(
+            OrderRepository orderRepository,
+            WaiterAuthService waiterAuthService
+    ) {
+        this.orderRepository = orderRepository;
+        this.waiterAuthService = waiterAuthService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getQueue(String authorization) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        return orderRepository
+                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusOrderByCreatedAtAsc(
+                        waiter.chefId(), OrderStatus.READY
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getHistory(String authorization) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        return orderRepository
+                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusInOrderByCreatedAtDesc(
+                        waiter.chefId(), List.of(OrderStatus.SERVED)
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public AdminOrderResponse markServed(
+            String orderNumber,
+            String authorization
+    ) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        RestaurantOrder order = orderRepository
+                .findByOrderNumberForUpdate(orderNumber)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found."
+                ));
+
+        if (order.getRestaurantTable().getAssignedWaiter() == null ||
+                !order.getRestaurantTable().getAssignedWaiter().getId().equals(waiter.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order belongs to a table that is not assigned to you."
+            );
+        }
+
+        if (order.getStatus() != OrderStatus.READY) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only READY orders can be marked as SERVED."
+            );
+        }
+
+        order.setStatus(OrderStatus.SERVED);
+
+        return toResponse(orderRepository.save(order));
+    }
+
+    private AdminOrderResponse toResponse(RestaurantOrder order) {
+        List<AdminOrderResponse.ItemResponse> items =
+                order.getItems().stream()
+                .map(item -> new AdminOrderResponse.ItemResponse(
+                        item.getFoodId(),
+                        item.getFoodName(),
+                        item.getQuantity(),
+                        item.getUnitPrice(),
+                        item.getLineTotal(),
+                        item.getSpiceLevel(),
+                        item.getPreparationTimeMinutes(),
+                        item.getSelectedAddons().stream()
+                                .map(addon ->
+                                        new AdminOrderResponse.AddonResponse(
+                                                addon.getName(),
+                                                addon.getPrice()
+                                        )
+                                ).toList()
+                )).toList();
+
+        StaffMember chef = order.getAssignedChef();
+
+        return new AdminOrderResponse(
+                order.getId(),
+                order.getOrderNumber(),
+                order.getRestaurantTable().getTableNumber(),
+                order.getStatus(),
+                order.getTotalAmount(),
+                order.getTotalPreparationWorkMinutes(),
+                order.getCustomerNote(),
+                order.getCreatedAt(),
+                order.getUpdatedAt(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                chef == null ? null : chef.getId(),
+                chef == null ? null : chef.getName(),
+                items
+        );
+    }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\CustomerWaiterRequests.css ==========
+.customer-waiter-help {
+  width: min(1120px, calc(100% - 36px));
+  box-sizing: border-box;
+  margin: 22px auto;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e8e5dc;
+  border-radius: 14px;
+}
+.customer-waiter-help-heading span {
+  color: #9a815f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+}
+.customer-waiter-help-heading h2 { margin: 6px 0; font-size: 21px; color: #292a25; }
+.customer-waiter-help-heading p { margin: 0; color: #85847d; font-size: 13px; }
+.customer-waiter-help-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.customer-waiter-help-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 10px;
+  border: 1px solid #e8e5dc;
+  border-radius: 9px;
+  background: #faf9f6;
+  color: #292a25;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.customer-waiter-help-grid button:hover { border-color: #536b4f; background: #f3f5f0; }
+.customer-waiter-help-grid button:disabled { opacity: .55; cursor: wait; }
+.customer-waiter-help-grid button span { color: #9a815f; font-size: 18px; }
+.customer-waiter-help-success, .customer-waiter-help-error { margin: 12px 0 0; font-size: 13px; }
+.customer-waiter-help-success { color: #28713a; }
+.customer-waiter-help-error { color: #a52e2e; }
+@media (max-width: 650px) {
+  .customer-waiter-help-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .customer-waiter-help { padding: 15px; }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\CustomerWaiterRequests.tsx ==========
+import { useState } from "react";
+import "./CustomerWaiterRequests.css";
+
+const API = `${window.location.protocol}//${window.location.hostname}:8090`;
+const tableToken = new URLSearchParams(window.location.search).get("tableToken")?.trim() ?? "";
+
+const choices = [
+  { type: "CALL_WAITER", label: "Call waiter", icon: "â™§" },
+  { type: "REQUEST_WATER", label: "Request water", icon: "â—‰" },
+  { type: "REQUEST_BILL", label: "Request bill", icon: "à§³" },
+  { type: "NEED_ASSISTANCE", label: "Need assistance", icon: "?" },
+] as const;
+
+export default function CustomerWaiterRequests() {
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  if (!tableToken) return null;
+
+  const sendRequest = async (type: string, label: string) => {
+    setBusy(type);
+    setNotice("");
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/table-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ tableToken, requestType: type }),
+      });
+      const raw = await response.text();
+      let data: { message?: string; error?: string } = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch { /* handled below */ }
+      if (!response.ok) throw new Error(data.message || data.error || raw || `Request failed (${response.status})`);
+      setNotice(`${label} request sent. Your waiter has been notified.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to send request.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <section className="customer-waiter-help" aria-label="Table service">
+      <div className="customer-waiter-help-heading">
+        <div>
+          <span>TABLE SERVICE</span>
+          <h2>Need anything?</h2>
+          <p>Your request will be sent to an available waiter.</p>
+        </div>
+      </div>
+      <div className="customer-waiter-help-grid">
+        {choices.map((choice) => (
+          <button key={choice.type} type="button"
+            disabled={!!busy}
+            onClick={() => void sendRequest(choice.type, choice.label)}>
+            <span>{choice.icon}</span>
+            {busy === choice.type ? "Sending..." : choice.label}
+          </button>
+        ))}
+      </div>
+      {notice && <p className="customer-waiter-help-success" role="status">{notice}</p>}
+      {error && <p className="customer-waiter-help-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\TableWaiterAssignments.css ==========
+.table-assignments {
+  background: #fff;
+  border: 1px solid #e9e6e0;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.table-assignments-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.table-assignments-heading h3 {
+  margin: 7px 0;
+  font-size: 19px;
+}
+
+.table-assignments-heading p {
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+}
+
+.table-assignments-heading button {
+  border: 1px solid #dedbd5;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.table-assignment-waiter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.table-assignment-waiter-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #e9e6e0;
+  border-radius: 9px;
+  padding: 10px 13px;
+  min-width: 130px;
+}
+
+.table-assignment-waiter-summary span,
+.table-assignment-waiter-summary p {
+  color: #777;
+  font-size: 12px;
+  margin: 0;
+}
+
+.table-assignment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.table-assignment-card {
+  border: 1px solid #e9e6e0;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.table-assignment-card > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.table-assignment-card > div span {
+  color: #9a815f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.table-assignment-card > div strong {
+  font-size: 22px;
+}
+
+.table-assignment-card label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.table-assignment-card select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #dedbd5;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+}
+
+.table-assignment-card small,
+.table-assignment-empty {
+  color: #777;
+  font-size: 12px;
+}
+
+.table-assignment-error,
+.table-assignment-notice {
+  padding: 11px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.table-assignment-error {
+  color: #a52e2e;
+  background: #fff0ef;
+}
+
+.table-assignment-notice {
+  color: #28713a;
+  background: #edf7ee;
+}
+
+@media (max-width: 560px) {
+  .table-assignments {
+    padding: 14px;
+  }
+
+  .table-assignments-heading {
+    align-items: flex-start;
+  }
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\TableWaiterAssignments.tsx ==========
+import { useCallback, useEffect, useState } from "react";
+import "./TableWaiterAssignments.css";
+
+type Staff = {
+  id: number;
+  name: string;
+  role: "CHEF" | "WAITER";
+  active: boolean;
+};
+
+type TableAssignment = {
+  tableId: number;
+  tableNumber: number;
+  active: boolean;
+  assignedWaiterId: number | null;
+  assignedWaiterName: string | null;
+};
+
+const API = `${window.location.protocol}//${window.location.hostname}:8090`;
+
+async function responseError(response: Response) {
+  const body = await response.text();
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Request failed (${response.status})`;
+  } catch {
+    return body || `Request failed (${response.status})`;
+  }
+}
+
+export default function TableWaiterAssignments({
+  adminKey,
+}: {
+  adminKey: string;
+}) {
+  const [tables, setTables] = useState<TableAssignment[]>([]);
+  const [waiters, setWaiters] = useState<Staff[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [savingTable, setSavingTable] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const headers = {
+    "X-Admin-Key": adminKey,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [tableResponse, staffResponse] = await Promise.all([
+        fetch(`${API}/api/admin/tables/assignments`, {
+          headers,
+          cache: "no-store",
+        }),
+        fetch(`${API}/api/admin/staff`, {
+          headers,
+          cache: "no-store",
+        }),
+      ]);
+
+      if (!tableResponse.ok) throw new Error(await responseError(tableResponse));
+      if (!staffResponse.ok) throw new Error(await responseError(staffResponse));
+
+      const [tableData, staffData]: [TableAssignment[], Staff[]] =
+        await Promise.all([tableResponse.json(), staffResponse.json()]);
+
+      setTables(Array.isArray(tableData) ? tableData : []);
+      setWaiters(
+        Array.isArray(staffData)
+          ? staffData.filter((member) => member.role === "WAITER" && member.active)
+          : []
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load table assignments.");
+    } finally {
+      setLoading(false);
+    }
+  }, [adminKey]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const assign = async (table: TableAssignment, value: string) => {
+    setSavingTable(table.tableNumber);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `${API}/api/admin/tables/${table.tableNumber}/waiter`,
+        {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            waiterId: value ? Number(value) : null,
+          }),
+        }
+      );
+      if (!response.ok) throw new Error(await responseError(response));
+
+      const updated: TableAssignment = await response.json();
+      setTables((previous) =>
+        previous.map((item) =>
+          item.tableNumber === updated.tableNumber ? updated : item
+        )
+      );
+      setNotice(`Table ${updated.tableNumber} assignment saved.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save assignment.");
+      await load();
+    } finally {
+      setSavingTable(null);
+    }
+  };
+
+  const assignedCount = (waiterId: number) =>
+    tables.filter((table) => table.assignedWaiterId === waiterId && table.active).length;
+
+  return (
+    <section className="table-assignments">
+      <header className="table-assignments-heading">
+        <div>
+          <span className="staff-eyebrow">FLOOR OPERATIONS</span>
+          <h3>Waiter â€“ Table Assignments</h3>
+          <p>Assign each active table to a waiter. A waiter can manage multiple tables.</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading}>
+          {loading ? "Loading..." : "Refresh"}
+        </button>
+      </header>
+
+      {error && <div className="table-assignment-error" role="alert">{error}</div>}
+      {notice && <div className="table-assignment-notice" role="status">{notice}</div>}
+
+      <div className="table-assignment-waiter-summary">
+        {waiters.map((waiter) => (
+          <div key={waiter.id}>
+            <strong>{waiter.name}</strong>
+            <span>{assignedCount(waiter.id)} assigned tables</span>
+          </div>
+        ))}
+        {waiters.length === 0 && (
+          <p>No active waiters available. Add or activate a waiter in Staff Management.</p>
+        )}
+      </div>
+
+      {loading ? (
+        <p className="table-assignment-empty">Loading table assignments...</p>
+      ) : tables.length === 0 ? (
+        <p className="table-assignment-empty">No restaurant tables found.</p>
+      ) : (
+        <div className="table-assignment-grid">
+          {tables.map((table) => (
+            <article className="table-assignment-card" key={table.tableId}>
+              <div>
+                <span>TABLE</span>
+                <strong>{table.tableNumber}</strong>
+              </div>
+              <label htmlFor={`table-waiter-${table.tableNumber}`}>Assigned waiter</label>
+              <select
+                id={`table-waiter-${table.tableNumber}`}
+                value={table.assignedWaiterId ?? ""}
+                disabled={!table.active || savingTable === table.tableNumber}
+                onChange={(event) => void assign(table, event.target.value)}
+              >
+                <option value="">Unassigned</option>
+                {waiters.map((waiter) => (
+                  <option key={waiter.id} value={waiter.id}>
+                    {waiter.name}
+                  </option>
+                ))}
+              </select>
+              <small>
+                {!table.active
+                  ? "Inactive table"
+                  : savingTable === table.tableNumber
+                    ? "Saving assignment..."
+                    : table.assignedWaiterName
+                      ? `Handled by ${table.assignedWaiterName}`
+                      : "No waiter assigned"}
+              </small>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\WaiterPortal.css ==========
+:root {
+  --waiter-ink: #292a25;
+  --waiter-muted: #85847d;
+  --waiter-paper: #f7f6f1;
+  --waiter-green: #536b4f;
+  --waiter-line: #e8e5dc;
+}
+
+.waiter-login-page, .waiter-page {
+  min-height: 100vh;
+  background: var(--waiter-paper);
+  color: var(--waiter-ink);
+  font-family: inherit;
+}
+
+.waiter-login-page {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.waiter-login-card {
+  width: min(100%, 410px);
+  background: white;
+  border: 1px solid var(--waiter-line);
+  border-radius: 18px;
+  padding: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  box-shadow: 0 18px 55px #24251c12;
+}
+
+.waiter-brand {
+  font-size: 27px;
+  font-weight: 850;
+  letter-spacing: -1.4px;
+}
+
+.waiter-brand span { color: #b28b58; }
+
+.waiter-eyebrow {
+  color: #9a815f;
+  font-size: 10px;
+  letter-spacing: 1.8px;
+  font-weight: 800;
+  margin: 5px 0;
+}
+
+.waiter-login-card h1, .waiter-welcome h1 {
+  font-size: clamp(27px, 4vw, 38px);
+  margin: 5px 0;
+  letter-spacing: -1.3px;
+}
+
+.waiter-muted { color: var(--waiter-muted); line-height: 1.6; }
+
+.waiter-login-card label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.waiter-login-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border: 1px solid var(--waiter-line);
+  border-radius: 9px;
+  font: inherit;
+}
+
+.waiter-primary {
+  border: 0;
+  border-radius: 9px;
+  padding: 13px 17px;
+  background: var(--waiter-green);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.waiter-primary:disabled { opacity: .55; cursor: wait; }
+
+.waiter-back {
+  text-align: center;
+  color: var(--waiter-muted);
+  font-size: 13px;
+  text-decoration: none;
+  margin-top: 5px;
+}
+
+.waiter-header {
+  padding: 18px clamp(18px, 5vw, 65px);
+  background: white;
+  border-bottom: 1px solid var(--waiter-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.waiter-user { display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 700; }
+.waiter-user button {
+  background: transparent;
+  border: 1px solid var(--waiter-line);
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.waiter-welcome {
+  padding: 38px clamp(18px, 5vw, 65px) 25px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.waiter-stat {
+  background: white;
+  border: 1px solid var(--waiter-line);
+  border-radius: 14px;
+  padding: 17px 23px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.waiter-stat strong { font-size: 32px; }
+.waiter-stat span { font-size: 12px; color: var(--waiter-muted); }
+
+.waiter-tabs {
+  margin: 0 clamp(18px, 5vw, 65px);
+  border-bottom: 1px solid var(--waiter-line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.waiter-tabs button {
+  border: 0;
+  background: transparent;
+  padding: 14px 12px;
+  color: var(--waiter-muted);
+  font-weight: 700;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.waiter-tabs button.active {
+  color: var(--waiter-ink);
+  border-bottom-color: var(--waiter-green);
+}
+
+.waiter-tabs button span {
+  background: #eeece5;
+  border-radius: 20px;
+  padding: 3px 7px;
+  margin-left: 5px;
+  font-size: 11px;
+}
+
+.waiter-tabs .waiter-refresh { margin-left: auto; }
+
+.waiter-updated {
+  margin: 13px clamp(18px, 5vw, 65px);
+  color: var(--waiter-muted);
+  font-size: 11px;
+}
+
+.waiter-order-grid {
+  padding: 15px clamp(18px, 5vw, 65px) 55px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 17px;
+}
+
+.waiter-order-card {
+  background: white;
+  border: 1px solid var(--waiter-line);
+  border-radius: 15px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.waiter-order-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.waiter-order-top h2 { margin: 4px 0; font-size: 21px; }
+
+.waiter-status {
+  border-radius: 30px;
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .5px;
+}
+
+.waiter-status.ready { background: #edf4e9; color: #42633d; }
+.waiter-status.served { background: #e9edf4; color: #4a5e7c; }
+
+.waiter-table {
+  margin-top: 17px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f7f6f1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.waiter-table span { font-size: 10px; letter-spacing: 1px; color: var(--waiter-muted); font-weight: 800; }
+.waiter-table strong { font-size: 25px; }
+.waiter-order-time { font-size: 11px; color: var(--waiter-muted); }
+
+.waiter-items { border-top: 1px solid var(--waiter-line); margin-top: 14px; padding-top: 8px; }
+.waiter-item { padding: 10px 0; border-bottom: 1px solid #f0eee8; }
+.waiter-item strong { display: block; font-size: 13px; }
+.waiter-item small { display: block; margin-top: 4px; color: var(--waiter-muted); font-size: 11px; }
+
+.waiter-note {
+  margin-top: 12px;
+  background: #fbf6ed;
+  padding: 11px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.waiter-note p { margin: 5px 0 0; }
+
+.waiter-served-button { width: 100%; margin-top: 16px; }
+
+.waiter-empty {
+  margin: 45px auto;
+  padding: 35px 20px;
+  text-align: center;
+  max-width: 460px;
+}
+.waiter-empty > div { font-size: 42px; color: var(--waiter-green); }
+.waiter-empty h2 { margin-bottom: 5px; }
+.waiter-empty p { color: var(--waiter-muted); font-size: 13px; }
+
+.waiter-error, .waiter-notice {
+  margin: 12px clamp(18px, 5vw, 65px);
+  padding: 12px 15px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.waiter-error { background: #fff0ed; color: #a33d2f; }
+.waiter-notice { background: #edf4e9; color: #42633d; }
+
+@media (max-width: 600px) {
+  .waiter-welcome { align-items: flex-start; flex-direction: column; }
+  .waiter-stat { width: 100%; box-sizing: border-box; }
+  .waiter-header { align-items: flex-start; gap: 10px; }
+  .waiter-user { flex-direction: column; align-items: flex-end; gap: 6px; }
+  .waiter-tabs { overflow-x: auto; }
+  .waiter-tabs button { white-space: nowrap; }
+}
+.waiter-service-requests, .waiter-service-history {
+  margin: 18px clamp(18px, 5vw, 65px);
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--waiter-line);
+  border-radius: 14px;
+}
+.waiter-service-requests-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.waiter-service-requests-heading h2 { margin: 5px 0; font-size: 20px; }
+.waiter-service-requests-heading h2 span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 23px;
+  height: 23px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #f3eee4;
+  font-size: 12px;
+}
+.waiter-service-requests-heading small, .waiter-service-card time {
+  color: var(--waiter-muted);
+  font-size: 11px;
+}
+.waiter-service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 11px;
+  margin-top: 14px;
+}
+.waiter-service-card {
+  padding: 14px;
+  border: 1px solid var(--waiter-line);
+  border-radius: 10px;
+}
+.waiter-service-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.waiter-service-card-top span {
+  color: #9a815f;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1px;
+}
+.waiter-service-card h3 { margin: 12px 0; font-size: 16px; }
+.waiter-service-card button { width: 100%; }
+.waiter-service-empty { color: var(--waiter-muted); font-size: 13px; }
+.waiter-service-history summary { cursor: pointer; font-weight: 750; font-size: 13px; }
+.waiter-service-history-list > div {
+  display: grid;
+  grid-template-columns: 100px 1fr auto;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--waiter-line);
+  font-size: 12px;
+}
+.waiter-service-history-list time { color: var(--waiter-muted); }
+@media (max-width: 600px) {
+  .waiter-service-requests-heading { align-items: flex-start; flex-direction: column; }
+  .waiter-service-history-list > div { grid-template-columns: 1fr; gap: 4px; }
+}
+/* PHASE 3G - WAITER NOTIFICATIONS */
+.waiter-alert-banner {
+  margin: 16px clamp(18px, 5vw, 65px);
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff4d8;
+  border: 1px solid #e9c879;
+  border-left: 5px solid #c28b32;
+  border-radius: 10px;
+  color: #624715;
+  font-size: 14px;
+  font-weight: 750;
+}
+.waiter-alert-banner button {
+  flex-shrink: 0;
+  border: 1px solid #d6b46d;
+  border-radius: 7px;
+  padding: 7px 11px;
+  background: white;
+  color: #624715;
+  cursor: pointer;
+}
+.waiter-alert-enable {
+  border: 1px solid var(--waiter-line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: #f7f6f1;
+  color: var(--waiter-green);
+  font-weight: 750;
+  cursor: pointer;
+}
+@media(max-width:600px) {
+  .waiter-alert-banner { align-items: flex-start; flex-direction: column; }
+  .waiter-alert-enable { font-size: 12px; }
+}
+/* PHASE 3G.1 - REQUEST PRIORITIES */
+.waiter-request-priority {
+  display: inline-flex;
+  width: fit-content;
+  padding: 5px 10px;
+  margin: 2px 0 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .8px;
+}
+.priority-urgent {
+  background: #fde5e3;
+  color: #a52222;
+}
+.priority-high {
+  background: #fff0db;
+  color: #a65a13;
+}
+.priority-medium {
+  background: #e9edf8;
+  color: #405c96;
+}
+.priority-normal {
+  background: #e9eee5;
+  color: #536b4f;
+}
+.waiter-request-waiting {
+  margin: 0 0 12px;
+  color: var(--waiter-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\WaiterPortal.tsx ==========
+import { useCallback, useEffect, useRef, useState } from "react";
+import "./WaiterPortal.css";
+
+type Profile = {
+  id?: number;
+  waiterId?: number;
+  name?: string;
+  waiterName?: string;
+  username: string;
+  role: string;
+};
+
+type Addon = { name: string; price: number | string };
+
+type ServiceRequest = {
+  id: number;
+  tableNumber: number;
+  requestType: "CALL_WAITER" | "REQUEST_WATER" | "REQUEST_BILL" | "NEED_ASSISTANCE";
+  status: "OPEN" | "COMPLETED";
+  createdAt: string;
+  completedAt: string | null;
+};
+
+const requestLabels: Record<ServiceRequest["requestType"], string> = {
+  CALL_WAITER: "Call waiter",
+  REQUEST_WATER: "Request water",
+  REQUEST_BILL: "Request bill",
+  NEED_ASSISTANCE: "Need assistance",
+};
+
+const requestPriorityRank: Record<ServiceRequest["requestType"], number> = {
+  NEED_ASSISTANCE: 1,
+  CALL_WAITER: 2,
+  REQUEST_BILL: 3,
+  REQUEST_WATER: 4,
+};
+
+const requestPriorityLabel: Record<ServiceRequest["requestType"], string> = {
+  NEED_ASSISTANCE: "URGENT",
+  CALL_WAITER: "HIGH",
+  REQUEST_BILL: "MEDIUM",
+  REQUEST_WATER: "NORMAL",
+};
+
+function waitingLabel(value: string) {
+  const created = new Date(value).getTime();
+  if (Number.isNaN(created)) return "Time unavailable";
+  const minutes = Math.max(0, Math.floor((Date.now() - created) / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `Waiting ${minutes} min`;
+  return `Waiting ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+type Order = {
+  id: number;
+  orderNumber: string;
+  tableNumber: number;
+  status: string;
+  totalAmount: number | string;
+  totalPreparationWorkMinutes: number;
+  customerNote: string | null;
+  createdAt: string;
+  items: {
+    foodName: string;
+    quantity: number;
+    spiceLevel: string;
+    selectedAddons: Addon[];
+  }[];
+};
+
+const API = `${window.location.protocol}//${window.location.hostname}:8090`;
+const TOKEN_KEY = "khaidai_waiter_token";
+
+async function errorMessage(response: Response) {
+  const body = await response.text();
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Request failed (${response.status})`;
+  } catch {
+    return body || `Request failed (${response.status})`;
+  }
+}
+
+function timeLabel(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Time unavailable"
+    : date.toLocaleTimeString("en-BD", { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function WaiterPortal() {
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem(TOKEN_KEY) || ""
+  );
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [history, setHistory] = useState<Order[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
+  const [requestHistory, setRequestHistory] = useState<ServiceRequest[]>([]);
+  const [busyRequest, setBusyRequest] = useState<number | null>(null);
+  const [tab, setTab] = useState<"queue" | "history">("queue");
+  const [busy, setBusy] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [lastUpdated, setLastUpdated] = useState("");
+  const [notificationMessage, setNotificationMessage] = useState("");
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const seenRequestIdsRef = useRef<Set<number> | null>(null);
+  const seenReadyOrderIdsRef = useRef<Set<number> | null>(null);
+  const audioEnabledRef = useRef(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  const playNotificationSound = useCallback(() => {
+    if (!audioEnabledRef.current) return;
+    try {
+      const AudioContextClass = window.AudioContext;
+      const context = audioContextRef.current || new AudioContextClass();
+      audioContextRef.current = context;
+      if (context.state === "suspended") void context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, context.currentTime);
+      oscillator.frequency.setValueAtTime(660, context.currentTime + 0.16);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.45);
+    } catch {
+      // Audio may be unavailable or blocked by browser settings.
+    }
+  }, []);
+  const enableAlerts = async () => {
+    audioEnabledRef.current = true;
+    try {
+      const AudioContextClass = window.AudioContext;
+      const context = audioContextRef.current || new AudioContextClass();
+      audioContextRef.current = context;
+      await context.resume();
+      setAlertsEnabled(true);
+      playNotificationSound();
+    } catch {
+      setAlertsEnabled(true);
+    }
+    if ("Notification" in window && Notification.permission === "default") {
+      try { await Notification.requestPermission(); } catch { /* optional */ }
+    }
+  };
+  const logout = useCallback(async () => {
+    if (token) {
+      try {
+        await fetch(`${API}/api/waiter/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Always complete local logout.
+      }
+    }
+    sessionStorage.removeItem(TOKEN_KEY);
+    setToken("");
+    setProfile(null);
+    setOrders([]);
+    setHistory([]);
+    setServiceRequests([]);
+    setRequestHistory([]);
+    setPassword("");
+  }, [token]);
+
+  const loadData = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const [queueResponse, historyResponse, requestsResponse, requestHistoryResponse] = await Promise.all([
+        fetch(`${API}/api/waiter/orders`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/orders/history`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests/history`, { headers, cache: "no-store" }),
+      ]);
+
+      if (queueResponse.status === 401 || historyResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!queueResponse.ok) throw new Error(await errorMessage(queueResponse));
+      if (!historyResponse.ok) throw new Error(await errorMessage(historyResponse));
+      if (requestsResponse.status === 401 || requestHistoryResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!requestsResponse.ok) throw new Error(await errorMessage(requestsResponse));
+      if (!requestHistoryResponse.ok) throw new Error(await errorMessage(requestHistoryResponse));
+      const queue: Order[] = await queueResponse.json();
+      const served: Order[] = await historyResponse.json();
+      const activeRequests: ServiceRequest[] = await requestsResponse.json();
+      const completedRequests: ServiceRequest[] = await requestHistoryResponse.json();
+      const safeQueue = Array.isArray(queue) ? queue : [];
+      const safeRequests = Array.isArray(activeRequests) ? activeRequests : [];
+      const readyIds = new Set(safeQueue.filter(order => order.status === "READY").map(order => order.id));
+      const requestIds = new Set(safeRequests.map(request => request.id));
+      const newRequests = seenRequestIdsRef.current === null ? [] : safeRequests.filter(request => !seenRequestIdsRef.current!.has(request.id));
+      const newReadyOrders = seenReadyOrderIdsRef.current === null ? [] : safeQueue.filter(order => order.status === "READY" && !seenReadyOrderIdsRef.current!.has(order.id));
+      seenRequestIdsRef.current = requestIds;
+      seenReadyOrderIdsRef.current = readyIds;
+      if (newRequests.length || newReadyOrders.length) {
+        const messages = [
+          ...newRequests.map(request => `New request assigned to you: Table ${request.tableNumber} â€” ${requestLabels[request.requestType]}`),
+          ...newReadyOrders.map(order => `Order ${order.orderNumber} is ready for Table ${order.tableNumber}`)
+        ];
+        const summary = messages.slice(0, 3).join(" â€¢ ") + (messages.length > 3 ? ` â€¢ +${messages.length - 3} more` : "");
+        setNotificationMessage(summary);
+        playNotificationSound();
+        if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+          try {
+            new Notification("Khai-Dai Â· New service alert", {
+              body: summary,
+              tag: `khaidai-${Date.now()}`
+            });
+          } catch { /* browser notification unavailable */ }
+        }
+        if (typeof navigator.vibrate === "function") navigator.vibrate([180, 80, 180]);
+      }
+      setOrders(safeQueue);
+      setHistory(Array.isArray(served) ? served : []);
+      setServiceRequests(safeRequests);
+      setRequestHistory(Array.isArray(completedRequests) ? completedRequests : []);
+      setLastUpdated(new Date().toLocaleTimeString());
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load orders.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, logout]);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+
+    const verify = async () => {
+      try {
+        const response = await fetch(`${API}/api/waiter/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(await errorMessage(response));
+        const data: Profile = await response.json();
+        if (data.role !== "WAITER") throw new Error("Waiter access only.");
+        if (!cancelled) {
+          setProfile(data);
+          await loadData();
+        }
+      } catch (err) {
+        if (!cancelled) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          setToken("");
+          setProfile(null);
+          setError(err instanceof Error ? err.message : "Please sign in again.");
+        }
+      }
+    };
+
+    void verify();
+    const interval = window.setInterval(() => {
+      if (!cancelled) void loadData();
+    }, 7000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [token, loadData]);
+
+  const login = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/waiter/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      const data = await response.json();
+      if (data.role !== "WAITER") throw new Error("This account is not a waiter account.");
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed.");
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+  const completeServiceRequest = async (request: ServiceRequest) => {
+    setBusyRequest(request.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/waiter/requests/${request.id}/complete`, {
+        method: "PATCH",
+        headers,
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`Table ${request.tableNumber}: ${requestLabels[request.requestType]} completed.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to complete request.");
+    } finally {
+      setBusyRequest(null);
+    }
+  };
+
+  const markServed = async (order: Order) => {
+    setBusy(order.orderNumber);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `${API}/api/waiter/orders/${encodeURIComponent(order.orderNumber)}/served`,
+        { method: "PATCH", headers }
+      );
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`${order.orderNumber} marked as served.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to mark served.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  if (!token || !profile) {
+    return (
+      <main className="waiter-login-page">
+        <form className="waiter-login-card" onSubmit={login}>
+          <div className="waiter-brand">Khai<span>-</span>Dai.</div>
+          <p className="waiter-eyebrow">RESTAURANT OPERATIONS</p>
+          <h1>Waiter Portal</h1>
+          <p className="waiter-muted">Sign in to manage table service.</p>
+          {error && <div className="waiter-error" role="alert">{error}</div>}
+          <label htmlFor="waiter-username">Username</label>
+          <input id="waiter-username" value={username}
+            onChange={e => setUsername(e.target.value)}
+            autoComplete="username" required />
+          <label htmlFor="waiter-password">Password</label>
+          <input id="waiter-password" type="password" value={password}
+            onChange={e => setPassword(e.target.value)}
+            autoComplete="current-password" required />
+          <button className="waiter-primary" disabled={loginBusy}>
+            {loginBusy ? "Signing in..." : "Sign In"}
+          </button>
+          <a className="waiter-back" href="/">Back to restaurant</a>
+        </form>
+      </main>
+    );
+  }
+
+  const visibleOrders = tab === "queue" ? orders : history;
+
+  return (
+    <main className="waiter-page">
+      <header className="waiter-header">
+        <div>
+          <div className="waiter-brand">Khai<span>-</span>Dai.</div>
+          <p className="waiter-eyebrow">SERVICE OPERATIONS</p>
+        </div>
+        <div className="waiter-user">
+          <span>{profile.name || profile.waiterName || profile.username}</span>
+          <button type="button" className="waiter-alert-enable" onClick={() => void enableAlerts()}>
+            {alertsEnabled ? "ðŸ”” Alerts enabled" : "Enable sound alerts"}
+          </button>
+          <button onClick={() => void logout()}>Log out</button>
+        </div>
+      </header>
+
+      <section className="waiter-welcome">
+        <div>
+          <p className="waiter-eyebrow">WAITER WORKSPACE</p>
+          <h1>Ready for service?</h1>
+          <p className="waiter-muted">Collect prepared orders and deliver them to the right table.</p>
+        </div>
+        <div className="waiter-stat">
+          <strong>{orders.length}</strong>
+          <span>Waiting for collection</span>
+        </div>
+      </section>
+
+      {error && <div className="waiter-error" role="alert">{error}</div>}
+      {notice && <div className="waiter-notice" role="status">{notice}</div>}
+      {notificationMessage && (
+        <div className="waiter-alert-banner" role="alert" aria-live="assertive">
+          <span>ðŸ”” {notificationMessage}</span>
+          <button type="button" onClick={() => setNotificationMessage("")} aria-label="Dismiss notification">Dismiss</button>
+        </div>
+      )}
+
+      <nav className="waiter-tabs">
+        <button className={tab === "queue" ? "active" : ""}
+          onClick={() => setTab("queue")}>
+          Ready to collect <span>{orders.length}</span>
+        </button>
+        <button className={tab === "history" ? "active" : ""}
+          onClick={() => setTab("history")}>
+          Served history <span>{history.length}</span>
+        </button>
+        <button className="waiter-refresh" onClick={() => void loadData()}
+          disabled={loading}>
+          {loading ? "Refreshing..." : "â†» Refresh"}
+        </button>
+      </nav>
+      <section className="waiter-service-requests">
+        <div className="waiter-service-requests-heading">
+          <div>
+            <p className="waiter-eyebrow">TABLE SERVICE</p>
+            <h2>Customer requests <span>{serviceRequests.length}</span></h2>
+          </div>
+          <small>Auto-refreshes with your order queue</small>
+        </div>
+        {serviceRequests.length === 0 ? (
+          <p className="waiter-service-empty">No pending customer requests.</p>
+        ) : (
+          <div className="waiter-service-grid">
+            {[...serviceRequests].sort((a, b) => requestPriorityRank[a.requestType] - requestPriorityRank[b.requestType] || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()).map(request => (
+              <article className="waiter-service-card" key={request.id}>
+                <div className="waiter-service-card-top">
+                  <span>TABLE {request.tableNumber}</span>
+                  <time>{timeLabel(request.createdAt)}</time>
+                </div>
+                <h3>{requestLabels[request.requestType]}</h3>
+                <div className={`waiter-request-priority priority-${requestPriorityLabel[request.requestType].toLowerCase()}`}>
+                  {requestPriorityLabel[request.requestType]} PRIORITY
+                </div>
+                <p className="waiter-request-waiting">
+                  {waitingLabel(request.createdAt)}
+                </p>
+                <button className="waiter-primary" disabled={busyRequest === request.id}
+                  onClick={() => void completeServiceRequest(request)}>
+                  {busyRequest === request.id ? "Updating..." : "âœ“ Mark completed"}
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className="waiter-service-requests">
+        <div className="waiter-service-requests-heading">
+          <div>
+            <p className="waiter-eyebrow">TABLE SERVICE HISTORY</p>
+            <h2>Completed customer requests <span>{requestHistory.length}</span></h2>
+          </div>
+        </div>
+        {requestHistory.length===0?(
+          <p className="waiter-service-empty">No completed customer requests yet.</p>
+        ):(
+          <div className="waiter-service-grid">
+            {requestHistory.map(request=>(
+              <article className="waiter-service-card" key={request.id}>
+                <div className="waiter-service-card-top">
+                  <span>TABLE {request.tableNumber}</span>
+                  <time>{request.completedAt?timeLabel(request.completedAt):timeLabel(request.createdAt)}</time>
+                </div>
+                <h3>{requestLabels[request.requestType]}</h3>
+                <div className={`waiter-request-priority priority-${requestPriorityLabel[request.requestType].toLowerCase()}`}>
+                  {requestPriorityLabel[request.requestType]} PRIORITY
+                </div>
+                <p className="waiter-request-waiting">
+                  {waitingLabel(request.createdAt)}
+                </p>
+                <span className="waiter-status served">COMPLETED</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>      <p className="waiter-updated">
+        Auto-refresh every 7 seconds Â· Last updated: {lastUpdated || "Loading"}
+      </p>
+
+      {visibleOrders.length === 0 ? (
+        <section className="waiter-empty">
+          <div>{tab === "queue" ? "âœ“" : "â–¤"}</div>
+          <h2>{tab === "queue" ? "All caught up!" : "No served orders yet"}</h2>
+          <p>{tab === "queue"
+            ? "New ready orders will appear here automatically."
+            : "Completed table deliveries will appear here."}</p>
+        </section>
+      ) : (
+        <section className="waiter-order-grid">
+          {visibleOrders.map(order => (
+            <article className="waiter-order-card" key={order.id}>
+              <div className="waiter-order-top">
+                <div>
+                  <span className="waiter-eyebrow">ORDER</span>
+                  <h2>{order.orderNumber}</h2>
+                </div>
+                <span className={order.status === "READY" ? "waiter-status ready" : "waiter-status served"}>
+                  {order.status}
+                </span>
+              </div>
+              <div className="waiter-table">
+                <span>TABLE</span>
+                <strong>{order.tableNumber}</strong>
+              </div>
+              <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>
+              <div className="waiter-items">
+                {order.items.map((item, index) => (
+                  <div className="waiter-item" key={`${item.foodName}-${index}`}>
+                    <div>
+                      <strong>{item.quantity} Ã— {item.foodName}</strong>
+                      <small>{item.spiceLevel}</small>
+                      {item.selectedAddons?.length > 0 &&
+                        <small>Extras: {item.selectedAddons.map(a => a.name).join(", ")}</small>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {order.customerNote && (
+                <div className="waiter-note">
+                  <strong>Customer note</strong>
+                  <p>{order.customerNote}</p>
+                </div>
+              )}
+              {tab === "queue" && (
+                <button className="waiter-primary waiter-served-button"
+                  disabled={busy === order.orderNumber}
+                  onClick={() => void markServed(order)}>
+                  {busy === order.orderNumber ? "Updating..." : "âœ“ Mark as Served"}
+                </button>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+    </main>
+  );
+}
+
+========== FILE: C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\WaiterPortal.tsx.phase3e-history.bak ==========
+import { useCallback, useEffect, useState } from "react";
+import "./WaiterPortal.css";
+
+type Profile = {
+  id?: number;
+  waiterId?: number;
+  name?: string;
+  waiterName?: string;
+  username: string;
+  role: string;
+};
+
+type Addon = { name: string; price: number | string };
+
+type ServiceRequest = {
+  id: number;
+  tableNumber: number;
+  requestType: "CALL_WAITER" | "REQUEST_WATER" | "REQUEST_BILL" | "NEED_ASSISTANCE";
+  status: "OPEN" | "COMPLETED";
+  createdAt: string;
+  completedAt: string | null;
+};
+
+const requestLabels: Record<ServiceRequest["requestType"], string> = {
+  CALL_WAITER: "Call waiter",
+  REQUEST_WATER: "Request water",
+  REQUEST_BILL: "Request bill",
+  NEED_ASSISTANCE: "Need assistance",
+};
+
+type Order = {
+  id: number;
+  orderNumber: string;
+  tableNumber: number;
+  status: string;
+  totalAmount: number | string;
+  totalPreparationWorkMinutes: number;
+  customerNote: string | null;
+  createdAt: string;
+  items: {
+    foodName: string;
+    quantity: number;
+    spiceLevel: string;
+    selectedAddons: Addon[];
+  }[];
+};
+
+const API = `${window.location.protocol}//${window.location.hostname}:8090`;
+const TOKEN_KEY = "khaidai_waiter_token";
+
+async function errorMessage(response: Response) {
+  const body = await response.text();
+  try {
+    const data = JSON.parse(body);
+    return data.message || data.error || `Request failed (${response.status})`;
+  } catch {
+    return body || `Request failed (${response.status})`;
+  }
+}
+
+function timeLabel(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Time unavailable"
+    : date.toLocaleTimeString("en-BD", { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function WaiterPortal() {
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem(TOKEN_KEY) || ""
+  );
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [history, setHistory] = useState<Order[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
+  const [requestHistory, setRequestHistory] = useState<ServiceRequest[]>([]);
+  const [busyRequest, setBusyRequest] = useState<number | null>(null);
+  const [tab, setTab] = useState<"queue" | "history">("queue");
+  const [busy, setBusy] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [lastUpdated, setLastUpdated] = useState("");
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+
+  const logout = useCallback(async () => {
+    if (token) {
+      try {
+        await fetch(`${API}/api/waiter/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Always complete local logout.
+      }
+    }
+    sessionStorage.removeItem(TOKEN_KEY);
+    setToken("");
+    setProfile(null);
+    setOrders([]);
+    setHistory([]);
+    setServiceRequests([]);
+    setRequestHistory([]);
+    setPassword("");
+  }, [token]);
+
+  const loadData = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const [queueResponse, historyResponse, requestsResponse, requestHistoryResponse] = await Promise.all([
+        fetch(`${API}/api/waiter/orders`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/orders/history`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests`, { headers, cache: "no-store" }),
+        fetch(`${API}/api/waiter/requests/history`, { headers, cache: "no-store" }),
+      ]);
+
+      if (queueResponse.status === 401 || historyResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!queueResponse.ok) throw new Error(await errorMessage(queueResponse));
+      if (!historyResponse.ok) throw new Error(await errorMessage(historyResponse));
+      if (requestsResponse.status === 401 || requestHistoryResponse.status === 401) {
+        await logout();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+      if (!requestsResponse.ok) throw new Error(await errorMessage(requestsResponse));
+      if (!requestHistoryResponse.ok) throw new Error(await errorMessage(requestHistoryResponse));
+      const queue: Order[] = await queueResponse.json();
+      const served: Order[] = await historyResponse.json();
+      const activeRequests: ServiceRequest[] = await requestsResponse.json();
+      const completedRequests: ServiceRequest[] = await requestHistoryResponse.json();
+      setOrders(Array.isArray(queue) ? queue : []);
+      setHistory(Array.isArray(served) ? served : []);
+      setServiceRequests(Array.isArray(activeRequests) ? activeRequests : []);
+      setRequestHistory(Array.isArray(completedRequests) ? completedRequests : []);
+      setLastUpdated(new Date().toLocaleTimeString());
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load orders.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, logout]);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+
+    const verify = async () => {
+      try {
+        const response = await fetch(`${API}/api/waiter/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(await errorMessage(response));
+        const data: Profile = await response.json();
+        if (data.role !== "WAITER") throw new Error("Waiter access only.");
+        if (!cancelled) {
+          setProfile(data);
+          await loadData();
+        }
+      } catch (err) {
+        if (!cancelled) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          setToken("");
+          setProfile(null);
+          setError(err instanceof Error ? err.message : "Please sign in again.");
+        }
+      }
+    };
+
+    void verify();
+    const interval = window.setInterval(() => {
+      if (!cancelled) void loadData();
+    }, 7000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [token, loadData]);
+
+  const login = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/waiter/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      const data = await response.json();
+      if (data.role !== "WAITER") throw new Error("This account is not a waiter account.");
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed.");
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+  const completeServiceRequest = async (request: ServiceRequest) => {
+    setBusyRequest(request.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/waiter/requests/${request.id}/complete`, {
+        method: "PATCH",
+        headers,
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`Table ${request.tableNumber}: ${requestLabels[request.requestType]} completed.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to complete request.");
+    } finally {
+      setBusyRequest(null);
+    }
+  };
+
+  const markServed = async (order: Order) => {
+    setBusy(order.orderNumber);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `${API}/api/waiter/orders/${encodeURIComponent(order.orderNumber)}/served`,
+        { method: "PATCH", headers }
+      );
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice(`${order.orderNumber} marked as served.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to mark served.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  if (!token || !profile) {
+    return (
+      <main className="waiter-login-page">
+        <form className="waiter-login-card" onSubmit={login}>
+          <div className="waiter-brand">Khai<span>-</span>Dai.</div>
+          <p className="waiter-eyebrow">RESTAURANT OPERATIONS</p>
+          <h1>Waiter Portal</h1>
+          <p className="waiter-muted">Sign in to manage table service.</p>
+          {error && <div className="waiter-error" role="alert">{error}</div>}
+          <label htmlFor="waiter-username">Username</label>
+          <input id="waiter-username" value={username}
+            onChange={e => setUsername(e.target.value)}
+            autoComplete="username" required />
+          <label htmlFor="waiter-password">Password</label>
+          <input id="waiter-password" type="password" value={password}
+            onChange={e => setPassword(e.target.value)}
+            autoComplete="current-password" required />
+          <button className="waiter-primary" disabled={loginBusy}>
+            {loginBusy ? "Signing in..." : "Sign In"}
+          </button>
+          <a className="waiter-back" href="/">Back to restaurant</a>
+        </form>
+      </main>
+    );
+  }
+
+  const visibleOrders = tab === "queue" ? orders : history;
+
+  return (
+    <main className="waiter-page">
+      <header className="waiter-header">
+        <div>
+          <div className="waiter-brand">Khai<span>-</span>Dai.</div>
+          <p className="waiter-eyebrow">SERVICE OPERATIONS</p>
+        </div>
+        <div className="waiter-user">
+          <span>{profile.name || profile.waiterName || profile.username}</span>
+          <button onClick={() => void logout()}>Log out</button>
+        </div>
+      </header>
+
+      <section className="waiter-welcome">
+        <div>
+          <p className="waiter-eyebrow">WAITER WORKSPACE</p>
+          <h1>Ready for service?</h1>
+          <p className="waiter-muted">Collect prepared orders and deliver them to the right table.</p>
+        </div>
+        <div className="waiter-stat">
+          <strong>{orders.length}</strong>
+          <span>Waiting for collection</span>
+        </div>
+      </section>
+
+      {error && <div className="waiter-error" role="alert">{error}</div>}
+      {notice && <div className="waiter-notice" role="status">{notice}</div>}
+
+      <nav className="waiter-tabs">
+        <button className={tab === "queue" ? "active" : ""}
+          onClick={() => setTab("queue")}>
+          Ready to collect <span>{orders.length}</span>
+        </button>
+        <button className={tab === "history" ? "active" : ""}
+          onClick={() => setTab("history")}>
+          Served history <span>{history.length}</span>
+        </button>
+        <button className="waiter-refresh" onClick={() => void loadData()}
+          disabled={loading}>
+          {loading ? "Refreshing..." : "â†» Refresh"}
+        </button>
+      </nav>
+      <section className="waiter-service-requests">
+        <div className="waiter-service-requests-heading">
+          <div>
+            <p className="waiter-eyebrow">TABLE SERVICE</p>
+            <h2>Customer requests <span>{serviceRequests.length}</span></h2>
+          </div>
+          <small>Auto-refreshes with your order queue</small>
+        </div>
+        {serviceRequests.length === 0 ? (
+          <p className="waiter-service-empty">No pending customer requests.</p>
+        ) : (
+          <div className="waiter-service-grid">
+            {serviceRequests.map(request => (
+              <article className="waiter-service-card" key={request.id}>
+                <div className="waiter-service-card-top">
+                  <span>TABLE {request.tableNumber}</span>
+                  <time>{timeLabel(request.createdAt)}</time>
+                </div>
+                <h3>{requestLabels[request.requestType]}</h3>
+                <button className="waiter-primary" disabled={busyRequest === request.id}
+                  onClick={() => void completeServiceRequest(request)}>
+                  {busyRequest === request.id ? "Updating..." : "âœ“ Mark completed"}
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <p className="waiter-updated">
+        Auto-refresh every 7 seconds Â· Last updated: {lastUpdated || "Loading"}
+      </p>
+
+      {visibleOrders.length === 0 ? (
+        <section className="waiter-empty">
+          <div>{tab === "queue" ? "âœ“" : "â–¤"}</div>
+          <h2>{tab === "queue" ? "All caught up!" : "No served orders yet"}</h2>
+          <p>{tab === "queue"
+            ? "New ready orders will appear here automatically."
+            : "Completed table deliveries will appear here."}</p>
+        </section>
+      ) : (
+        <section className="waiter-order-grid">
+          {visibleOrders.map(order => (
+            <article className="waiter-order-card" key={order.id}>
+              <div className="waiter-order-top">
+                <div>
+                  <span className="waiter-eyebrow">ORDER</span>
+                  <h2>{order.orderNumber}</h2>
+                </div>
+                <span className={order.status === "READY" ? "waiter-status ready" : "waiter-status served"}>
+                  {order.status}
+                </span>
+              </div>
+              <div className="waiter-table">
+                <span>TABLE</span>
+                <strong>{order.tableNumber}</strong>
+              </div>
+              <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>
+              <div className="waiter-items">
+                {order.items.map((item, index) => (
+                  <div className="waiter-item" key={`${item.foodName}-${index}`}>
+                    <div>
+                      <strong>{item.quantity} Ã— {item.foodName}</strong>
+                      <small>{item.spiceLevel}</small>
+                      {item.selectedAddons?.length > 0 &&
+                        <small>Extras: {item.selectedAddons.map(a => a.name).join(", ")}</small>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {order.customerNote && (
+                <div className="waiter-note">
+                  <strong>Customer note</strong>
+                  <p>{order.customerNote}</p>
+                </div>
+              )}
+              {tab === "queue" && (
+                <button className="waiter-primary waiter-served-button"
+                  disabled={busy === order.orderNumber}
+                  onClick={() => void markServed(order)}>
+                  {busy === order.orderNumber ? "Updating..." : "âœ“ Mark as Served"}
+                </button>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+    </main>
+  );
+}
+
+========== GIT STATUS ==========
+?? phase3g2-inspection.txt

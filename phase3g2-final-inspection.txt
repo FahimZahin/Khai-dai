@@ -1,0 +1,1356 @@
+﻿
+========== backend\src\main\java\com\khaidai\backend\controller\StaffController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.StaffResponse;
+import com.khaidai.backend.service.StaffService;
+
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/staff")
+@CrossOrigin(
+        originPatterns = {
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "http://192.168.*:*",
+                "http://10.*:*",
+                "http://172.*:*"
+        }
+)
+public class StaffController {
+
+    private final StaffService staffService;
+
+    public StaffController(StaffService staffService) {
+        this.staffService = staffService;
+    }
+
+    @GetMapping
+    public List<StaffResponse> getStaff(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey
+    ) {
+        return staffService.getStaff(adminKey);
+    }
+
+    @PostMapping
+    public StaffResponse createStaff(
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.CreateStaffRequest request
+    ) {
+        return staffService.createStaff(request, adminKey);
+    }
+
+    @PatchMapping("/{id}")
+    public StaffResponse updateStaff(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.UpdateStaffRequest request
+    ) {
+        return staffService.updateStaff(id, request, adminKey);
+    }
+
+    @PutMapping("/{id}/credentials")
+    public StaffResponse setCredentials(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.SetCredentialsRequest request
+    ) {
+        return staffService.setCredentials(id, request, adminKey);
+    }
+
+    @PatchMapping("/{id}/active")
+    public StaffResponse setActive(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false)
+            String adminKey,
+            @RequestBody StaffRequests.ActiveRequest request
+    ) {
+        return staffService.setActive(id, request, adminKey);
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\controller\TableServiceRequestController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.CreateTableServiceRequest;
+import com.khaidai.backend.dto.TableServiceRequestResponse;
+import com.khaidai.backend.service.TableServiceRequestService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@CrossOrigin(originPatterns = {
+        "http://localhost:*", "http://127.0.0.1:*",
+        "http://192.168.*:*", "http://10.*:*", "http://172.*:*"
+})
+public class TableServiceRequestController {
+
+    private final TableServiceRequestService service;
+
+    public TableServiceRequestController(TableServiceRequestService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/api/table-requests")
+    public TableServiceRequestResponse create(
+            @RequestBody CreateTableServiceRequest request) {
+        return service.create(request);
+    }
+
+    @GetMapping("/api/waiter/requests")
+    public List<TableServiceRequestResponse> getActive(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.getActive(authorization);
+    }
+
+    @GetMapping("/api/waiter/requests/history")
+    public List<TableServiceRequestResponse> getHistory(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.getHistory(authorization);
+    }
+
+    @PatchMapping("/api/waiter/requests/{requestId}/complete")
+    public TableServiceRequestResponse complete(
+            @PathVariable Long requestId,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.complete(requestId, authorization);
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\controller\WaiterAuthController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.ChefAuthRequests;
+import com.khaidai.backend.dto.ChefAuthResponse;
+import com.khaidai.backend.dto.ChefProfileResponse;
+import com.khaidai.backend.service.WaiterAuthService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/waiter/auth")
+@CrossOrigin(originPatterns = {
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+    "http://192.168.*:*",
+    "http://10.*:*",
+    "http://172.*:*"
+})
+public class WaiterAuthController {
+
+    private final WaiterAuthService waiterAuthService;
+
+    public WaiterAuthController(WaiterAuthService waiterAuthService) {
+        this.waiterAuthService = waiterAuthService;
+    }
+
+    @PostMapping("/login")
+    public ChefAuthResponse login(
+            @RequestBody ChefAuthRequests.LoginRequest request
+    ) {
+        return waiterAuthService.login(request);
+    }
+
+    @GetMapping("/me")
+    public ChefProfileResponse me(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterAuthService.authenticate(authorization);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        waiterAuthService.logout(authorization);
+        return ResponseEntity.noContent().build();
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\controller\WaiterOrderController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.AdminOrderResponse;
+import com.khaidai.backend.service.WaiterOrderService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/waiter/orders")
+@CrossOrigin(originPatterns = {
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+    "http://192.168.*:*",
+    "http://10.*:*",
+    "http://172.*:*"
+})
+public class WaiterOrderController {
+
+    private final WaiterOrderService waiterOrderService;
+
+    public WaiterOrderController(WaiterOrderService waiterOrderService) {
+        this.waiterOrderService = waiterOrderService;
+    }
+
+    @GetMapping
+    public List<AdminOrderResponse> getQueue(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterOrderService.getQueue(authorization);
+    }
+
+    @GetMapping("/history")
+    public List<AdminOrderResponse> getHistory(
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterOrderService.getHistory(authorization);
+    }
+
+    @PatchMapping("/{orderNumber}/served")
+    public AdminOrderResponse markServed(
+            @PathVariable String orderNumber,
+            @RequestHeader(value = "Authorization", required = false)
+            String authorization
+    ) {
+        return waiterOrderService.markServed(orderNumber, authorization);
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\dto\CreateTableServiceRequest.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.TableServiceRequestType;
+
+public record CreateTableServiceRequest(
+        String tableToken,
+        TableServiceRequestType requestType
+) {
+}
+
+========== backend\src\main\java\com\khaidai\backend\dto\StaffRequests.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.StaffRole;
+
+public final class StaffRequests {
+
+    private StaffRequests() {
+    }
+
+    public record CreateStaffRequest(
+            String name,
+            StaffRole role,
+            String phone
+    ) {
+    }
+
+    public record UpdateStaffRequest(
+            String name,
+            String phone
+    ) {
+    }
+
+    public record ActiveRequest(Boolean active) {
+    }
+
+    public record SetCredentialsRequest(
+            String username,
+            String password
+    ) {
+    }
+
+    public record AssignChefRequest(Long chefId) {
+    }
+
+    public record AssignWaiterRequest(Long waiterId) {
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\dto\StaffResponse.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.StaffRole;
+import java.time.Instant;
+
+public record StaffResponse(
+        Long id,
+        String name,
+        StaffRole role,
+        String phone,
+        boolean active,
+        long activeOrderCount,
+        Instant createdAt,
+        Instant updatedAt
+) {
+}
+
+========== backend\src\main\java\com\khaidai\backend\dto\TableServiceRequestResponse.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import java.time.Instant;
+
+public record TableServiceRequestResponse(
+        Long id,
+        Integer tableNumber,
+        TableServiceRequestType requestType,
+        TableServiceRequestStatus status,
+        Instant createdAt,
+        Instant completedAt,
+        boolean assigned
+) {
+}
+
+========== backend\src\main\java\com\khaidai\backend\repository\OrderRepository.java ==========
+
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.RestaurantOrder;
+import com.khaidai.backend.entity.OrderStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+public interface OrderRepository
+        extends JpaRepository<RestaurantOrder, Long> {
+
+    Optional<RestaurantOrder> findByOrderNumber(String orderNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select restaurantOrder
+        from RestaurantOrder restaurantOrder
+        where restaurantOrder.orderNumber = :orderNumber
+    """)
+    Optional<RestaurantOrder> findByOrderNumberForUpdate(
+            @Param("orderNumber") String orderNumber
+    );
+
+    List<RestaurantOrder> findAllByStatusOrderByCreatedAtAsc(
+            OrderStatus status
+    );
+
+    List<RestaurantOrder> findAllByStatusInOrderByCreatedAtDesc(
+            List<OrderStatus> statuses
+    );
+    List<RestaurantOrder> findAllByOrderByCreatedAtDesc();
+
+    List<RestaurantOrder> findAllByAssignedChef_IdOrderByCreatedAtDesc(Long chefId);
+
+    List<RestaurantOrder> findAllByRestaurantTable_AssignedWaiter_IdAndStatusOrderByCreatedAtAsc(
+            Long waiterId,
+            OrderStatus status
+    );
+
+    List<RestaurantOrder> findAllByRestaurantTable_AssignedWaiter_IdAndStatusInOrderByCreatedAtDesc(
+            Long waiterId,
+            List<OrderStatus> statuses
+    );
+
+    long countByAssignedChef_IdAndStatusIn(
+            Long chefId,
+            List<OrderStatus> statuses
+    );
+
+    List<RestaurantOrder> findAllByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
+            Instant fromInclusive,
+            Instant toExclusive
+    );
+    long countByRestaurantTable_AssignedWaiter_IdAndStatus(
+            Long waiterId,
+            OrderStatus status
+    );
+}
+
+
+========== backend\src\main\java\com\khaidai\backend\repository\PurchaseOrderRepository.java ==========
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.PurchaseOrder;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.Optional;
+
+public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
+
+    @EntityGraph(attributePaths = {"supplier", "items", "items.ingredient"})
+    List<PurchaseOrder> findAllByOrderByCreatedAtDesc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select purchaseOrder
+        from PurchaseOrder purchaseOrder
+        where purchaseOrder.id = :id
+    """)
+    Optional<PurchaseOrder> findByIdForUpdate(@Param("id") Long id);
+}
+
+
+========== backend\src\main\java\com\khaidai\backend\repository\StaffRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.util.Optional;
+public interface StaffRepository extends JpaRepository<StaffMember,Long>{
+List<StaffMember> findAllByOrderByRoleAscNameAsc();
+List<StaffMember> findAllByRoleAndActiveTrueOrderByNameAsc(StaffRole role);
+long countByRoleAndActiveTrue(StaffRole role);
+boolean existsByUsernameIgnoreCase(String username);
+Optional<StaffMember> findByUsernameIgnoreCase(String username);
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select s from StaffMember s where s.role=:role and s.active=true order by s.name asc,s.id asc")
+List<StaffMember> findActiveWaitersForDispatch(@Param("role") StaffRole role);
+}
+
+========== backend\src\main\java\com\khaidai\backend\repository\TableServiceRequestRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.TableServiceRequest;
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+public interface TableServiceRequestRepository extends JpaRepository<TableServiceRequest,Long>{
+boolean existsByTable_IdAndRequestTypeAndStatusIn(Long tableId,TableServiceRequestType requestType,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(Long waiterId,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(Long waiterId,TableServiceRequestStatus status);
+long countByAssignedWaiter_IdAndStatus(Long waiterId,TableServiceRequestStatus status);
+List<TableServiceRequest> findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(TableServiceRequestStatus status);
+Optional<TableServiceRequest> findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc();
+}
+
+========== backend\src\main\java\com\khaidai\backend\service\StaffDataInitializer.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+public class StaffDataInitializer implements CommandLineRunner {
+
+    private final StaffRepository staffRepository;
+
+    public StaffDataInitializer(StaffRepository staffRepository) {
+        this.staffRepository = staffRepository;
+    }
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        if (staffRepository.count() > 0) {
+            return;
+        }
+
+        for (int i = 1; i <= 5; i++) {
+            staffRepository.save(
+                    new StaffMember("Chef " + i, StaffRole.CHEF, null)
+            );
+        }
+
+        for (int i = 1; i <= 2; i++) {
+            staffRepository.save(
+                    new StaffMember("Waiter " + i, StaffRole.WAITER, null)
+            );
+        }
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\service\StaffService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.StaffRequests;
+import com.khaidai.backend.dto.StaffResponse;
+import com.khaidai.backend.entity.OrderStatus;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.StaffRepository;
+import com.khaidai.backend.repository.ChefSessionRepository;
+import com.khaidai.backend.repository.TableRepository;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+@Service
+public class StaffService {
+
+    private static final List<OrderStatus> ACTIVE_ORDER_STATUSES =
+            List.of(OrderStatus.ACCEPTED, OrderStatus.PREPARING);
+
+    private final StaffRepository staffRepository;
+    private final OrderRepository orderRepository;
+    private final ChefSessionRepository chefSessionRepository;
+    private final TableRepository tableRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
+
+    @Value("${khaidai.admin.api-key:}")
+    private String configuredAdminKey;
+
+    public StaffService(
+            StaffRepository staffRepository,
+            OrderRepository orderRepository,
+            ChefSessionRepository chefSessionRepository,
+            TableRepository tableRepository
+    ) {
+        this.staffRepository = staffRepository;
+        this.orderRepository = orderRepository;
+        this.chefSessionRepository = chefSessionRepository;
+        this.tableRepository = tableRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffResponse> getStaff(String adminKey) {
+        validateAdminKey(adminKey);
+
+        return staffRepository.findAllByOrderByRoleAscNameAsc()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public StaffResponse createStaff(
+            StaffRequests.CreateStaffRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.name() == null ||
+                request.name().isBlank() ||
+                request.role() == null) {
+            throw badRequest("Staff name and role are required.");
+        }
+
+        String name = request.name().trim();
+
+        if (name.length() > 100) {
+            throw badRequest("Staff name cannot exceed 100 characters.");
+        }
+
+        StaffMember staff = new StaffMember(
+                name,
+                request.role(),
+                cleanPhone(request.phone())
+        );
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse updateStaff(
+            Long id,
+            StaffRequests.UpdateStaffRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.name() == null ||
+                request.name().isBlank()) {
+            throw badRequest("Staff name is required.");
+        }
+
+        StaffMember staff = findStaff(id);
+        String name = request.name().trim();
+
+        if (name.length() > 100) {
+            throw badRequest("Staff name cannot exceed 100 characters.");
+        }
+
+        staff.setName(name);
+        staff.setPhone(cleanPhone(request.phone()));
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setActive(
+            Long id,
+            StaffRequests.ActiveRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null || request.active() == null) {
+            throw badRequest("Active status is required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (!request.active() && staff.getRole() == StaffRole.CHEF) {
+            long activeOrders =
+                    orderRepository.countByAssignedChef_IdAndStatusIn(
+                            id, ACTIVE_ORDER_STATUSES
+                    );
+
+            if (activeOrders > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reassign or complete this chef's active orders first."
+                );
+            }
+        }
+
+        if (!request.active() && staff.getRole() == StaffRole.WAITER) {
+            long assignedTables =
+                    tableRepository.countByAssignedWaiter_IdAndActiveTrue(id);
+
+            if (assignedTables > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reassign or unassign this waiter's tables before deactivating them."
+                );
+            }
+        }
+
+        staff.setActive(request.active());
+
+        if (!request.active() &&
+                (staff.getRole() == StaffRole.CHEF ||
+                 staff.getRole() == StaffRole.WAITER)) {
+            chefSessionRepository.deleteByStaffId(id);
+        }
+
+        return toResponse(staffRepository.save(staff));
+    }
+
+    @Transactional
+    public StaffResponse setCredentials(
+            Long id,
+            StaffRequests.SetCredentialsRequest request,
+            String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null) {
+            throw badRequest("Username and password are required.");
+        }
+
+        StaffMember staff = findStaff(id);
+
+        if (staff.getRole() != StaffRole.CHEF &&
+                staff.getRole() != StaffRole.WAITER) {
+            throw badRequest("This staff role cannot receive login credentials.");
+        }
+
+        String username = request.username().trim().toLowerCase(Locale.ROOT);
+        String password = request.password();
+
+        if (!username.matches("[a-z0-9._-]{3,50}")) {
+            throw badRequest(
+                    "Username must be 3-50 characters using letters, numbers, dots, underscores or hyphens."
+            );
+        }
+
+        if (password.length() < 5 || password.length() > 72) {
+            throw badRequest("Password must contain 5-72 characters.");
+        }
+
+        if (staffRepository.findByUsernameIgnoreCase(username)
+                .filter(existing -> !existing.getId().equals(id))
+                .isPresent()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username is already in use."
+            );
+        }
+
+        staff.setUsername(username);
+        staff.setPasswordHash(passwordEncoder.encode(password));
+
+        // Password reset invalidates every previously issued chef session.
+        chefSessionRepository.deleteByStaffId(id);
+
+        staffRepository.save(staff);
+
+        return toResponse(staff);
+    }
+
+    private StaffMember findStaff(Long id) {
+        return staffRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Staff member not found."
+                ));
+    }
+
+    private StaffResponse toResponse(StaffMember staff) {
+        long activeOrders = staff.getRole() == StaffRole.CHEF
+                ? orderRepository.countByAssignedChef_IdAndStatusIn(
+                        staff.getId(), ACTIVE_ORDER_STATUSES
+                )
+                : 0;
+
+        return new StaffResponse(
+                staff.getId(),
+                staff.getName(),
+                staff.getRole(),
+                staff.getPhone(),
+                staff.isActive(),
+                activeOrders,
+                staff.getCreatedAt(),
+                staff.getUpdatedAt()
+        );
+    }
+
+    private String cleanPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+
+        String value = phone.trim();
+
+        if (value.length() > 30) {
+            throw badRequest("Phone cannot exceed 30 characters.");
+        }
+
+        return value;
+    }
+
+    private void validateAdminKey(String provided) {
+        if (configuredAdminKey == null || configuredAdminKey.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Admin API key is not configured."
+            );
+        }
+
+        if (provided == null || !MessageDigest.isEqual(
+                configuredAdminKey.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8)
+        )) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid admin API key."
+            );
+        }
+    }
+
+    private ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, message
+        );
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\service\TableServiceRequestService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.CreateTableServiceRequest;
+import com.khaidai.backend.dto.TableServiceRequestResponse;
+import com.khaidai.backend.entity.*;
+import com.khaidai.backend.repository.TableRepository;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.TableServiceRequestRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class TableServiceRequestService {
+
+    private static final List<TableServiceRequestStatus> ACTIVE =
+            List.of(TableServiceRequestStatus.OPEN);
+
+    private final TableRepository tableRepository;
+    private final OrderRepository orderRepository;
+    private final TableServiceRequestRepository requestRepository;
+    private final StaffRepository staffRepository;
+    private final WaiterAuthService waiterAuthService;
+
+    public TableServiceRequestService(
+            TableRepository tableRepository,
+            TableServiceRequestRepository requestRepository,
+            StaffRepository staffRepository,
+            WaiterAuthService waiterAuthService,
+            OrderRepository orderRepository
+    ) {
+        this.tableRepository = tableRepository;
+        this.requestRepository = requestRepository;
+        this.staffRepository = staffRepository;
+        this.waiterAuthService = waiterAuthService;
+        this.orderRepository = orderRepository;
+    }
+
+    @Transactional
+    public TableServiceRequestResponse create(CreateTableServiceRequest request) {
+
+        if (request == null ||
+                request.tableToken() == null ||
+                request.tableToken().isBlank() ||
+                request.requestType() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid table QR token and request type are required."
+            );
+        }
+
+        RestaurantTable table = tableRepository
+                .findByQrTokenAndActiveTrue(request.tableToken().trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Invalid or inactive restaurant table."
+                ));
+
+        if (requestRepository.existsByTable_IdAndRequestTypeAndStatusIn(
+                table.getId(), request.requestType(), ACTIVE)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This request is already active for your table."
+            );
+        }
+
+        List<StaffMember> waiters =
+                staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+
+        Long lastAssigned = dispatchQueuedRequests(waiters);
+
+        TableServiceRequest serviceRequest =
+                new TableServiceRequest(table, request.requestType());
+
+        StaffMember availableWaiter =
+                chooseAvailableWaiter(waiters, lastAssigned);
+
+        if (availableWaiter != null) {
+            serviceRequest.assignTo(availableWaiter);
+        }
+
+        return toResponse(requestRepository.saveAndFlush(serviceRequest));
+    }
+
+    @Transactional
+    public List<TableServiceRequestResponse> getActive(String authorization) {
+
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        List<StaffMember> waiters =
+                staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+
+        dispatchQueuedRequests(waiters);
+
+        return requestRepository
+                .findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(
+                        waiter.chefId(), ACTIVE
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TableServiceRequestResponse> getHistory(String authorization) {
+
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        return requestRepository
+                .findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(
+                        waiter.chefId(),
+                        TableServiceRequestStatus.COMPLETED
+                )
+                .stream()
+                .limit(100)
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public TableServiceRequestResponse complete(
+            Long requestId,
+            String authorization
+    ) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        TableServiceRequest request = requestRepository.findById(requestId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Service request not found."
+                ));
+
+        if (request.getAssignedWaiter() == null ||
+                !request.getAssignedWaiter().getId().equals(waiter.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This request is not assigned to you."
+            );
+        }
+
+        if (request.getStatus() != TableServiceRequestStatus.OPEN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This request has already been completed."
+            );
+        }
+
+        request.complete();
+
+        TableServiceRequest saved =
+                requestRepository.saveAndFlush(request);
+
+        // Immediately dispatch the next queued request.
+        List<StaffMember> waiters =
+                staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+
+        dispatchQueuedRequests(waiters);
+
+        return toResponse(saved);
+    }
+
+    private Long dispatchQueuedRequests(List<StaffMember> waiters) {
+
+        if (waiters.isEmpty()) {
+            return null;
+        }
+
+        Long lastAssigned = requestRepository
+                .findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc()
+                .map(r -> r.getAssignedWaiter().getId())
+                .orElse(null);
+
+        List<TableServiceRequest> queued =
+                requestRepository
+                        .findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(
+                                TableServiceRequestStatus.OPEN
+                        );
+
+        for (TableServiceRequest pending : queued) {
+
+            StaffMember selected =
+                    chooseAvailableWaiter(waiters, lastAssigned);
+
+            // No waiter is free. Preserve FIFO order in the database.
+            if (selected == null) {
+                break;
+            }
+
+            pending.assignTo(selected);
+            requestRepository.saveAndFlush(pending);
+
+            lastAssigned = selected.getId();
+        }
+
+        return lastAssigned;
+    }
+
+    private StaffMember chooseAvailableWaiter(
+            List<StaffMember> waiters,
+            Long lastAssignedId
+    ) {
+        List<StaffMember> available = new ArrayList<>();
+
+        for (StaffMember waiter : waiters) {
+
+            long activeRequests =
+                    requestRepository.countByAssignedWaiter_IdAndStatus(
+                            waiter.getId(),
+                            TableServiceRequestStatus.OPEN
+                    );
+
+            long readyOrders =
+                    orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+                            waiter.getId(),
+                            OrderStatus.READY
+                    );
+
+            long workload = activeRequests + readyOrders;
+
+            // A waiter is available only when no active task is assigned.
+            if (workload == 0) {
+                available.add(waiter);
+            }
+        }
+
+        if (available.isEmpty()) {
+            return null;
+        }
+
+        // Rotate between equally available waiters.
+        if (lastAssignedId != null) {
+            for (int i = 0; i < available.size(); i++) {
+                if (available.get(i).getId().equals(lastAssignedId)) {
+                    return available.get((i + 1) % available.size());
+                }
+            }
+        }
+
+        return available.get(0);
+    }
+
+    private TableServiceRequestResponse toResponse(
+            TableServiceRequest request
+    ) {
+        return new TableServiceRequestResponse(
+                request.getId(),
+                request.getTable().getTableNumber(),
+                request.getRequestType(),
+                request.getStatus(),
+                request.getCreatedAt(),
+                request.getCompletedAt(),
+                request.getAssignedWaiter() != null
+        );
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\service\WaiterAuthService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.ChefAuthRequests;
+import com.khaidai.backend.dto.ChefAuthResponse;
+import com.khaidai.backend.dto.ChefProfileResponse;
+import com.khaidai.backend.entity.ChefSession;
+import com.khaidai.backend.entity.StaffMember;
+import com.khaidai.backend.entity.StaffRole;
+import com.khaidai.backend.repository.ChefSessionRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Base64;
+import java.util.HexFormat;
+
+@Service
+public class WaiterAuthService {
+
+    private static final long SESSION_HOURS = 12;
+
+    private final StaffRepository staffRepository;
+    private final ChefSessionRepository sessionRepository;
+    private final BCryptPasswordEncoder passwordEncoder =
+            new BCryptPasswordEncoder(12);
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public WaiterAuthService(
+            StaffRepository staffRepository,
+            ChefSessionRepository sessionRepository
+    ) {
+        this.staffRepository = staffRepository;
+        this.sessionRepository = sessionRepository;
+    }
+
+    @Transactional
+    public ChefAuthResponse login(ChefAuthRequests.LoginRequest request) {
+
+        if (request == null ||
+                request.username() == null ||
+                request.password() == null ||
+                request.username().isBlank() ||
+                request.password().isBlank()) {
+            throw unauthorized();
+        }
+
+        StaffMember staff = staffRepository
+                .findByUsernameIgnoreCase(request.username().trim())
+                .orElseThrow(this::unauthorized);
+
+        if (!staff.isActive() ||
+                staff.getRole() != StaffRole.WAITER ||
+                staff.getPasswordHash() == null ||
+                !passwordEncoder.matches(
+                        request.password(),
+                        staff.getPasswordHash()
+                )) {
+            throw unauthorized();
+        }
+
+        // Remove expired sessions for this waiter.
+        sessionRepository.deleteByExpiresAtBefore(Instant.now());
+
+        byte[] randomBytes = new byte[32];
+        secureRandom.nextBytes(randomBytes);
+
+        String rawToken = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(randomBytes);
+
+        Instant expiresAt = Instant.now().plus(SESSION_HOURS, ChronoUnit.HOURS);
+
+        sessionRepository.save(
+                new ChefSession(
+                        staff.getId(),
+                        hashToken(rawToken),
+                        expiresAt
+                )
+        );
+
+        return new ChefAuthResponse(
+                rawToken,
+                "Bearer",
+                expiresAt,
+                staff.getId(),
+                staff.getName(),
+                staff.getUsername(),
+                staff.getRole().name()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ChefProfileResponse authenticate(String authorization) {
+
+        String token = extractToken(authorization);
+        String tokenHash = hashToken(token);
+
+        ChefSession session = sessionRepository.findByTokenHash(tokenHash)
+                .filter(value -> value.getExpiresAt().isAfter(Instant.now()))
+                .orElseThrow(this::unauthorized);
+
+        StaffMember staff = staffRepository.findById(session.getStaffId())
+                .filter(StaffMember::isActive)
+                .filter(value -> value.getRole() == StaffRole.WAITER)
+                .orElseThrow(this::unauthorized);
+
+        return new ChefProfileResponse(
+                staff.getId(),
+                staff.getName(),
+                staff.getUsername(),
+                staff.getRole().name()
+        );
+    }
+
+    @Transactional
+    public void logout(String authorization) {
+
+        String token = extractToken(authorization);
+
+        sessionRepository.deleteByTokenHash(hashToken(token));
+    }
+
+    private String extractToken(String authorization) {
+
+        if (authorization == null ||
+                !authorization.startsWith("Bearer ")) {
+            throw unauthorized();
+        }
+
+        String token = authorization.substring(7).trim();
+
+        if (token.length() < 40 || token.length() > 100) {
+            throw unauthorized();
+        }
+
+        return token;
+    }
+
+    private String hashToken(String token) {
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    token.getBytes(StandardCharsets.UTF_8)
+            );
+
+            return HexFormat.of().formatHex(hash);
+
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Unable to process authentication token.",
+                    exception
+            );
+        }
+    }
+
+    private ResponseStatusException unauthorized() {
+
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username, password or session."
+        );
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\service\WaiterOrderService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.AdminOrderResponse;
+import com.khaidai.backend.entity.*;
+import com.khaidai.backend.repository.OrderRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+@Service
+public class WaiterOrderService {
+
+    private final OrderRepository orderRepository;
+    private final WaiterAuthService waiterAuthService;
+
+    public WaiterOrderService(
+            OrderRepository orderRepository,
+            WaiterAuthService waiterAuthService
+    ) {
+        this.orderRepository = orderRepository;
+        this.waiterAuthService = waiterAuthService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getQueue(String authorization) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        return orderRepository
+                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusOrderByCreatedAtAsc(
+                        waiter.chefId(), OrderStatus.READY
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getHistory(String authorization) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        return orderRepository
+                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusInOrderByCreatedAtDesc(
+                        waiter.chefId(), List.of(OrderStatus.SERVED)
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public AdminOrderResponse markServed(
+            String orderNumber,
+            String authorization
+    ) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        RestaurantOrder order = orderRepository
+                .findByOrderNumberForUpdate(orderNumber)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found."
+                ));
+
+        if (order.getRestaurantTable().getAssignedWaiter() == null ||
+                !order.getRestaurantTable().getAssignedWaiter().getId().equals(waiter.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order belongs to a table that is not assigned to you."
+            );
+        }
+
+        if (order.getStatus() != OrderStatus.READY) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only READY orders can be marked as SERVED."
+            );
+        }
+
+        order.setStatus(OrderStatus.SERVED);
+
+        return toResponse(orderRepository.save(order));
+    }
+
+    private AdminOrderResponse toResponse(RestaurantOrder order) {
+        List<AdminOrderResponse.ItemResponse> items =
+                order.getItems().stream()
+                .map(item -> new AdminOrderResponse.ItemResponse(
+                        item.getFoodId(),
+                        item.getFoodName(),
+                        item.getQuantity(),
+                        item.getUnitPrice(),
+                        item.getLineTotal(),
+                        item.getSpiceLevel(),
+                        item.getPreparationTimeMinutes(),
+                        item.getSelectedAddons().stream()
+                                .map(addon ->
+                                        new AdminOrderResponse.AddonResponse(
+                                                addon.getName(),
+                                                addon.getPrice()
+                                        )
+                                ).toList()
+                )).toList();
+
+        StaffMember chef = order.getAssignedChef();
+
+        return new AdminOrderResponse(
+                order.getId(),
+                order.getOrderNumber(),
+                order.getRestaurantTable().getTableNumber(),
+                order.getStatus(),
+                order.getTotalAmount(),
+                order.getTotalPreparationWorkMinutes(),
+                order.getCustomerNote(),
+                order.getCreatedAt(),
+                order.getUpdatedAt(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                chef == null ? null : chef.getId(),
+                chef == null ? null : chef.getName(),
+                items
+        );
+    }
+}

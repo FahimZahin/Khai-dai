@@ -1,0 +1,150 @@
+﻿{
+    "capturedAt":  "2026-11-30T18:39:57",
+    "waiters":  [
+                    {
+                        "id":  6,
+                        "name":  "Waiter 1",
+                        "role":  "WAITER",
+                        "phone":  null,
+                        "active":  true,
+                        "activeOrderCount":  0,
+                        "createdAt":  "2026-11-28T14:30:41.406336Z",
+                        "updatedAt":  "2026-11-29T09:42:09.902187Z"
+                    },
+                    {
+                        "id":  7,
+                        "name":  "Waiter 2",
+                        "role":  "WAITER",
+                        "phone":  null,
+                        "active":  true,
+                        "activeOrderCount":  0,
+                        "createdAt":  "2026-11-28T14:30:41.406336Z",
+                        "updatedAt":  "2026-11-29T09:42:26.414403Z"
+                    }
+                ],
+    "waiter1Requests":  {
+                            "value":  [
+                                          {
+                                              "id":  15,
+                                              "tableNumber":  6,
+                                              "requestType":  "CALL_WAITER",
+                                              "status":  "OPEN",
+                                              "createdAt":  "2026-11-29T15:12:05.708308Z",
+                                              "completedAt":  null,
+                                              "assigned":  true
+                                          },
+                                          {
+                                              "id":  16,
+                                              "tableNumber":  6,
+                                              "requestType":  "NEED_ASSISTANCE",
+                                              "status":  "OPEN",
+                                              "createdAt":  "2026-11-29T15:12:08.045047Z",
+                                              "completedAt":  null,
+                                              "assigned":  true
+                                          }
+                                      ],
+                            "Count":  2
+                        },
+    "waiter2Requests":  {
+                            "value":  [
+                                          {
+                                              "id":  8,
+                                              "tableNumber":  6,
+                                              "requestType":  "REQUEST_WATER",
+                                              "status":  "OPEN",
+                                              "createdAt":  "2026-11-29T15:01:57.925801Z",
+                                              "completedAt":  null,
+                                              "assigned":  true
+                                          },
+                                          {
+                                              "id":  10,
+                                              "tableNumber":  6,
+                                              "requestType":  "REQUEST_BILL",
+                                              "status":  "OPEN",
+                                              "createdAt":  "2026-11-29T15:01:58.936396Z",
+                                              "completedAt":  null,
+                                              "assigned":  true
+                                          },
+                                          {
+                                              "id":  12,
+                                              "tableNumber":  8,
+                                              "requestType":  "REQUEST_BILL",
+                                              "status":  "OPEN",
+                                              "createdAt":  "2026-11-29T15:07:02.294998Z",
+                                              "completedAt":  null,
+                                              "assigned":  true
+                                          },
+                                          {
+                                              "id":  14,
+                                              "tableNumber":  8,
+                                              "requestType":  "REQUEST_WATER",
+                                              "status":  "OPEN",
+                                              "createdAt":  "2026-11-29T15:07:02.919088Z",
+                                              "completedAt":  null,
+                                              "assigned":  true
+                                          }
+                                      ],
+                            "Count":  4
+                        },
+    "assignments":  {
+                        "value":  [
+                                      {
+                                          "tableId":  1,
+                                          "tableNumber":  1,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  2,
+                                          "tableNumber":  2,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  3,
+                                          "tableNumber":  3,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  4,
+                                          "tableNumber":  4,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  5,
+                                          "tableNumber":  5,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  6,
+                                          "tableNumber":  6,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  7,
+                                          "tableNumber":  7,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      },
+                                      {
+                                          "tableId":  8,
+                                          "tableNumber":  8,
+                                          "active":  true,
+                                          "assignedWaiterId":  null,
+                                          "assignedWaiterName":  null
+                                      }
+                                  ],
+                        "Count":  8
+                    }
+}

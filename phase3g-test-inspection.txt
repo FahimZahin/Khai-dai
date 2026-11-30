@@ -1,0 +1,54 @@
+﻿
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\main\resources\application.properties ==========
+
+spring.application.name=khaidai-backend
+
+# Server
+server.port=8090
+
+# PostgreSQL Database
+spring.datasource.url=jdbc:postgresql://localhost:5432/khaidai_db
+spring.datasource.username=${DB_USERNAME:postgres}
+#spring.datasource.password=[REDACTED]
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# Hibernate / JPA
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+spring.jpa.open-in-view=false
+
+# JSON
+spring.jackson.serialization.indent-output=true
+#postgrePassword=[REDACTED]
+
+
+# Admin security
+khaidai.admin.api-key=[REDACTED]
+
+# Database
+spring.datasource.password=[REDACTED]
+
+# SSLCommerz Sandbox
+sslcommerz.store-id=${SSLCOMMERZ_STORE_ID:}
+sslcommerz.store-password=[REDACTED]
+sslcommerz.base-url=${SSLCOMMERZ_BASE_URL:https://sandbox.sslcommerz.com}
+sslcommerz.callback-base-url=${KHAIDAI_PUBLIC_BACKEND_URL:http://localhost:8090}
+
+sslcommerz.frontend-base-url=${KHAIDAI_FRONTEND_URL:http://localhost:5173}
+
+
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\backend\src\test\java\com\khaidai\backend\BackendApplicationTests.java ==========
+package com.khaidai.backend;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class BackendApplicationTests {
+
+	@Test
+	void contextLoads() {
+	}
+
+}
+

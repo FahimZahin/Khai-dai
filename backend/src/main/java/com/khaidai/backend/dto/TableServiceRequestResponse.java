@@ -10,6 +10,7 @@ public record TableServiceRequestResponse(
         TableServiceRequestType requestType,
         TableServiceRequestStatus status,
         Instant createdAt,
-        Instant completedAt
+        Instant completedAt,
+        boolean assigned
 ) {
 }

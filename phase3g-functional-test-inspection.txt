@@ -1,0 +1,469 @@
+﻿
+========== backend\src\main\java\com\khaidai\backend\controller\TableServiceRequestController.java ==========
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.CreateTableServiceRequest;
+import com.khaidai.backend.dto.TableServiceRequestResponse;
+import com.khaidai.backend.service.TableServiceRequestService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@CrossOrigin(originPatterns = {
+        "http://localhost:*", "http://127.0.0.1:*",
+        "http://192.168.*:*", "http://10.*:*", "http://172.*:*"
+})
+public class TableServiceRequestController {
+
+    private final TableServiceRequestService service;
+
+    public TableServiceRequestController(TableServiceRequestService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/api/table-requests")
+    public TableServiceRequestResponse create(
+            @RequestBody CreateTableServiceRequest request) {
+        return service.create(request);
+    }
+
+    @GetMapping("/api/waiter/requests")
+    public List<TableServiceRequestResponse> getActive(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.getActive(authorization);
+    }
+
+    @GetMapping("/api/waiter/requests/history")
+    public List<TableServiceRequestResponse> getHistory(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.getHistory(authorization);
+    }
+
+    @PatchMapping("/api/waiter/requests/{requestId}/complete")
+    public TableServiceRequestResponse complete(
+            @PathVariable Long requestId,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return service.complete(requestId, authorization);
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\controller\WaiterController.java ==========
+[NOT FOUND]
+
+========== backend\src\main\java\com\khaidai\backend\controller\TableAdminController.java ==========
+
+package com.khaidai.backend.controller;
+
+import com.khaidai.backend.dto.TableQrAdminResponse;
+import com.khaidai.backend.service.TableAdminService;
+
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/tables")
+@CrossOrigin(
+        originPatterns = {
+                "http://localhost:*",
+                "http://127.0.0.1:*"
+        }
+)
+public class TableAdminController {
+
+    private final TableAdminService tableAdminService;
+
+    public TableAdminController(
+            TableAdminService tableAdminService
+    ) {
+        this.tableAdminService = tableAdminService;
+    }
+
+    @GetMapping("/qr")
+    public List<TableQrAdminResponse> getQrCodes(
+            @RequestHeader(
+                    value = "X-Admin-Key",
+                    required = false
+            )
+            String adminKey
+    ) {
+
+        return tableAdminService.getAllQrCodes(adminKey);
+    }
+}
+
+
+========== backend\src\main\java\com\khaidai\backend\service\TableServiceRequestService.java ==========
+package com.khaidai.backend.service;
+
+import com.khaidai.backend.dto.CreateTableServiceRequest;
+import com.khaidai.backend.dto.TableServiceRequestResponse;
+import com.khaidai.backend.entity.*;
+import com.khaidai.backend.repository.TableRepository;
+import com.khaidai.backend.repository.OrderRepository;
+import com.khaidai.backend.repository.TableServiceRequestRepository;
+import com.khaidai.backend.repository.StaffRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+@Service
+public class TableServiceRequestService {
+
+    private static final List<TableServiceRequestStatus> ACTIVE =
+            List.of(TableServiceRequestStatus.OPEN);
+
+    private final TableRepository tableRepository;
+    private final OrderRepository orderRepository;
+    private final TableServiceRequestRepository requestRepository;
+    private final StaffRepository staffRepository;
+    private final WaiterAuthService waiterAuthService;
+
+    public TableServiceRequestService(
+            TableRepository tableRepository,
+            TableServiceRequestRepository requestRepository,
+            StaffRepository staffRepository,
+            WaiterAuthService waiterAuthService,
+            OrderRepository orderRepository
+    ) {
+        this.tableRepository = tableRepository;
+        this.requestRepository = requestRepository;
+        this.staffRepository = staffRepository;
+        this.waiterAuthService = waiterAuthService;
+        this.orderRepository = orderRepository;
+    }
+
+    @Transactional
+    public TableServiceRequestResponse create(CreateTableServiceRequest request) {
+
+        if (request == null ||
+                request.tableToken() == null ||
+                request.tableToken().isBlank() ||
+                request.requestType() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid table QR token and request type are required."
+            );
+        }
+
+        RestaurantTable table = tableRepository
+                .findByQrTokenAndActiveTrue(request.tableToken().trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Invalid or inactive restaurant table."
+                ));
+
+        if (requestRepository.existsByTable_IdAndRequestTypeAndStatusIn(
+                table.getId(), request.requestType(), ACTIVE)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This request is already active for your table."
+            );
+        }
+
+        List<StaffMember> waiters =
+                staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+
+        Long lastAssigned = dispatchQueuedRequests(waiters);
+
+        TableServiceRequest serviceRequest =
+                new TableServiceRequest(table, request.requestType());
+
+        StaffMember availableWaiter =
+                chooseAvailableWaiter(waiters, lastAssigned);
+
+        if (availableWaiter != null) {
+            serviceRequest.assignTo(availableWaiter);
+        }
+
+        return toResponse(requestRepository.saveAndFlush(serviceRequest));
+    }
+
+    @Transactional
+    public List<TableServiceRequestResponse> getActive(String authorization) {
+
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        List<StaffMember> waiters =
+                staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+
+        dispatchQueuedRequests(waiters);
+
+        return requestRepository
+                .findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(
+                        waiter.chefId(), ACTIVE
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TableServiceRequestResponse> getHistory(String authorization) {
+
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        return requestRepository
+                .findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(
+                        waiter.chefId(),
+                        TableServiceRequestStatus.COMPLETED
+                )
+                .stream()
+                .limit(100)
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public TableServiceRequestResponse complete(
+            Long requestId,
+            String authorization
+    ) {
+        var waiter = waiterAuthService.authenticate(authorization);
+
+        TableServiceRequest request = requestRepository.findById(requestId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Service request not found."
+                ));
+
+        if (request.getAssignedWaiter() == null ||
+                !request.getAssignedWaiter().getId().equals(waiter.chefId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This request is not assigned to you."
+            );
+        }
+
+        if (request.getStatus() != TableServiceRequestStatus.OPEN) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This request has already been completed."
+            );
+        }
+
+        request.complete();
+
+        TableServiceRequest saved =
+                requestRepository.saveAndFlush(request);
+
+        // Immediately dispatch the next queued request.
+        List<StaffMember> waiters =
+                staffRepository.findActiveWaitersForDispatch(StaffRole.WAITER);
+
+        dispatchQueuedRequests(waiters);
+
+        return toResponse(saved);
+    }
+
+    private Long dispatchQueuedRequests(List<StaffMember> waiters) {
+
+        if (waiters.isEmpty()) {
+            return null;
+        }
+
+        Long lastAssigned = requestRepository
+                .findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc()
+                .map(r -> r.getAssignedWaiter().getId())
+                .orElse(null);
+
+        List<TableServiceRequest> queued =
+                requestRepository
+                        .findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(
+                                TableServiceRequestStatus.OPEN
+                        );
+
+        // Phase 3G.3: Dispatch urgent requests first.
+        // Preserve FIFO order within the same priority.
+        queued.sort(
+                Comparator
+                        .comparingInt(
+                                (TableServiceRequest r) ->
+                                        getPriorityRank(r.getRequestType())
+                        )
+                        .thenComparing(TableServiceRequest::getCreatedAt)
+                        .thenComparing(TableServiceRequest::getId)
+        );
+
+        for (TableServiceRequest pending : queued) {
+
+            StaffMember selected =
+                    chooseAvailableWaiter(waiters, lastAssigned);
+
+            // No waiter is free. Preserve FIFO order in the database.
+            if (selected == null) {
+                break;
+            }
+
+            pending.assignTo(selected);
+            requestRepository.saveAndFlush(pending);
+
+            lastAssigned = selected.getId();
+        }
+
+        return lastAssigned;
+    }
+
+    private int getPriorityRank(TableServiceRequestType type) {
+        return switch (type) {
+            case NEED_ASSISTANCE -> 1;
+            case CALL_WAITER -> 2;
+            case REQUEST_BILL -> 3;
+            case REQUEST_WATER -> 4;
+        };
+    }
+
+    private StaffMember chooseAvailableWaiter(
+            List<StaffMember> waiters,
+            Long lastAssignedId
+    ) {
+        if (waiters == null || waiters.isEmpty()) {
+            return null;
+        }
+
+        long lowestWorkload = Long.MAX_VALUE;
+        List<StaffMember> leastLoaded = new ArrayList<>();
+
+        for (StaffMember waiter : waiters) {
+
+            long activeRequests =
+                    requestRepository.countByAssignedWaiter_IdAndStatus(
+                            waiter.getId(),
+                            TableServiceRequestStatus.OPEN
+                    );
+
+            long readyOrders =
+                    orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+                            waiter.getId(),
+                            OrderStatus.READY
+                    );
+
+            long workload = activeRequests + readyOrders;
+
+            if (workload < lowestWorkload) {
+                lowestWorkload = workload;
+                leastLoaded.clear();
+                leastLoaded.add(waiter);
+            } else if (workload == lowestWorkload) {
+                leastLoaded.add(waiter);
+            }
+        }
+
+        // Fair rotation between waiters with equal workloads.
+        if (lastAssignedId != null) {
+            for (int i = 0; i < leastLoaded.size(); i++) {
+                if (leastLoaded.get(i).getId().equals(lastAssignedId)) {
+                    return leastLoaded.get((i + 1) % leastLoaded.size());
+                }
+            }
+        }
+
+        return leastLoaded.get(0);
+    }
+
+    private TableServiceRequestResponse toResponse(
+            TableServiceRequest request
+    ) {
+        return new TableServiceRequestResponse(
+                request.getId(),
+                request.getTable().getTableNumber(),
+                request.getRequestType(),
+                request.getStatus(),
+                request.getCreatedAt(),
+                request.getCompletedAt(),
+                request.getAssignedWaiter() != null
+        );
+    }
+}
+
+========== backend\src\main\java\com\khaidai\backend\repository\TableServiceRequestRepository.java ==========
+package com.khaidai.backend.repository;
+import com.khaidai.backend.entity.TableServiceRequest;
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+public interface TableServiceRequestRepository extends JpaRepository<TableServiceRequest,Long>{
+boolean existsByTable_IdAndRequestTypeAndStatusIn(Long tableId,TableServiceRequestType requestType,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(Long waiterId,Collection<TableServiceRequestStatus> statuses);
+List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusOrderByCompletedAtDesc(Long waiterId,TableServiceRequestStatus status);
+long countByAssignedWaiter_IdAndStatus(Long waiterId,TableServiceRequestStatus status);
+List<TableServiceRequest> findAllByAssignedWaiterIsNullAndStatusOrderByCreatedAtAsc(TableServiceRequestStatus status);
+Optional<TableServiceRequest> findTopByAssignedWaiterIsNotNullOrderByCreatedAtDesc();
+}
+
+========== backend\src\main\java\com\khaidai\backend\entity\TableServiceRequest.java ==========
+package com.khaidai.backend.entity;
+import jakarta.persistence.*;
+import java.time.Instant;
+@Entity
+@Table(name="table_service_requests",indexes={
+@Index(name="idx_table_service_request_status",columnList="status, created_at"),
+@Index(name="idx_table_service_request_table",columnList="table_id, status"),
+@Index(name="idx_table_service_request_waiter",columnList="assigned_waiter_id, status, created_at")
+})
+public class TableServiceRequest {
+@Id
+@GeneratedValue(strategy=GenerationType.IDENTITY)
+private Long id;
+@ManyToOne(fetch=FetchType.LAZY,optional=false)
+@JoinColumn(name="table_id",nullable=false)
+private RestaurantTable table;
+@ManyToOne(fetch=FetchType.LAZY)
+@JoinColumn(name="assigned_waiter_id")
+private StaffMember assignedWaiter;
+@Enumerated(EnumType.STRING)
+@Column(name="request_type",nullable=false,length=30)
+private TableServiceRequestType requestType;
+@Enumerated(EnumType.STRING)
+@Column(nullable=false,length=20)
+private TableServiceRequestStatus status=TableServiceRequestStatus.OPEN;
+@Column(name="created_at",nullable=false,updatable=false)
+private Instant createdAt;
+@Column(name="completed_at")
+private Instant completedAt;
+protected TableServiceRequest(){}
+public TableServiceRequest(RestaurantTable table,TableServiceRequestType requestType){
+this.table=table;
+this.requestType=requestType;
+this.status=TableServiceRequestStatus.OPEN;
+}
+@PrePersist
+protected void onCreate(){if(createdAt==null)createdAt=Instant.now();}
+public void assignTo(StaffMember waiter){this.assignedWaiter=waiter;}
+public void complete(){this.status=TableServiceRequestStatus.COMPLETED;this.completedAt=Instant.now();}
+public Long getId(){return id;}
+public RestaurantTable getTable(){return table;}
+public StaffMember getAssignedWaiter(){return assignedWaiter;}
+public TableServiceRequestType getRequestType(){return requestType;}
+public TableServiceRequestStatus getStatus(){return status;}
+public Instant getCreatedAt(){return createdAt;}
+public Instant getCompletedAt(){return completedAt;}
+}
+
+========== backend\src\main\java\com\khaidai\backend\dto\TableServiceRequestResponse.java ==========
+package com.khaidai.backend.dto;
+
+import com.khaidai.backend.entity.TableServiceRequestStatus;
+import com.khaidai.backend.entity.TableServiceRequestType;
+import java.time.Instant;
+
+public record TableServiceRequestResponse(
+        Long id,
+        Integer tableNumber,
+        TableServiceRequestType requestType,
+        TableServiceRequestStatus status,
+        Instant createdAt,
+        Instant completedAt,
+        boolean assigned
+) {
+}
