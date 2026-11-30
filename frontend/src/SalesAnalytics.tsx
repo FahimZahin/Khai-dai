@@ -73,7 +73,7 @@ function numberValue(value: number | string | null | undefined): number {
 }
 
 function formatMoney(value: number | string): string {
-  return `৳${numberValue(value).toFixed(2)}`;
+  return `\u09F3${numberValue(value).toFixed(2)}`;
 }
 
 function formatChartDate(date: string): string {
@@ -227,6 +227,130 @@ export default function SalesAnalytics({ adminKey }: Props) {
       (item) => item.quantitySold
     )
   );
+  const weekdayPerformance = (() => {
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    const totals = days.map((day) => ({
+      day,
+      revenue: 0,
+      recordedDays: 0,
+      averageRevenue: 0,
+    }));
+
+    for (const item of analytics?.dailyRevenue ?? []) {
+      const dayIndex = new Date(`${item.date}T00:00:00`).getDay();
+      totals[dayIndex].revenue += numberValue(item.revenue);
+      totals[dayIndex].recordedDays += 1;
+    }
+
+    for (const item of totals) {
+      item.averageRevenue = item.recordedDays > 0
+        ? item.revenue / item.recordedDays
+        : 0;
+    }
+
+    return totals;
+  })();
+
+  const bestWeekday = weekdayPerformance
+    .filter((item) => item.recordedDays > 0)
+    .reduce(
+      (best, current) =>
+        current.averageRevenue > best.averageRevenue ? current : best,
+      {
+        day: "N/A",
+        revenue: 0,
+        recordedDays: 0,
+        averageRevenue: 0,
+      }
+    );
+
+  const averageDailyRevenue =
+    (analytics?.dailyRevenue ?? []).length > 0
+      ? (analytics?.dailyRevenue ?? []).reduce(
+          (sum, item) => sum + numberValue(item.revenue),
+          0
+        ) / (analytics?.dailyRevenue ?? []).length
+      : 0;
+
+  const bestSellingDish = [...(analytics?.topSellingItems ?? [])]
+    .sort((a, b) => b.quantitySold - a.quantitySold)[0];
+
+  const revenueContribution = paymentTotal > 0
+    ? (cashRevenue / paymentTotal) * 100
+    : 0;
+
+  const exportAnalyticsCSV = () => {
+    if (!analytics) return;
+
+    const escapeCSV = (value: unknown) =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+    const rows: string[][] = [
+      ["KHAI-DAI BUSINESS INTELLIGENCE"],
+      ["From", analytics.fromDate],
+      ["To", analytics.toDate],
+      [],
+      ["FINANCIAL SUMMARY"],
+      ["Metric", "Value"],
+      ["Total Revenue", String(analytics.totalRevenue)],
+      ["Total Orders", String(analytics.totalOrders)],
+      ["Paid Orders", String(analytics.paidOrders)],
+      ["Average Order Value", String(analytics.averageOrderValue)],
+      ["Cash Revenue", String(analytics.cashRevenue)],
+      ["Online Revenue", String(analytics.onlineRevenue)],
+      [],
+      ["DAILY REVENUE"],
+      ["Date", "Revenue"],
+      ...(analytics.dailyRevenue ?? []).map((item) => [
+        item.date,
+        String(item.revenue),
+      ]),
+      [],
+      ["WEEKDAY PERFORMANCE"],
+      ["Weekday", "Revenue", "Recorded Days"],
+      ...weekdayPerformance.map((item) => [
+        item.day,
+        String(item.revenue),
+        String(item.recordedDays),
+      ]),
+      [],
+      ["TOP SELLING DISHES"],
+      ["Dish", "Quantity Sold", "Sales"],
+      ...(analytics.topSellingItems ?? []).map((item) => [
+        item.foodName,
+        String(item.quantitySold),
+        String(item.sales),
+      ]),
+      [],
+      ["ORDER STATUS"],
+      ["Status", "Count"],
+      ...(analytics.orderStatusCounts ?? []).map((item) => [
+        item.status,
+        String(item.count),
+      ]),
+    ];
+
+    const csv = "\uFEFF" + rows
+      .map((row) => row.map(escapeCSV).join(","))
+      .join("\r\n");
+
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `khaidai-analytics-${analytics.fromDate}-to-${analytics.toDate}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
 
@@ -275,7 +399,16 @@ export default function SalesAnalytics({ adminKey }: Props) {
           onClick={() => void loadAnalytics(appliedRange)}
           disabled={loading}
         >
-          {loading ? "Loading..." : "↻ Refresh"}
+          {loading ? "Loading..." : "Refresh"}
+        </button>
+
+        <button
+          type="button"
+          className="analytics-export-button"
+          onClick={exportAnalyticsCSV}
+          disabled={!analytics || loading}
+        >
+          Export CSV
         </button>
 
       </form>
@@ -558,6 +691,56 @@ export default function SalesAnalytics({ adminKey }: Props) {
 
             )}
 
+          </section>
+
+          {/* PHASE 4A.1 BUSINESS INSIGHTS */}
+
+          <section className="analytics-panel analytics-insights">
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">
+                  BUSINESS INTELLIGENCE
+                </span>
+                <h2>Business insights</h2>
+              </div>
+            </div>
+
+            <div className="analytics-insight-grid">
+              <article className="analytics-insight-card">
+                <span>Best weekday (average)</span>
+                <strong>{bestWeekday.day}</strong>
+                <small>{formatMoney(bestWeekday.averageRevenue)} per recorded day</small>
+              </article>
+
+              <article className="analytics-insight-card">
+                <span>Average daily revenue</span>
+                <strong>{formatMoney(averageDailyRevenue)}</strong>
+                <small>Based on recorded daily entries</small>
+              </article>
+
+              <article className="analytics-insight-card">
+                <span>Best-selling dish</span>
+                <strong>
+                  {bestSellingDish?.foodName ?? "No data"}
+                </strong>
+                <small>
+                  {bestSellingDish
+                    ? `${bestSellingDish.quantitySold} units sold`
+                    : "No paid dish sales"}
+                </small>
+              </article>
+
+              <article className="analytics-insight-card">
+                <span>Cash revenue contribution</span>
+                <strong>{revenueContribution.toFixed(1)}%</strong>
+                <small>Share of confirmed payment revenue</small>
+              </article>
+            </div>
+
+            <p className="analytics-note">
+              Insights are calculated from the selected reporting period.
+              Weekday performance uses recorded daily revenue entries.
+            </p>
           </section>
 
         </>

@@ -610,7 +610,7 @@ const enableNotifications = async () => {
           </span>
 
           <h1>
-            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Sales Analytics" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
+            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
           </h1>
 
           <p>
@@ -662,7 +662,7 @@ const enableNotifications = async () => {
             onClick={() => setActiveView("ANALYTICS")}
             className="manager-link-button"
           >
-            Sales Analytics
+            Business Intelligence
           </button>
 
           <button

@@ -344,3 +344,89 @@
     font-size: 21px;
   }
 }
+/* PHASE 4A.1 BUSINESS INTELLIGENCE */
+
+.analytics-export-button {
+  padding: 11px 17px;
+  border: 1px solid #294637;
+  border-radius: 8px;
+  background: #294637;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.analytics-export-button:hover {
+  opacity: 0.85;
+}
+
+.analytics-export-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.analytics-insight-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.analytics-insight-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 19px;
+  background: #faf9f5;
+  border: 1px solid #eeece5;
+  border-radius: 11px;
+}
+
+.analytics-insight-card > span {
+  color: #858585;
+  font-size: 11px;
+}
+
+.analytics-insight-card > strong {
+  color: #203e30;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.analytics-insight-card > small {
+  color: #888;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.analytics-insights {
+  border-top: 3px solid #4c8061;
+}
+
+@media (max-width: 850px) {
+  .analytics-insight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 550px) {
+  .analytics-insight-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .analytics-insight-card {
+    padding: 13px;
+  }
+
+  .analytics-insight-card > strong {
+    font-size: 16px;
+  }
+
+  .analytics-export-button {
+    flex: 1;
+  }
+}

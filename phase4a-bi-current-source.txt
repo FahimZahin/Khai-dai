@@ -1,0 +1,924 @@
+﻿========== SALES ANALYTICS TSX ==========
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
+import "./SalesAnalytics.css";
+
+const API_BASE_URL =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+type DateRange = {
+  from: string;
+  to: string;
+};
+
+type DailyRevenue = {
+  date: string;
+  revenue: number | string;
+};
+
+type TopSellingItem = {
+  foodId: number;
+  foodName: string;
+  quantitySold: number;
+  sales: number | string;
+};
+
+type OrderStatusCount = {
+  status: string;
+  count: number;
+};
+
+type AnalyticsData = {
+  fromDate: string;
+  toDate: string;
+  totalRevenue: number | string;
+  totalOrders: number;
+  paidOrders: number;
+  averageOrderValue: number | string;
+  cashRevenue: number | string;
+  onlineRevenue: number | string;
+  cashPayments: number;
+  onlinePayments: number;
+  dailyRevenue: DailyRevenue[];
+  topSellingItems: TopSellingItem[];
+  orderStatusCounts: OrderStatusCount[];
+};
+
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function getInitialRange(): DateRange {
+  const today = new Date();
+  const firstDay = new Date();
+
+  firstDay.setDate(today.getDate() - 6);
+
+  return {
+    from: localDateString(firstDay),
+    to: localDateString(today),
+  };
+}
+
+function numberValue(value: number | string | null | undefined): number {
+  return Number(value ?? 0);
+}
+
+function formatMoney(value: number | string): string {
+  return `à§³${numberValue(value).toFixed(2)}`;
+}
+
+function formatChartDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-BD", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+async function getErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+
+  if (!body) {
+    return `Server error: ${response.status}`;
+  }
+
+  try {
+    const data = JSON.parse(body);
+
+    return (
+      data.message ||
+      data.detail ||
+      data.error ||
+      `Server error: ${response.status}`
+    );
+  } catch {
+    return body;
+  }
+}
+
+type Props = {
+  adminKey: string;
+};
+
+export default function SalesAnalytics({ adminKey }: Props) {
+
+  const initialRange = getInitialRange();
+
+  const [fromDate, setFromDate] = useState(initialRange.from);
+  const [toDate, setToDate] = useState(initialRange.to);
+
+  const [appliedRange, setAppliedRange] =
+    useState<DateRange>(initialRange);
+
+  const [analytics, setAnalytics] =
+    useState<AnalyticsData | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const loadAnalytics = useCallback(
+    async (range: DateRange) => {
+
+      setLoading(true);
+      setError("");
+
+      try {
+
+        const query = new URLSearchParams({
+          from: range.from,
+          to: range.to,
+        });
+
+        const response = await fetch(
+          `${API_BASE_URL}/api/admin/analytics?${query.toString()}`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              "X-Admin-Key": adminKey,
+            },
+            cache: "no-store",
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(await getErrorMessage(response));
+        }
+
+        const data: AnalyticsData = await response.json();
+
+        setAnalytics(data);
+        setLastUpdated(new Date());
+
+      } catch (err) {
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load sales analytics."
+        );
+
+      } finally {
+
+        setLoading(false);
+      }
+    },
+    [adminKey]
+  );
+
+  useEffect(() => {
+    void loadAnalytics(appliedRange);
+  }, [loadAnalytics, appliedRange]);
+
+  const applyDateRange = (event: FormEvent<HTMLFormElement>) => {
+
+    event.preventDefault();
+
+    if (!fromDate || !toDate || fromDate > toDate) {
+      setError("Please select a valid date range.");
+      return;
+    }
+
+    const days =
+      (
+        Date.parse(`${toDate}T00:00:00Z`) -
+        Date.parse(`${fromDate}T00:00:00Z`)
+      ) / 86400000 + 1;
+
+    if (days > 90) {
+      setError("Please select a maximum range of 90 days.");
+      return;
+    }
+
+    setAppliedRange({
+      from: fromDate,
+      to: toDate,
+    });
+  };
+
+  const cashRevenue = numberValue(analytics?.cashRevenue);
+  const onlineRevenue = numberValue(analytics?.onlineRevenue);
+
+  const paymentTotal = cashRevenue + onlineRevenue;
+
+  const cashPercentage = paymentTotal > 0
+    ? (cashRevenue / paymentTotal) * 100
+    : 0;
+
+  const maxDailyRevenue = Math.max(
+    1,
+    ...(analytics?.dailyRevenue ?? []).map(
+      (item) => numberValue(item.revenue)
+    )
+  );
+
+  const maxItemQuantity = Math.max(
+    1,
+    ...(analytics?.topSellingItems ?? []).map(
+      (item) => item.quantitySold
+    )
+  );
+
+  return (
+
+    <section className="sales-analytics">
+
+      {/* DATE FILTER */}
+
+      <form
+        className="analytics-toolbar"
+        onSubmit={applyDateRange}
+      >
+
+        <div className="analytics-date-field">
+          <label htmlFor="analytics-from">From date</label>
+          <input
+            id="analytics-from"
+            type="date"
+            value={fromDate}
+            onChange={(event) => setFromDate(event.target.value)}
+            required
+          />
+        </div>
+
+        <div className="analytics-date-field">
+          <label htmlFor="analytics-to">To date</label>
+          <input
+            id="analytics-to"
+            type="date"
+            value={toDate}
+            onChange={(event) => setToDate(event.target.value)}
+            required
+          />
+        </div>
+
+        <button
+          type="submit"
+          className="analytics-apply-button"
+          disabled={loading}
+        >
+          Apply filters
+        </button>
+
+        <button
+          type="button"
+          className="analytics-refresh-button"
+          onClick={() => void loadAnalytics(appliedRange)}
+          disabled={loading}
+        >
+          {loading ? "Loading..." : "â†» Refresh"}
+        </button>
+
+      </form>
+
+      {error && (
+        <div className="manager-error analytics-error">
+          {error}
+        </div>
+      )}
+
+      {lastUpdated && (
+        <p className="analytics-updated">
+          Last updated: {lastUpdated.toLocaleTimeString()}
+        </p>
+      )}
+
+      {loading && !analytics ? (
+
+        <div className="analytics-empty">
+          Loading sales analytics...
+        </div>
+
+      ) : analytics ? (
+
+        <>
+
+          {/* KPI CARDS */}
+
+          <section className="analytics-kpis">
+
+            <article className="analytics-kpi analytics-revenue-kpi">
+              <span>Total paid revenue</span>
+              <strong>{formatMoney(analytics.totalRevenue)}</strong>
+              <small>Verified payments only</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Total orders</span>
+              <strong>{analytics.totalOrders}</strong>
+              <small>Orders created in selected period</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Paid orders</span>
+              <strong>{analytics.paidOrders}</strong>
+              <small>Distinct orders with confirmed payments</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Average order value</span>
+              <strong>{formatMoney(analytics.averageOrderValue)}</strong>
+              <small>Revenue divided by paid orders</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Cash revenue</span>
+              <strong>{formatMoney(analytics.cashRevenue)}</strong>
+              <small>{analytics.cashPayments} paid transactions</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Online revenue</span>
+              <strong>{formatMoney(analytics.onlineRevenue)}</strong>
+              <small>{analytics.onlinePayments} paid transactions</small>
+            </article>
+
+          </section>
+
+          {/* DAILY REVENUE */}
+
+          <section className="analytics-panel">
+
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">
+                  REVENUE PERFORMANCE
+                </span>
+                <h2>Daily revenue</h2>
+              </div>
+              <strong>
+                {formatMoney(analytics.totalRevenue)}
+              </strong>
+            </div>
+
+            {analytics.dailyRevenue.length === 0 ? (
+
+              <div className="analytics-empty">
+                No revenue data available.
+              </div>
+
+            ) : (
+
+              <div className="analytics-chart">
+
+                {analytics.dailyRevenue.map((item) => {
+
+                  const amount = numberValue(item.revenue);
+
+                  const height = amount > 0
+                    ? Math.max(3, (amount / maxDailyRevenue) * 100)
+                    : 0;
+
+                  return (
+
+                    <div
+                      className="analytics-chart-column"
+                      key={item.date}
+                      title={`${item.date}: ${formatMoney(amount)}`}
+                    >
+
+                      <strong className="analytics-chart-value">
+                        {amount > 0 ? formatMoney(amount) : "â€”"}
+                      </strong>
+
+                      <div className="analytics-bar-track">
+                        <div
+                          className="analytics-bar"
+                          style={{ height: `${height}%` }}
+                        />
+                      </div>
+
+                      <span>{formatChartDate(item.date)}</span>
+
+                    </div>
+                  );
+                })}
+
+              </div>
+            )}
+
+          </section>
+
+          {/* PAYMENT AND ORDER STATUS */}
+
+          <div className="analytics-two-column">
+
+            <section className="analytics-panel">
+
+              <div className="analytics-panel-heading">
+                <div>
+                  <span className="manager-eyebrow">
+                    PAYMENT METHODS
+                  </span>
+                  <h2>Revenue breakdown</h2>
+                </div>
+              </div>
+
+              <div className="analytics-breakdown-row">
+                <div>
+                  <strong>Cash</strong>
+                  <span>{formatMoney(cashRevenue)}</span>
+                </div>
+              </div>
+
+              <div className="analytics-progress-track">
+                <div
+                  className="analytics-progress-cash"
+                  style={{ width: `${cashPercentage}%` }}
+                />
+              </div>
+
+              <div className="analytics-breakdown-row">
+                <div>
+                  <strong>SSLCommerz</strong>
+                  <span>{formatMoney(onlineRevenue)}</span>
+                </div>
+              </div>
+
+              <div className="analytics-progress-track">
+                <div
+                  className="analytics-progress-online"
+                  style={{ width: `${100 - cashPercentage}%` }}
+                />
+              </div>
+
+              <p className="analytics-note">
+                Based on confirmed BDT payment transactions.
+              </p>
+
+            </section>
+
+            <section className="analytics-panel">
+
+              <div className="analytics-panel-heading">
+                <div>
+                  <span className="manager-eyebrow">
+                    ORDER PERFORMANCE
+                  </span>
+                  <h2>Order statuses</h2>
+                </div>
+              </div>
+
+              <div className="analytics-status-list">
+
+                {analytics.orderStatusCounts.map((item) => (
+
+                  <div
+                    className="analytics-status-row"
+                    key={item.status}
+                  >
+
+                    <span>
+                      {item.status.replaceAll("_", " ")}
+                    </span>
+
+                    <strong>{item.count}</strong>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+              <p className="analytics-note">
+                Based on order creation date.
+              </p>
+
+            </section>
+
+          </div>
+
+          {/* TOP SELLING ITEMS */}
+
+          <section className="analytics-panel">
+
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">
+                  PRODUCT PERFORMANCE
+                </span>
+                <h2>Top selling dishes</h2>
+              </div>
+            </div>
+
+            {analytics.topSellingItems.length === 0 ? (
+
+              <div className="analytics-empty">
+                No paid food orders found in this period.
+              </div>
+
+            ) : (
+
+              <div className="analytics-top-items">
+
+                {analytics.topSellingItems.map((item, index) => (
+
+                  <div
+                    className="analytics-top-item"
+                    key={item.foodId}
+                  >
+
+                    <div className="analytics-top-item-heading">
+
+                      <strong>
+                        {index + 1}. {item.foodName}
+                      </strong>
+
+                      <span>
+                        {item.quantitySold} sold
+                      </span>
+
+                    </div>
+
+                    <div className="analytics-progress-track">
+                      <div
+                        className="analytics-progress-online"
+                        style={{
+                          width: `${(item.quantitySold / maxItemQuantity) * 100}%`,
+                        }}
+                      />
+                    </div>
+
+                    <small>{formatMoney(item.sales)}</small>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+            )}
+
+          </section>
+
+        </>
+
+      ) : (
+
+        <div className="analytics-empty">
+          No analytics data available.
+        </div>
+
+      )}
+
+    </section>
+  );
+}
+
+========== SALES ANALYTICS CSS ==========
+.sales-analytics {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 12px;
+}
+
+.analytics-toolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #eae8e0;
+  border-radius: 13px;
+}
+
+.analytics-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.analytics-date-field label {
+  color: #777;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.analytics-date-field input {
+  padding: 10px 12px;
+  border: 1px solid #deded5;
+  border-radius: 8px;
+  color: #203e30;
+  background: #fff;
+  font-size: 13px;
+}
+
+.analytics-apply-button,
+.analytics-refresh-button {
+  padding: 11px 17px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.analytics-apply-button {
+  background: #203e30;
+  color: white;
+}
+
+.analytics-refresh-button {
+  background: #e8e8df;
+  color: #294637;
+}
+
+.analytics-apply-button:disabled,
+.analytics-refresh-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.analytics-updated {
+  color: #888;
+  font-size: 11px;
+  text-align: right;
+}
+
+.analytics-error {
+  margin: 0;
+}
+
+.analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.analytics-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #eeece5;
+  border-radius: 13px;
+}
+
+.analytics-kpi span {
+  color: #858585;
+  font-size: 12px;
+}
+
+.analytics-kpi strong {
+  color: #203e30;
+  font-size: clamp(19px, 2.2vw, 27px);
+  overflow-wrap: anywhere;
+}
+
+.analytics-kpi small {
+  color: #999;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.analytics-revenue-kpi {
+  border-top: 3px solid #c77d4e;
+}
+
+.analytics-panel {
+  min-width: 0;
+  padding: 23px;
+  background: #fff;
+  border: 1px solid #eae8e0;
+  border-radius: 13px;
+  box-shadow: 0 5px 20px rgba(35, 50, 40, 0.025);
+}
+
+.analytics-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.analytics-panel-heading h2 {
+  margin-top: 5px;
+  color: #203e30;
+  font-family: Georgia, serif;
+  font-size: 24px;
+}
+
+.analytics-panel-heading > strong {
+  color: #203e30;
+  font-size: 17px;
+}
+
+.analytics-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-height: 225px;
+  padding: 12px 3px 0;
+  overflow-x: auto;
+}
+
+.analytics-chart-column {
+  flex: 1 0 48px;
+  min-width: 48px;
+  height: 215px;
+  display: grid;
+  grid-template-rows: 28px 1fr 25px;
+  gap: 5px;
+  align-items: end;
+  text-align: center;
+}
+
+.analytics-chart-value {
+  color: #858585;
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.analytics-bar-track {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: #f3f2ec;
+  border-radius: 7px 7px 0 0;
+}
+
+.analytics-bar {
+  width: 100%;
+  background: #c77d4e;
+  border-radius: 7px 7px 0 0;
+  transition: height 0.3s ease;
+}
+
+.analytics-chart-column > span {
+  color: #888;
+  font-size: 10px;
+}
+
+.analytics-two-column {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.analytics-breakdown-row,
+.analytics-top-item-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 10px;
+}
+
+.analytics-breakdown-row strong,
+.analytics-top-item-heading strong {
+  color: #294637;
+  font-size: 13px;
+}
+
+.analytics-breakdown-row span,
+.analytics-top-item-heading span {
+  color: #777;
+  font-size: 12px;
+}
+
+.analytics-progress-track {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  background: #f0efe9;
+  border-radius: 20px;
+}
+
+.analytics-progress-cash {
+  height: 100%;
+  background: #c77d4e;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.analytics-progress-online {
+  height: 100%;
+  background: #4c8061;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.analytics-note {
+  margin-top: 19px;
+  color: #999;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.analytics-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.analytics-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #efeee9;
+}
+
+.analytics-status-row span {
+  color: #777;
+  font-size: 12px;
+}
+
+.analytics-status-row strong {
+  color: #203e30;
+  font-size: 13px;
+}
+
+.analytics-top-items {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.analytics-top-item-heading {
+  margin-top: 0;
+}
+
+.analytics-top-item small {
+  display: block;
+  margin-top: 7px;
+  color: #888;
+  font-size: 11px;
+  text-align: right;
+}
+
+.analytics-empty {
+  padding: 35px 15px;
+  text-align: center;
+  color: #888;
+  font-size: 13px;
+  background: #faf9f5;
+  border-radius: 9px;
+}
+
+@media (max-width: 850px) {
+  .analytics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-two-column {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 550px) {
+  .analytics-kpis {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .analytics-kpi {
+    padding: 15px;
+  }
+
+  .analytics-kpi strong {
+    font-size: 19px;
+  }
+
+  .analytics-toolbar {
+    align-items: stretch;
+  }
+
+  .analytics-date-field {
+    width: 100%;
+  }
+
+  .analytics-date-field input {
+    width: 100%;
+  }
+
+  .analytics-apply-button,
+  .analytics-refresh-button {
+    flex: 1;
+  }
+
+  .analytics-panel {
+    padding: 16px;
+  }
+
+  .analytics-panel-heading h2 {
+    font-size: 21px;
+  }
+}

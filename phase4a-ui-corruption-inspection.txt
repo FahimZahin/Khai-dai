@@ -1,0 +1,4714 @@
+
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx ==========
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+
+import "./ManagerDashboard.css";
+import SalesAnalytics from "./SalesAnalytics";
+import InventoryManagement from "./InventoryManagement";
+import RecipeManagement from "./RecipeManagement";
+import PurchaseOrderManagement from "./PurchaseOrderManagement";
+import KitchenDisplay from "./KitchenDisplay";
+import StaffManagement from "./StaffManagement";
+import ManagerServiceQueue from "./ManagerServiceQueue";
+
+type OrderStatus =
+  | "AWAITING_PAYMENT"
+  | "PENDING"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "PREPARING"
+  | "READY"
+  | "SERVED"
+  | "CANCELLED";
+
+type ManagerOrder = {
+  id: number;
+  orderNumber: string;
+  tableNumber: number;
+  status: OrderStatus;
+  totalAmount: number;
+  totalPreparationWorkMinutes: number;
+  customerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  transactionId: string | null;
+  paymentAmount: number | string | null;
+  paymentCurrency: string | null;
+  paidAt: string | null;
+  items: {
+    foodId: number;
+    foodName: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    spiceLevel: string;
+    preparationTimeMinutes: number;
+    selectedAddons: {
+      name: string;
+      price: number;
+    }[];
+  }[];
+};
+
+type OrderFilter = "ALL" | OrderStatus;
+
+const API_BASE_URL =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+const POLLING_INTERVAL = 12000;
+
+async function getErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+
+  if (!body) {
+    return `Server error: ${response.status}`;
+  }
+
+  try {
+    const data = JSON.parse(body);
+
+    return (
+      data.message ||
+      data.error ||
+      `Server error: ${response.status}`
+    );
+  } catch {
+    return body;
+  }
+}
+
+function formatMoney(amount: number): string {
+  return `à§³${Number(amount).toFixed(2)}`;
+}
+
+function formatDate(date: string): string {
+  return new Date(date).toLocaleString("en-BD", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function getNextAction(status: OrderStatus) {
+  switch (status) {
+    case "PENDING":
+      return {
+        label: "Accept order",
+        nextStatus: "ACCEPTED" as OrderStatus,
+      };
+
+    case "ACCEPTED":
+      return {
+        label: "Start preparing",
+        nextStatus: "PREPARING" as OrderStatus,
+      };
+
+    case "PREPARING":
+      return {
+        label: "Mark as ready",
+        nextStatus: "READY" as OrderStatus,
+      };
+
+    case "READY":
+      return {
+        label: "Mark as served",
+        nextStatus: "SERVED" as OrderStatus,
+      };
+
+    default:
+      return null;
+  }
+}
+
+export default function ManagerDashboard() {
+  const [adminKeyInput, setAdminKeyInput] = useState("");
+  const [adminKey, setAdminKey] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
+  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE">("ORDERS");
+
+  const [orders, setOrders] = useState<ManagerOrder[]>([]);
+
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [updatingOrder, setUpdatingOrder] = useState("");
+
+  const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const [notificationsEnabled, setNotificationsEnabled] =
+  useState(false);
+
+const knownOrderIds = useRef<Set<number> | null>(null);
+
+  const [filter, setFilter] = useState<OrderFilter>("ALL");
+
+  // ==========================================
+  // LOAD ORDERS
+  // ==========================================
+
+  const fetchOrders = useCallback(async (key: string) => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/admin/orders`,
+      {
+        method: "GET",
+        headers: {
+          "X-Admin-Key": key,
+        },
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response));
+    }
+
+    const data: ManagerOrder[] = await response.json();
+
+if (!Array.isArray(data)) {
+  throw new Error("Invalid order data received from server.");
+}
+
+// First load: remember existing orders without alerting.
+if (knownOrderIds.current === null) {
+
+  knownOrderIds.current = new Set(
+    data.map((order) => order.id)
+  );
+
+} else {
+
+  // Find newly arrived pending orders.
+  const newOrders = data.filter(
+    (order) =>
+      order.status === "PENDING" &&
+      !knownOrderIds.current!.has(order.id)
+  );
+
+  // Remember all orders to prevent duplicate notifications.
+  data.forEach((order) => {
+    knownOrderIds.current!.add(order.id);
+  });
+
+  // Notify manager about new orders.
+  if (
+    notificationsEnabled &&
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
+
+    newOrders.forEach((order) => {
+
+      new Notification("New Khai-Dai Order!", {
+        body:
+          `Table ${order.tableNumber} | ` +
+          `${order.orderNumber} | ` +
+          `${formatMoney(order.totalAmount)}`,
+        tag: `khaidai-order-${order.id}`,
+      });
+
+    });
+
+  }
+}
+
+setOrders(data);
+    setLastUpdated(new Date());
+    setError("");
+  }, [notificationsEnabled]);
+
+  // ==========================================
+  // ADMIN LOGIN
+  // ==========================================
+
+  const handleLogin = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    const key = adminKeyInput.trim();
+
+    if (!key) {
+      setError("Please enter your administrator key.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      await fetchOrders(key);
+
+      setAdminKey(key);
+      setAuthenticated(true);
+      setAdminKeyInput("");
+
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to access manager dashboard."
+      );
+
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ==========================================
+// ENABLE BROWSER NOTIFICATIONS
+// ==========================================
+
+const enableNotifications = async () => {
+
+  if (!("Notification" in window)) {
+    setError(
+      "Your browser does not support notifications."
+    );
+    return;
+  }
+
+  if (Notification.permission === "denied") {
+    setError(
+      "Notifications are blocked. Allow them in your browser site settings."
+    );
+    return;
+  }
+
+  try {
+
+    const permission = await Notification.requestPermission();
+
+    if (permission === "granted") {
+
+      setNotificationsEnabled(true);
+      setError("");
+
+    } else {
+
+      setError(
+        "Please allow browser notifications to receive new-order alerts."
+      );
+
+    }
+
+  } catch {
+
+    setError("Unable to enable browser notifications.");
+
+  }
+};
+
+  // ==========================================
+  // AUTOMATIC ORDER REFRESH
+  // ==========================================
+
+  useEffect(() => {
+    if (!authenticated || !adminKey) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      fetchOrders(adminKey).catch((err: unknown) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to refresh orders."
+        );
+      });
+    }, POLLING_INTERVAL);
+
+    return () => window.clearInterval(interval);
+
+  }, [authenticated, adminKey, fetchOrders]);
+
+  // ==========================================
+  // MANUAL REFRESH
+  // ==========================================
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+
+    try {
+      await fetchOrders(adminKey);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to refresh orders."
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  // ==========================================
+  // UPDATE ORDER STATUS
+  // ==========================================
+
+  const updateStatus = async (
+    orderNumber: string,
+    status: OrderStatus
+  ) => {
+    setUpdatingOrder(orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/orders/${encodeURIComponent(orderNumber)}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": adminKey,
+          },
+          body: JSON.stringify({
+            status,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      await fetchOrders(adminKey);
+
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update order."
+      );
+
+    } finally {
+      setUpdatingOrder("");
+    }
+  };
+
+  // ==========================================
+  // CANCEL ORDER AND RESTORE INVENTORY
+  // ==========================================
+
+  const cancelOrder = async (orderNumber: string) => {
+
+    const confirmed = window.confirm(
+      "Cancel this order? If ingredients were deducted, stock will be restored automatically."
+    );
+
+    if (!confirmed) return;
+
+    await updateStatus(orderNumber, "CANCELLED");
+  };
+
+  // ==========================================
+  // MARK CASH PAYMENT AS PAID
+  // ==========================================
+
+  const markCashAsPaid = async (orderNumber: string) => {
+
+    const confirmed = window.confirm(
+      "Confirm that cash payment has been received?"
+    );
+
+    if (!confirmed) return;
+
+    setUpdatingOrder(orderNumber);
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/orders/${encodeURIComponent(orderNumber)}/cash-payment`,
+        {
+          method: "PATCH",
+          headers: {
+            "X-Admin-Key": adminKey,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      await fetchOrders(adminKey);
+
+    } catch (err) {
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to record cash payment."
+      );
+
+    } finally {
+
+      setUpdatingOrder("");
+
+    }
+  };
+
+  // ==========================================
+  // REJECT ORDER
+  // ==========================================
+
+  const rejectOrder = async (orderNumber: string) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to reject this order?"
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    await updateStatus(orderNumber, "REJECTED");
+  };
+
+  // ==========================================
+  // LOGOUT
+  // ==========================================
+
+  const logout = () => {
+    setAdminKey("");
+    setAdminKeyInput("");
+    setAuthenticated(false);
+    setActiveView("ORDERS");
+    setOrders([]);
+    setFilter("ALL");
+    setError("");
+    setLastUpdated(null);
+  };
+
+  // ==========================================
+  // DASHBOARD STATISTICS
+  // ==========================================
+
+  const pendingCount = orders.filter(
+    (order) => order.status === "PENDING"
+  ).length;
+
+  const preparingCount = orders.filter(
+    (order) => order.status === "PREPARING"
+  ).length;
+
+  const readyCount = orders.filter(
+    (order) => order.status === "READY"
+  ).length;
+
+  const totalRevenue = orders
+    .filter((order) => order.paymentStatus === "PAID")
+    .reduce(
+      (total, order) =>
+        total + Number(order.paymentAmount ?? 0),
+      0
+    );
+
+  // ==========================================
+  // FILTER ORDERS
+  // ==========================================
+
+  const filteredOrders = useMemo(() => {
+    if (filter === "ALL") {
+      return orders;
+    }
+
+    return orders.filter(
+      (order) => order.status === filter
+    );
+  }, [orders, filter]);
+
+  // ==========================================
+  // LOGIN SCREEN
+  // ==========================================
+
+  if (!authenticated) {
+    return (
+      <main className="manager-login-page">
+
+        <section className="manager-login-card">
+
+          <div className="manager-brand">
+            KHAI<span>-</span>DAI
+          </div>
+
+          <span className="manager-eyebrow">
+            RESTAURANT MANAGEMENT
+          </span>
+
+          <h1>Manager Login</h1>
+
+          <p>
+            Sign in to manage incoming restaurant orders.
+          </p>
+
+          <form onSubmit={handleLogin}>
+
+            <label htmlFor="manager-key">
+              Administrator key
+            </label>
+
+            <input
+              id="manager-key"
+              type="password"
+              value={adminKeyInput}
+              onChange={(event) =>
+                setAdminKeyInput(event.target.value)
+              }
+              placeholder="Enter your admin key"
+              autoComplete="off"
+              required
+            />
+
+            {error && (
+              <div className="manager-error">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="manager-primary-button"
+            >
+              {loading ? "Signing in..." : "Open Dashboard"}
+            </button>
+
+          </form>
+
+          <a href="/" className="manager-back-link">
+            Back to restaurant
+          </a>
+
+        </section>
+
+      </main>
+    );
+  }
+
+  // ==========================================
+  // MAIN DASHBOARD
+  // ==========================================
+
+  return (
+    <main className="manager-page">
+
+      <header className="manager-header">
+
+        <div>
+          <div className="manager-brand">
+            KHAI<span>-</span>DAI
+          </div>
+
+          <span className="manager-eyebrow">
+            RESTAURANT MANAGEMENT
+          </span>
+
+          <h1>
+            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Sales Analytics" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
+          </h1>
+
+          <p>
+            {activeView === "KITCHEN" ? "Monitor live kitchen tickets and preparation." : activeView === "ANALYTICS" ? "Review revenue, payments and restaurant performance." : activeView === "INVENTORY" ? "Manage ingredients, stock and reorder levels." : activeView === "RECIPES" ? "Manage menu recipes and ingredient quantities." : activeView === "PURCHASING" ? "Manage suppliers, purchase orders and stock receipts." : "Manage customer orders and kitchen preparation."}
+          </p>
+        </div>
+
+        <div className="manager-header-actions">
+
+          <button
+  onClick={enableNotifications}
+  disabled={notificationsEnabled}
+  className="manager-refresh-button"
+>
+  {notificationsEnabled
+    ? "âœ“ Alerts enabled"
+    : "ðŸ”” Enable alerts"}
+</button>
+
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="manager-refresh-button"
+          >
+            {refreshing ? "Refreshing..." : "â†» Refresh"}
+          </button>
+
+          <button
+            onClick={() => setActiveView("ORDERS")}
+            className="manager-link-button"
+          >
+            Orders
+          </button>
+          <button
+            onClick={() => setActiveView("SERVICE_QUEUE")}
+            className="manager-link-button"
+          >
+            Service Queue
+          </button>
+
+          <button
+            onClick={() => setActiveView("KITCHEN")}
+            className="manager-link-button"
+          >
+            Kitchen Display
+          </button>
+
+          <button
+            onClick={() => setActiveView("ANALYTICS")}
+            className="manager-link-button"
+          >
+            Sales Analytics
+          </button>
+
+          <button
+            onClick={() => setActiveView("INVENTORY")}
+            className="manager-link-button"
+          >
+            Inventory
+          </button>
+
+          <button
+            onClick={() => setActiveView("RECIPES")}
+            className="manager-link-button"
+          >
+            Recipes
+          </button>
+
+          <button
+            onClick={() => setActiveView("PURCHASING")}
+            className="manager-link-button"
+          >
+            Purchase Orders
+          </button>
+
+          <button
+            onClick={() => setActiveView("STAFF")}
+            className="manager-link-button"
+          >
+            Staff Management
+          </button>
+
+          <a href="/admin/qr" className="manager-link-button">
+            QR Management
+          </a>
+
+          <button
+            onClick={logout}
+            className="manager-logout-button"
+          >
+            Logout
+          </button>
+
+        </div>
+
+      </header>
+
+      {error && (
+        <div className="manager-error manager-dashboard-error">
+          {error}
+        </div>
+      )}
+
+      {activeView === "SERVICE_QUEUE" ? (
+        <ManagerServiceQueue adminKey={adminKey} />
+      ) : activeView === "STAFF" ? (
+        <StaffManagement adminKey={adminKey} />
+      ) : activeView === "KITCHEN" ? (
+        <KitchenDisplay adminKey={adminKey} />
+      ) : activeView === "ANALYTICS" ? (
+        <SalesAnalytics adminKey={adminKey} />
+      ) : activeView === "INVENTORY" ? (
+        <InventoryManagement
+          adminKey={adminKey}
+          notificationsEnabled={notificationsEnabled}
+        />
+      ) : activeView === "RECIPES" ? (
+        <RecipeManagement adminKey={adminKey} />
+      ) : activeView === "PURCHASING" ? (
+        <PurchaseOrderManagement adminKey={adminKey} />
+      ) : (
+        <>
+      {/* STATISTICS */}
+
+      <section className="manager-stats">
+
+        <article className="manager-stat-card">
+          <span>Total orders</span>
+          <strong>{orders.length}</strong>
+        </article>
+
+        <article className="manager-stat-card pending-stat">
+          <span>Pending orders</span>
+          <strong>{pendingCount}</strong>
+        </article>
+
+        <article className="manager-stat-card preparing-stat">
+          <span>Preparing</span>
+          <strong>{preparingCount}</strong>
+        </article>
+
+        <article className="manager-stat-card ready-stat">
+          <span>Ready to serve</span>
+          <strong>{readyCount}</strong>
+        </article>
+
+        <article className="manager-stat-card revenue-stat">
+          <span>Accepted order value</span>
+          <strong>{formatMoney(totalRevenue)}</strong>
+        </article>
+
+      </section>
+
+      {/* ORDER MANAGEMENT */}
+
+      <section className="manager-orders-section">
+
+        <div className="manager-orders-heading">
+
+          <div>
+            <span className="manager-eyebrow">
+              LIVE RESTAURANT ORDERS
+            </span>
+
+            <h2>Customer orders</h2>
+          </div>
+
+          <div className="manager-last-updated">
+            {lastUpdated
+              ? `Updated ${lastUpdated.toLocaleTimeString()}`
+              : "Waiting for orders"}
+          </div>
+
+        </div>
+
+        {/* FILTERS */}
+
+        <div className="manager-filters">
+
+          {(
+            [
+              "ALL",
+              "PENDING",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "SERVED",
+              "REJECTED",
+              "CANCELLED",
+            ] as OrderFilter[]
+          ).map((status) => (
+
+            <button
+              key={status}
+              className={
+                filter === status
+                  ? "manager-filter active"
+                  : "manager-filter"
+              }
+              onClick={() => setFilter(status)}
+            >
+              {status === "ALL"
+                ? "All orders"
+                : status.replace("_", " ")}
+            </button>
+
+          ))}
+
+        </div>
+
+        {/* ORDER CARDS */}
+
+        {filteredOrders.length === 0 ? (
+
+          <div className="manager-empty-state">
+            <span>ðŸ½ï¸</span>
+
+            <h3>No orders found</h3>
+
+            <p>
+              {filter === "ALL"
+                ? "New customer orders will appear here automatically."
+                : `There are currently no ${filter.toLowerCase()} orders.`}
+            </p>
+          </div>
+
+        ) : (
+
+          <div className="manager-order-list">
+
+            {filteredOrders.map((order) => {
+
+              const nextAction = getNextAction(order.status);
+
+              const isUpdating =
+                updatingOrder === order.orderNumber;
+
+              return (
+
+                <article
+                  className="manager-order-card"
+                  key={order.id}
+                >
+
+                  {/* ORDER HEADER */}
+
+                  <div className="manager-order-top">
+
+                    <div>
+                      <span className="manager-order-number">
+                        {order.orderNumber}
+                      </span>
+
+                      <h3>
+                        Table {order.tableNumber}
+                      </h3>
+
+                      <span className="manager-order-date">
+                        {formatDate(order.createdAt)}
+                      </span>
+                    </div>
+
+                    <span
+                      className={`manager-status status-${order.status.toLowerCase()}`}
+                    >
+                      {order.status.replace("_", " ")}
+                    </span>
+
+                  </div>
+
+                  {/* PAYMENT DETAILS */}
+
+                  <div className="manager-payment-panel">
+
+                    <div className="manager-payment-heading">
+                      <strong>PAYMENT DETAILS</strong>
+
+                      <span className={`manager-payment-badge payment-status-${order.paymentStatus.toLowerCase()}`}>
+                        {order.paymentStatus === "CASH_DUE"
+                          ? "CASH DUE"
+                          : order.paymentStatus.replace("_", " ")}
+                      </span>
+                    </div>
+
+                    <div className="manager-payment-grid">
+
+                      <div>
+                        <span>Payment method</span>
+                        <strong>
+                          {order.paymentMethod === "SSLCOMMERZ"
+                            ? "SSLCommerz"
+                            : "Cash"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Payment amount</span>
+                        <strong>
+                          {order.paymentAmount != null
+                            ? `${formatMoney(Number(order.paymentAmount))} ${order.paymentCurrency || "BDT"}`
+                            : "Not received"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Transaction ID</span>
+                        <strong>
+                          {order.transactionId || "Not applicable"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Payment date</span>
+                        <strong>
+                          {order.paidAt
+                            ? formatDate(order.paidAt)
+                            : "Not paid yet"}
+                        </strong>
+                      </div>
+
+                    </div>
+
+                    {order.paymentMethod === "CASH" &&
+                      order.paymentStatus === "CASH_DUE" && (
+
+                      <button
+                        className="manager-cash-paid-button"
+                        disabled={isUpdating}
+                        onClick={() => markCashAsPaid(order.orderNumber)}
+                      >
+                        {isUpdating
+                          ? "Updating..."
+                          : "Mark cash as paid"}
+                      </button>
+
+                    )}
+
+                  </div>
+
+                  {/* ORDER ITEMS */}
+
+                  <div className="manager-items">
+
+                    {order.items.map((item, index) => (
+
+                      <div
+                        className="manager-item"
+                        key={`${item.foodId}-${index}`}
+                      >
+
+                        <div className="manager-item-heading">
+
+                          <strong>
+                            {item.foodName}
+                          </strong>
+
+                          <span>
+                            Ã— {item.quantity}
+                          </span>
+
+                        </div>
+
+                        <div className="manager-item-details">
+
+                          <span>
+                            Spice: {item.spiceLevel}
+                          </span>
+
+                          <span>
+                            Preparation: {item.preparationTimeMinutes} min
+                          </span>
+
+                        </div>
+
+                        {(item.selectedAddons ?? []).length > 0 && (
+
+                          <div className="manager-addons">
+
+                            <span>Add-ons:</span>
+
+                            {item.selectedAddons.map(
+                              (addon, addonIndex) => (
+
+                                <span key={addonIndex}>
+                                  {addon.name} (+{formatMoney(addon.price)})
+                                </span>
+
+                              )
+                            )}
+
+                          </div>
+
+                        )}
+
+                        <div className="manager-item-price">
+                          {formatMoney(item.lineTotal)}
+                        </div>
+
+                      </div>
+
+                    ))}
+
+                  </div>
+
+                  {/* CUSTOMER NOTE */}
+
+                  {order.customerNote && (
+
+                    <div className="manager-customer-note">
+                      <strong>Customer note:</strong>
+                      <p>{order.customerNote}</p>
+                    </div>
+
+                  )}
+
+                  {/* ORDER TOTAL */}
+
+                  <div className="manager-order-summary">
+
+                    <div>
+                      <span>Estimated preparation time</span>
+                      <strong>
+                        {order.totalPreparationWorkMinutes} min
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Order total</span>
+                      <strong>
+                        {formatMoney(order.totalAmount)}
+                      </strong>
+                    </div>
+
+                  </div>
+
+                  {/* ORDER ACTIONS */}
+
+                  {nextAction && (
+
+                    <div className="manager-order-actions">
+
+                      {order.status === "PENDING" && (
+
+                        <button
+                          className="manager-reject-button"
+                          disabled={isUpdating}
+                          onClick={() =>
+                            rejectOrder(order.orderNumber)
+                          }
+                        >
+                          Reject
+                        </button>
+
+                      )}
+
+                      {(order.status === "ACCEPTED" ||
+                        order.status === "PREPARING") && (
+                        <button
+                          className="manager-reject-button"
+                          disabled={isUpdating}
+                          onClick={() => cancelOrder(order.orderNumber)}
+                        >
+                          Cancel order
+                        </button>
+                      )}
+
+                      <button
+                        className="manager-primary-button"
+                        disabled={isUpdating}
+                        onClick={() =>
+                          updateStatus(
+                            order.orderNumber,
+                            nextAction.nextStatus
+                          )
+                        }
+                      >
+                        {isUpdating
+                          ? "Updating..."
+                          : nextAction.label}
+                      </button>
+
+                    </div>
+
+                  )}
+
+                </article>
+
+              );
+
+            })}
+
+          </div>
+
+        )}
+
+      </section>
+
+        </>
+      )}
+
+      <footer className="manager-footer">
+        Khai-Dai Restaurant Management System Â· Manager Dashboard
+      </footer>
+
+    </main>
+  );
+}
+
+
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\SalesAnalytics.tsx ==========
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
+import "./SalesAnalytics.css";
+
+const API_BASE_URL =
+  `${window.location.protocol}//${window.location.hostname}:8090`;
+
+type DateRange = {
+  from: string;
+  to: string;
+};
+
+type DailyRevenue = {
+  date: string;
+  revenue: number | string;
+};
+
+type TopSellingItem = {
+  foodId: number;
+  foodName: string;
+  quantitySold: number;
+  sales: number | string;
+};
+
+type OrderStatusCount = {
+  status: string;
+  count: number;
+};
+
+type AnalyticsData = {
+  fromDate: string;
+  toDate: string;
+  totalRevenue: number | string;
+  totalOrders: number;
+  paidOrders: number;
+  averageOrderValue: number | string;
+  cashRevenue: number | string;
+  onlineRevenue: number | string;
+  cashPayments: number;
+  onlinePayments: number;
+  dailyRevenue: DailyRevenue[];
+  topSellingItems: TopSellingItem[];
+  orderStatusCounts: OrderStatusCount[];
+};
+
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function getInitialRange(): DateRange {
+  const today = new Date();
+  const firstDay = new Date();
+
+  firstDay.setDate(today.getDate() - 6);
+
+  return {
+    from: localDateString(firstDay),
+    to: localDateString(today),
+  };
+}
+
+function numberValue(value: number | string | null | undefined): number {
+  return Number(value ?? 0);
+}
+
+function formatMoney(value: number | string): string {
+  return `৳${numberValue(value).toFixed(2)}`;
+}
+
+function formatChartDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-BD", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+async function getErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+
+  if (!body) {
+    return `Server error: ${response.status}`;
+  }
+
+  try {
+    const data = JSON.parse(body);
+
+    return (
+      data.message ||
+      data.detail ||
+      data.error ||
+      `Server error: ${response.status}`
+    );
+  } catch {
+    return body;
+  }
+}
+
+type Props = {
+  adminKey: string;
+};
+
+export default function SalesAnalytics({ adminKey }: Props) {
+
+  const initialRange = getInitialRange();
+
+  const [fromDate, setFromDate] = useState(initialRange.from);
+  const [toDate, setToDate] = useState(initialRange.to);
+
+  const [appliedRange, setAppliedRange] =
+    useState<DateRange>(initialRange);
+
+  const [analytics, setAnalytics] =
+    useState<AnalyticsData | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const loadAnalytics = useCallback(
+    async (range: DateRange) => {
+
+      setLoading(true);
+      setError("");
+
+      try {
+
+        const query = new URLSearchParams({
+          from: range.from,
+          to: range.to,
+        });
+
+        const response = await fetch(
+          `${API_BASE_URL}/api/admin/analytics?${query.toString()}`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              "X-Admin-Key": adminKey,
+            },
+            cache: "no-store",
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(await getErrorMessage(response));
+        }
+
+        const data: AnalyticsData = await response.json();
+
+        setAnalytics(data);
+        setLastUpdated(new Date());
+
+      } catch (err) {
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load sales analytics."
+        );
+
+      } finally {
+
+        setLoading(false);
+      }
+    },
+    [adminKey]
+  );
+
+  useEffect(() => {
+    void loadAnalytics(appliedRange);
+  }, [loadAnalytics, appliedRange]);
+
+  const applyDateRange = (event: FormEvent<HTMLFormElement>) => {
+
+    event.preventDefault();
+
+    if (!fromDate || !toDate || fromDate > toDate) {
+      setError("Please select a valid date range.");
+      return;
+    }
+
+    const days =
+      (
+        Date.parse(`${toDate}T00:00:00Z`) -
+        Date.parse(`${fromDate}T00:00:00Z`)
+      ) / 86400000 + 1;
+
+    if (days > 90) {
+      setError("Please select a maximum range of 90 days.");
+      return;
+    }
+
+    setAppliedRange({
+      from: fromDate,
+      to: toDate,
+    });
+  };
+
+  const cashRevenue = numberValue(analytics?.cashRevenue);
+  const onlineRevenue = numberValue(analytics?.onlineRevenue);
+
+  const paymentTotal = cashRevenue + onlineRevenue;
+
+  const cashPercentage = paymentTotal > 0
+    ? (cashRevenue / paymentTotal) * 100
+    : 0;
+
+  const maxDailyRevenue = Math.max(
+    1,
+    ...(analytics?.dailyRevenue ?? []).map(
+      (item) => numberValue(item.revenue)
+    )
+  );
+
+  const maxItemQuantity = Math.max(
+    1,
+    ...(analytics?.topSellingItems ?? []).map(
+      (item) => item.quantitySold
+    )
+  );
+
+  return (
+
+    <section className="sales-analytics">
+
+      {/* DATE FILTER */}
+
+      <form
+        className="analytics-toolbar"
+        onSubmit={applyDateRange}
+      >
+
+        <div className="analytics-date-field">
+          <label htmlFor="analytics-from">From date</label>
+          <input
+            id="analytics-from"
+            type="date"
+            value={fromDate}
+            onChange={(event) => setFromDate(event.target.value)}
+            required
+          />
+        </div>
+
+        <div className="analytics-date-field">
+          <label htmlFor="analytics-to">To date</label>
+          <input
+            id="analytics-to"
+            type="date"
+            value={toDate}
+            onChange={(event) => setToDate(event.target.value)}
+            required
+          />
+        </div>
+
+        <button
+          type="submit"
+          className="analytics-apply-button"
+          disabled={loading}
+        >
+          Apply filters
+        </button>
+
+        <button
+          type="button"
+          className="analytics-refresh-button"
+          onClick={() => void loadAnalytics(appliedRange)}
+          disabled={loading}
+        >
+          {loading ? "Loading..." : "↻ Refresh"}
+        </button>
+
+      </form>
+
+      {error && (
+        <div className="manager-error analytics-error">
+          {error}
+        </div>
+      )}
+
+      {lastUpdated && (
+        <p className="analytics-updated">
+          Last updated: {lastUpdated.toLocaleTimeString()}
+        </p>
+      )}
+
+      {loading && !analytics ? (
+
+        <div className="analytics-empty">
+          Loading sales analytics...
+        </div>
+
+      ) : analytics ? (
+
+        <>
+
+          {/* KPI CARDS */}
+
+          <section className="analytics-kpis">
+
+            <article className="analytics-kpi analytics-revenue-kpi">
+              <span>Total paid revenue</span>
+              <strong>{formatMoney(analytics.totalRevenue)}</strong>
+              <small>Verified payments only</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Total orders</span>
+              <strong>{analytics.totalOrders}</strong>
+              <small>Orders created in selected period</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Paid orders</span>
+              <strong>{analytics.paidOrders}</strong>
+              <small>Distinct orders with confirmed payments</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Average order value</span>
+              <strong>{formatMoney(analytics.averageOrderValue)}</strong>
+              <small>Revenue divided by paid orders</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Cash revenue</span>
+              <strong>{formatMoney(analytics.cashRevenue)}</strong>
+              <small>{analytics.cashPayments} paid transactions</small>
+            </article>
+
+            <article className="analytics-kpi">
+              <span>Online revenue</span>
+              <strong>{formatMoney(analytics.onlineRevenue)}</strong>
+              <small>{analytics.onlinePayments} paid transactions</small>
+            </article>
+
+          </section>
+
+          {/* DAILY REVENUE */}
+
+          <section className="analytics-panel">
+
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">
+                  REVENUE PERFORMANCE
+                </span>
+                <h2>Daily revenue</h2>
+              </div>
+              <strong>
+                {formatMoney(analytics.totalRevenue)}
+              </strong>
+            </div>
+
+            {analytics.dailyRevenue.length === 0 ? (
+
+              <div className="analytics-empty">
+                No revenue data available.
+              </div>
+
+            ) : (
+
+              <div className="analytics-chart">
+
+                {analytics.dailyRevenue.map((item) => {
+
+                  const amount = numberValue(item.revenue);
+
+                  const height = amount > 0
+                    ? Math.max(3, (amount / maxDailyRevenue) * 100)
+                    : 0;
+
+                  return (
+
+                    <div
+                      className="analytics-chart-column"
+                      key={item.date}
+                      title={`${item.date}: ${formatMoney(amount)}`}
+                    >
+
+                      <strong className="analytics-chart-value">
+                        {amount > 0 ? formatMoney(amount) : "—"}
+                      </strong>
+
+                      <div className="analytics-bar-track">
+                        <div
+                          className="analytics-bar"
+                          style={{ height: `${height}%` }}
+                        />
+                      </div>
+
+                      <span>{formatChartDate(item.date)}</span>
+
+                    </div>
+                  );
+                })}
+
+              </div>
+            )}
+
+          </section>
+
+          {/* PAYMENT AND ORDER STATUS */}
+
+          <div className="analytics-two-column">
+
+            <section className="analytics-panel">
+
+              <div className="analytics-panel-heading">
+                <div>
+                  <span className="manager-eyebrow">
+                    PAYMENT METHODS
+                  </span>
+                  <h2>Revenue breakdown</h2>
+                </div>
+              </div>
+
+              <div className="analytics-breakdown-row">
+                <div>
+                  <strong>Cash</strong>
+                  <span>{formatMoney(cashRevenue)}</span>
+                </div>
+              </div>
+
+              <div className="analytics-progress-track">
+                <div
+                  className="analytics-progress-cash"
+                  style={{ width: `${cashPercentage}%` }}
+                />
+              </div>
+
+              <div className="analytics-breakdown-row">
+                <div>
+                  <strong>SSLCommerz</strong>
+                  <span>{formatMoney(onlineRevenue)}</span>
+                </div>
+              </div>
+
+              <div className="analytics-progress-track">
+                <div
+                  className="analytics-progress-online"
+                  style={{ width: `${100 - cashPercentage}%` }}
+                />
+              </div>
+
+              <p className="analytics-note">
+                Based on confirmed BDT payment transactions.
+              </p>
+
+            </section>
+
+            <section className="analytics-panel">
+
+              <div className="analytics-panel-heading">
+                <div>
+                  <span className="manager-eyebrow">
+                    ORDER PERFORMANCE
+                  </span>
+                  <h2>Order statuses</h2>
+                </div>
+              </div>
+
+              <div className="analytics-status-list">
+
+                {analytics.orderStatusCounts.map((item) => (
+
+                  <div
+                    className="analytics-status-row"
+                    key={item.status}
+                  >
+
+                    <span>
+                      {item.status.replaceAll("_", " ")}
+                    </span>
+
+                    <strong>{item.count}</strong>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+              <p className="analytics-note">
+                Based on order creation date.
+              </p>
+
+            </section>
+
+          </div>
+
+          {/* TOP SELLING ITEMS */}
+
+          <section className="analytics-panel">
+
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">
+                  PRODUCT PERFORMANCE
+                </span>
+                <h2>Top selling dishes</h2>
+              </div>
+            </div>
+
+            {analytics.topSellingItems.length === 0 ? (
+
+              <div className="analytics-empty">
+                No paid food orders found in this period.
+              </div>
+
+            ) : (
+
+              <div className="analytics-top-items">
+
+                {analytics.topSellingItems.map((item, index) => (
+
+                  <div
+                    className="analytics-top-item"
+                    key={item.foodId}
+                  >
+
+                    <div className="analytics-top-item-heading">
+
+                      <strong>
+                        {index + 1}. {item.foodName}
+                      </strong>
+
+                      <span>
+                        {item.quantitySold} sold
+                      </span>
+
+                    </div>
+
+                    <div className="analytics-progress-track">
+                      <div
+                        className="analytics-progress-online"
+                        style={{
+                          width: `${(item.quantitySold / maxItemQuantity) * 100}%`,
+                        }}
+                      />
+                    </div>
+
+                    <small>{formatMoney(item.sales)}</small>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+            )}
+
+          </section>
+
+        </>
+
+      ) : (
+
+        <div className="analytics-empty">
+          No analytics data available.
+        </div>
+
+      )}
+
+    </section>
+  );
+}
+
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.css ==========
+
+/* ==========================================
+   MANAGER LOGIN
+========================================== */
+
+.manager-login-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: #f5f3ed;
+  font-family: Arial, sans-serif;
+}
+
+.manager-login-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 42px 34px;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 15px 50px rgba(30, 55, 43, 0.09);
+}
+
+.manager-brand {
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: bold;
+  color: #203e30;
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+}
+
+.manager-brand span {
+  color: #c77d4e;
+}
+
+.manager-eyebrow {
+  display: block;
+  color: #c77d4e;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+
+.manager-login-card h1 {
+  color: #203e30;
+  font-family: Georgia, serif;
+  font-size: 34px;
+  margin: 12px 0;
+}
+
+.manager-login-card > p {
+  color: #777;
+  line-height: 1.6;
+  margin-bottom: 28px;
+}
+
+.manager-login-card label {
+  display: block;
+  margin-bottom: 9px;
+  color: #344b3e;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.manager-login-card input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #deded7;
+  border-radius: 9px;
+  outline: none;
+  font-size: 15px;
+}
+
+.manager-login-card input:focus {
+  border-color: #294a39;
+}
+
+.manager-login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ==========================================
+   GENERAL
+========================================== */
+
+.manager-page {
+  min-height: 100vh;
+  padding: 35px 5%;
+  background: #f5f3ed;
+  color: #263d31;
+  font-family: Arial, sans-serif;
+}
+
+.manager-page * {
+  box-sizing: border-box;
+}
+
+.manager-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  margin-bottom: 32px;
+}
+
+.manager-header h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(30px, 4vw, 42px);
+  margin: 8px 0;
+  color: #203e30;
+}
+
+.manager-header p {
+  color: #777;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.manager-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* ==========================================
+   BUTTONS
+========================================== */
+
+.manager-primary-button,
+.manager-refresh-button,
+.manager-link-button,
+.manager-logout-button,
+.manager-reject-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: none;
+  transition: 0.2s;
+}
+
+.manager-primary-button {
+  background: #203e30;
+  color: #fff;
+}
+
+.manager-primary-button:hover {
+  background: #315a43;
+}
+
+.manager-refresh-button,
+.manager-link-button {
+  background: #e8e8df;
+  color: #294637;
+}
+
+.manager-refresh-button:hover,
+.manager-link-button:hover {
+  background: #dcddd1;
+}
+
+.manager-logout-button,
+.manager-reject-button {
+  background: #f5e6e2;
+  color: #a43c32;
+}
+
+.manager-logout-button:hover,
+.manager-reject-button:hover {
+  background: #eed6d1;
+}
+
+.manager-primary-button:disabled,
+.manager-refresh-button:disabled,
+.manager-reject-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.manager-back-link {
+  display: block;
+  text-align: center;
+  margin-top: 25px;
+  color: #56705f;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+/* ==========================================
+   ERROR
+========================================== */
+
+.manager-error {
+  padding: 12px 15px;
+  margin: 12px 0;
+  border-radius: 9px;
+  color: #a43c32;
+  background: #f9e8e5;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.manager-dashboard-error {
+  margin-bottom: 22px;
+}
+
+/* ==========================================
+   STATISTICS
+========================================== */
+
+.manager-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 38px;
+}
+
+.manager-stat-card {
+  padding: 22px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 1px solid #eeece5;
+}
+
+.manager-stat-card span {
+  display: block;
+  color: #858585;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.manager-stat-card strong {
+  color: #203e30;
+  font-size: 27px;
+}
+
+.pending-stat {
+  border-top: 3px solid #d59a52;
+}
+
+.preparing-stat {
+  border-top: 3px solid #6688b1;
+}
+
+.ready-stat {
+  border-top: 3px solid #599b72;
+}
+
+.revenue-stat {
+  border-top: 3px solid #c77d4e;
+}
+
+/* ==========================================
+   ORDER SECTION
+========================================== */
+
+.manager-orders-section {
+  margin-top: 20px;
+}
+
+.manager-orders-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.manager-orders-heading h2 {
+  font-family: Georgia, serif;
+  color: #203e30;
+  font-size: 29px;
+  margin: 5px 0;
+}
+
+.manager-last-updated {
+  color: #888;
+  font-size: 12px;
+}
+
+/* ==========================================
+   FILTERS
+========================================== */
+
+.manager-filters {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 25px;
+}
+
+.manager-filter {
+  padding: 10px 15px;
+  border: 1px solid #deded5;
+  background: #fff;
+  color: #59685e;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.manager-filter.active {
+  background: #203e30;
+  color: #fff;
+  border-color: #203e30;
+}
+
+/* ==========================================
+   ORDER CARDS
+========================================== */
+
+.manager-order-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.manager-order-card {
+  background: #fff;
+  border: 1px solid #eae8e0;
+  border-radius: 15px;
+  padding: 22px;
+  box-shadow: 0 5px 20px rgba(35, 50, 40, 0.035);
+  min-width: 0;
+}
+
+.manager-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid #efeee9;
+}
+
+.manager-order-number {
+  display: block;
+  font-size: 11px;
+  color: #999;
+  word-break: break-all;
+}
+
+.manager-order-top h3 {
+  margin: 8px 0;
+  font-family: Georgia, serif;
+  font-size: 24px;
+  color: #203e30;
+}
+
+.manager-order-date {
+  display: block;
+  color: #999;
+  font-size: 11px;
+}
+
+/* ==========================================
+   STATUS
+========================================== */
+
+.manager-status {
+  display: inline-block;
+  padding: 8px 11px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: #fff0d9;
+  color: #98621e;
+}
+
+.status-accepted {
+  background: #e6edf8;
+  color: #3e6193;
+}
+
+.status-preparing {
+  background: #e3edfa;
+  color: #3e6193;
+}
+
+.status-ready {
+  background: #e2f2e7;
+  color: #36774b;
+}
+
+.status-served {
+  background: #e6eee9;
+  color: #315c43;
+}
+
+.status-rejected,
+.status-cancelled {
+  background: #f8e5e2;
+  color: #a43c32;
+}
+
+/* ==========================================
+   ORDER ITEMS
+========================================== */
+
+.manager-items {
+  padding: 12px 0;
+}
+
+.manager-item {
+  position: relative;
+  padding: 13px 0;
+  border-bottom: 1px dashed #e9e8e2;
+}
+
+.manager-item:last-child {
+  border-bottom: none;
+}
+
+.manager-item-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #293f32;
+  font-size: 14px;
+}
+
+.manager-item-heading strong {
+  font-weight: bold;
+}
+
+.manager-item-heading span {
+  white-space: nowrap;
+  font-weight: bold;
+}
+
+.manager-item-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 9px;
+  color: #888;
+  font-size: 11px;
+}
+
+.manager-addons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+  color: #9a704d;
+  font-size: 11px;
+}
+
+.manager-addons > span:first-child {
+  font-weight: bold;
+}
+
+.manager-item-price {
+  margin-top: 9px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: bold;
+  color: #294637;
+}
+
+/* ==========================================
+   CUSTOMER NOTE
+========================================== */
+
+.manager-customer-note {
+  margin: 10px 0;
+  padding: 13px;
+  border-radius: 9px;
+  background: #fff7e7;
+  font-size: 12px;
+  color: #755d38;
+}
+
+.manager-customer-note p {
+  margin: 7px 0 0;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   ORDER SUMMARY
+========================================== */
+
+.manager-order-summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 17px 0;
+  border-top: 1px solid #efeee9;
+}
+
+.manager-order-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.manager-order-summary span {
+  color: #999;
+  font-size: 11px;
+}
+
+.manager-order-summary strong {
+  font-size: 17px;
+  color: #203e30;
+}
+
+/* ==========================================
+   ACTIONS
+========================================== */
+
+.manager-order-actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid #efeee9;
+}
+
+.manager-order-actions button {
+  flex: 1;
+}
+
+/* ==========================================
+   EMPTY STATE
+========================================== */
+
+.manager-empty-state {
+  text-align: center;
+  background: #fff;
+  padding: 65px 20px;
+  border-radius: 15px;
+  border: 1px solid #eae8e0;
+}
+
+.manager-empty-state > span {
+  font-size: 42px;
+}
+
+.manager-empty-state h3 {
+  color: #203e30;
+  font-family: Georgia, serif;
+  font-size: 24px;
+}
+
+.manager-empty-state p {
+  color: #888;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.manager-footer {
+  text-align: center;
+  color: #999;
+  font-size: 12px;
+  margin-top: 55px;
+  padding-bottom: 15px;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 1050px) {
+  .manager-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .manager-order-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .manager-page {
+    padding: 22px 15px;
+  }
+
+  .manager-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .manager-header-actions {
+    width: 100%;
+  }
+
+  .manager-header-actions > * {
+    flex: 1;
+  }
+
+  .manager-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .manager-stat-card {
+    padding: 16px;
+  }
+
+  .manager-stat-card strong {
+    font-size: 23px;
+  }
+
+  .manager-orders-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .manager-order-card {
+    padding: 16px;
+  }
+
+  .manager-order-top h3 {
+    font-size: 21px;
+  }
+
+  .manager-login-card {
+    padding: 30px 22px;
+  }
+}
+
+
+/* ==========================================
+   PAYMENT MANAGEMENT
+========================================== */
+
+.manager-payment-panel {
+  margin: 18px 0;
+  padding: 17px;
+  border: 1px solid #eae8e0;
+  border-radius: 12px;
+  background: #fbfaf7;
+}
+
+.manager-payment-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.manager-payment-heading strong {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #6f766e;
+}
+
+.manager-payment-badge {
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.payment-status-paid {
+  background: #e6f4ea;
+  color: #25643b;
+}
+
+.payment-status-pending,
+.payment-status-cash_due {
+  background: #fff4dc;
+  color: #8a5b00;
+}
+
+.payment-status-failed,
+.payment-status-cancelled {
+  background: #fde8e7;
+  color: #a12b25;
+}
+
+.payment-status-refunded {
+  background: #eee8fb;
+  color: #61449a;
+}
+
+.manager-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 22px;
+}
+
+.manager-payment-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.manager-payment-grid span {
+  color: #999;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.manager-payment-grid strong {
+  color: #203e30;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.manager-cash-paid-button {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #203e30;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.manager-cash-paid-button:hover {
+  opacity: 0.85;
+}
+
+.manager-cash-paid-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .manager-payment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-payment-panel {
+    padding: 14px;
+  }
+}
+
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\index.css ==========
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: #faf9f5;
+  color: #193b2d;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #e77b39;
+  outline-offset: 3px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+
+========== C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\App.css ==========
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap');
+
+/* ==========================================
+   GLOBAL
+========================================== */
+
+#root {
+  width: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.app {
+  min-height: 100vh;
+  background: #faf9f5;
+  color: #193b2d;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+/* ==========================================
+   NAVBAR
+========================================== */
+
+.navbar {
+  min-height: 82px;
+  padding: 0 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #faf9f5;
+  border-bottom: 1px solid #eae9e2;
+}
+
+.logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 30px;
+  font-weight: 800;
+  color: #193b2d;
+  text-decoration: none;
+}
+
+.logo > span:first-child,
+.logo-dot {
+  color: #e77b39;
+}
+
+.nav-links {
+  display: flex;
+  gap: 35px;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: #5f6c62;
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+
+.nav-links a:hover {
+  color: #e77b39;
+}
+
+.cart-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 17px;
+  border: 1px solid #dfe5dc;
+  border-radius: 30px;
+  background: white;
+  color: #193b2d;
+  font-weight: 700;
+}
+
+.cart-count {
+  background: #e77b39;
+  color: white;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+
+/* ==========================================
+   HERO SECTION
+========================================== */
+
+.hero {
+  padding: 75px 8%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 55px;
+}
+
+.hero-content {
+  max-width: 570px;
+}
+
+.eyebrow {
+  display: inline-block;
+  color: #df783b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+}
+
+.hero h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(42px, 5vw, 68px);
+  line-height: 1.12;
+  margin: 22px 0;
+  letter-spacing: -1.5px;
+}
+
+.hero h1 span {
+  color: #e77b39;
+}
+
+.hero-content > p {
+  color: #778178;
+  font-size: 16px;
+  line-height: 1.9;
+  max-width: 450px;
+}
+
+.primary-button {
+  margin-top: 22px;
+  padding: 15px 25px;
+  border: 0;
+  border-radius: 7px;
+  background: #193b2d;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  transition: 0.2s;
+}
+
+.primary-button:hover {
+  background: #e77b39;
+  transform: translateY(-2px);
+}
+
+.primary-button span {
+  margin-left: 15px;
+}
+
+.hero-note {
+  margin-top: 28px;
+  font-size: 13px;
+  color: #778178;
+}
+
+.hero-note span {
+  color: #e77b39;
+  margin-right: 7px;
+}
+
+.hero-image {
+  height: 390px;
+  position: relative;
+}
+
+.hero-image > img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.floating-card {
+  position: absolute;
+  bottom: 22px;
+  left: -25px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  padding: 15px 20px;
+  border-radius: 10px;
+  box-shadow: 0 10px 35px #193b2d18;
+}
+
+.floating-card > span {
+  font-size: 27px;
+}
+
+.floating-card strong,
+.floating-card small {
+  display: block;
+}
+
+.floating-card small {
+  color: #889087;
+  margin-top: 4px;
+}
+
+/* ==========================================
+   MENU SECTION
+========================================== */
+
+.menu-section {
+  padding: 85px 8%;
+  background: white;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 25px;
+}
+
+.section-heading h2,
+.about-section h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(30px, 4vw, 42px);
+  margin: 12px 0;
+}
+
+.section-heading h2 span {
+  color: #e77b39;
+}
+
+.section-heading p {
+  color: #879087;
+  margin: 0;
+}
+
+.search-box {
+  width: 290px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e8e9e4;
+  border-radius: 7px;
+  padding: 12px 15px;
+}
+
+.search-box span {
+  font-size: 23px;
+  color: #89938b;
+}
+
+.search-box input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+}
+
+.category-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 35px 0;
+}
+
+.category-button {
+  border: 1px solid #e8e9e4;
+  border-radius: 30px;
+  padding: 11px 20px;
+  background: white;
+  color: #69766c;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.category-button:hover,
+.category-button.active {
+  background: #193b2d;
+  border-color: #193b2d;
+  color: white;
+}
+
+/* ==========================================
+   FOOD CARDS
+========================================== */
+
+.food-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 25px;
+}
+
+.food-card {
+  border: 1px solid #eeeee8;
+  border-radius: 10px;
+  overflow: hidden;
+  background: white;
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+
+.food-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 30px #193b2d12;
+}
+
+.food-image {
+  height: 210px;
+  position: relative;
+}
+
+.food-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.food-time {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  background: white;
+  color: #193b2d;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.food-info {
+  padding: 20px;
+}
+
+.food-category {
+  color: #e77b39;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.food-info h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 21px;
+  margin: 10px 0;
+}
+
+.food-info > p {
+  color: #899087;
+  font-size: 13px;
+  line-height: 1.7;
+  min-height: 44px;
+}
+
+.food-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 0;
+  font-size: 13px;
+}
+
+.food-meta > span {
+  color: #798479;
+}
+
+.food-meta strong {
+  color: #193b2d;
+  font-size: 20px;
+}
+
+/* Food buttons */
+
+.details-button,
+.add-button {
+  width: 100%;
+  padding: 12px;
+  border-radius: 6px;
+  font-weight: 700;
+  transition: 0.2s;
+}
+
+.details-button {
+  margin-bottom: 9px;
+  border: 1px solid #e8e9e4;
+  background: #faf9f5;
+  color: #193b2d;
+  font-size: 13px;
+}
+
+.details-button:hover {
+  border-color: #e77b39;
+  color: #e77b39;
+}
+
+.add-button {
+  border: 1px solid #193b2d;
+  background: white;
+  color: #193b2d;
+}
+
+.add-button:hover {
+  background: #193b2d;
+  color: white;
+}
+
+/* Empty search */
+
+.empty-state {
+  text-align: center;
+  padding: 50px 20px;
+}
+
+.empty-state span {
+  font-size: 42px;
+}
+
+.empty-state p {
+  color: #899087;
+}
+
+/* ==========================================
+   ABOUT SECTION
+========================================== */
+
+.about-section {
+  padding: 75px 8%;
+  text-align: center;
+}
+
+.about-section h2 {
+  max-width: 600px;
+  margin: 15px auto;
+}
+
+.about-section p {
+  max-width: 550px;
+  margin: auto;
+  color: #778178;
+  line-height: 1.8;
+}
+
+/* ==========================================
+   FOOTER
+========================================== */
+
+.footer {
+  padding: 35px 8%;
+  background: #193b2d;
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.footer .logo {
+  color: white;
+}
+
+.footer p,
+.footer small {
+  font-size: 12px;
+  color: #c2d0c5;
+}
+
+/* ==========================================
+   MODAL BACKDROP
+========================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(12, 28, 20, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+/* ==========================================
+   FOOD DETAILS MODAL
+========================================== */
+
+.food-modal {
+  position: relative;
+  background: #fff;
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 13px;
+  box-shadow: 0 20px 70px #0003;
+}
+
+.modal-close {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  color: #193b2d;
+  font-size: 26px;
+  cursor: pointer;
+  box-shadow: 0 3px 12px #0002;
+}
+
+.modal-close:hover {
+  background: #f4eee6;
+}
+
+.modal-food-image {
+  width: 100%;
+  height: 250px;
+  object-fit: cover;
+}
+
+.modal-content {
+  padding: 27px;
+}
+
+.modal-content h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 30px;
+  margin: 10px 0;
+}
+
+.modal-content > p {
+  color: #778178;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+/* ==========================================
+   FOOD DETAILS GRID
+========================================== */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 25px 0;
+}
+
+.detail-item {
+  background: #faf9f5;
+  padding: 15px;
+  border-radius: 8px;
+}
+
+.detail-item span,
+.detail-item strong {
+  display: block;
+}
+
+.detail-item span {
+  color: #899087;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.detail-item strong {
+  color: #193b2d;
+  font-size: 14px;
+}
+
+/* ==========================================
+   SPICE LEVEL SELECTOR
+========================================== */
+
+.spice-selector {
+  padding: 20px;
+  background: #faf9f5;
+  border: 1px solid #e9e9df;
+  border-radius: 10px;
+  margin: 25px 0;
+}
+
+.spice-selector h3 {
+  font-size: 17px;
+  color: #193b2d;
+  margin-bottom: 7px;
+}
+
+.spice-selector > div:first-child p {
+  color: #899087;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+
+.spice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.spice-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border: 1px solid #e1e5dc;
+  border-radius: 8px;
+  background: white;
+  color: #193b2d;
+  font-size: 13px;
+  font-weight: 700;
+  transition: 0.2s;
+}
+
+.spice-option:hover {
+  border-color: #e77b39;
+}
+
+.spice-option.active {
+  border: 2px solid #e77b39;
+  background: #fff5ed;
+  color: #b85d27;
+}
+
+.spice-option span {
+  font-size: 13px;
+}
+
+.spice-note {
+  margin-top: 15px;
+  font-size: 13px;
+  color: #778178;
+}
+
+.spice-note strong {
+  color: #193b2d;
+}
+
+/* ==========================================
+   INGREDIENTS AND ALLERGENS
+========================================== */
+
+.detail-list {
+  margin: 25px 0;
+}
+
+.detail-list h3 {
+  font-size: 16px;
+  margin-bottom: 13px;
+}
+
+.detail-list ul {
+  padding-left: 22px;
+  color: #69766c;
+  line-height: 2;
+  font-size: 14px;
+}
+
+.allergen-section {
+  background: #fff8ed;
+  border-radius: 8px;
+  padding: 17px;
+}
+
+.demo-warning {
+  font-size: 12px !important;
+  color: #a15b26 !important;
+  background: #fff8ed;
+  padding: 12px;
+  border-radius: 6px;
+}
+
+/* ==========================================
+   COMMON MODAL ADD BUTTON
+========================================== */
+
+.modal-add-button {
+  width: 100%;
+  padding: 15px;
+  background: #193b2d;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 12px;
+  transition: 0.2s;
+}
+
+.modal-add-button:hover {
+  background: #e77b39;
+}
+
+/* ==========================================
+   SHOPPING CART MODAL
+========================================== */
+
+.cart-modal {
+  position: relative;
+  background: #fff;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 13px;
+  padding: 28px;
+  box-shadow: 0 20px 70px #0003;
+}
+
+.cart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #eeeee8;
+}
+
+.cart-header h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 30px;
+  margin-top: 8px;
+}
+
+.cart-items {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Individual cart item */
+
+.cart-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 20px 0;
+  border-bottom: 1px solid #eeeee8;
+}
+
+.cart-item > img {
+  width: 85px;
+  height: 85px;
+  object-fit: cover;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.cart-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cart-item-info h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 17px;
+  margin-bottom: 7px;
+}
+
+.cart-item-info > strong {
+  color: #e77b39;
+  font-size: 15px;
+}
+
+/* Spice level in cart */
+
+.cart-spice-label {
+  font-size: 12px;
+  color: #778178;
+  margin-top: 7px;
+}
+
+.cart-spice-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.cart-spice-control span {
+  font-size: 11px;
+  color: #778178;
+}
+
+.cart-spice-control select {
+  border: 1px solid #dfe5dc;
+  border-radius: 5px;
+  background: #faf9f5;
+  color: #193b2d;
+  padding: 5px 8px;
+  font-size: 11px;
+  outline: none;
+}
+
+.cart-spice-control select:focus {
+  border-color: #e77b39;
+}
+
+/* Quantity controls */
+
+.quantity-controls {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 10px;
+}
+
+.quantity-controls button {
+  width: 29px;
+  height: 29px;
+  border: 1px solid #dfe5dc;
+  border-radius: 6px;
+  background: #faf9f5;
+  color: #193b2d;
+  font-size: 18px;
+  transition: 0.2s;
+}
+
+.quantity-controls button:hover {
+  background: #193b2d;
+  color: white;
+}
+
+.quantity-controls span {
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 15px;
+  text-align: center;
+}
+
+/* Remove item */
+
+.remove-item {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: #d45d4c;
+  font-size: 23px;
+  flex-shrink: 0;
+}
+
+.remove-item:hover {
+  color: #a92727;
+}
+
+/* Cart summary */
+
+.cart-summary {
+  margin-top: 20px;
+  padding: 20px;
+  background: #faf9f5;
+  border-radius: 9px;
+}
+
+.cart-summary > div {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 15px;
+  font-size: 14px;
+  gap: 15px;
+}
+
+.cart-summary > div:last-child {
+  margin-bottom: 0;
+}
+
+.cart-summary span {
+  color: #778178;
+}
+
+.cart-summary strong {
+  color: #193b2d;
+}
+
+.cart-summary .cart-total {
+  border-top: 1px solid #e5e7df;
+  padding-top: 16px;
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.cart-total strong {
+  color: #e77b39;
+  font-size: 22px;
+}
+
+/* Cart note */
+
+.cart-note {
+  color: #899087;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 15px 0;
+}
+
+/* Empty cart */
+
+.empty-cart {
+  text-align: center;
+  padding: 45px 15px 20px;
+}
+
+.empty-cart > span {
+  font-size: 55px;
+}
+
+.empty-cart h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 23px;
+  margin: 15px 0 8px;
+}
+
+.empty-cart p {
+  color: #899087;
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+
+/* ==========================================
+   TABLET RESPONSIVE
+========================================== */
+
+@media (max-width: 900px) {
+  .hero {
+    gap: 30px;
+    padding-top: 55px;
+  }
+
+  .food-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================
+   MOBILE RESPONSIVE
+========================================== */
+
+@media (max-width: 650px) {
+  .navbar {
+    height: auto;
+    min-height: 75px;
+    padding: 15px 5%;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .logo {
+    font-size: 25px;
+  }
+
+  .nav-links {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 25px;
+  }
+
+  .nav-links a {
+    font-size: 12px;
+  }
+
+  .cart-button {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 55px 6%;
+  }
+
+  .hero-image {
+    height: 280px;
+    margin-left: 15px;
+  }
+
+  .menu-section {
+    padding: 60px 6%;
+  }
+
+  .section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .search-box {
+    width: 100%;
+  }
+
+  .food-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .food-image {
+    height: 230px;
+  }
+
+  .about-section {
+    padding: 60px 6%;
+  }
+
+  .footer {
+    padding: 30px 6%;
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+/* ==========================================
+   SMALL MOBILE MODALS
+========================================== */
+
+@media (max-width: 500px) {
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .food-modal {
+    max-height: 94vh;
+  }
+
+  .modal-food-image {
+    height: 190px;
+  }
+
+  .modal-content {
+    padding: 20px;
+  }
+
+  .modal-content h2 {
+    font-size: 25px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cart-modal {
+    padding: 20px;
+    max-height: 94vh;
+  }
+
+  .cart-item {
+    gap: 10px;
+  }
+
+  .cart-item > img {
+    width: 68px;
+    height: 68px;
+  }
+
+  .cart-item-info h3 {
+    font-size: 14px;
+  }
+
+  .spice-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* ==========================================
+   FOOD ADD-ON CUSTOMIZATION
+========================================== */
+
+.addon-selector {
+  padding: 20px;
+  background: #faf9f5;
+  border: 1px solid #e9e9df;
+  border-radius: 10px;
+  margin: 25px 0;
+}
+
+.addon-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.addon-heading h3 {
+  color: #193b2d;
+  font-size: 17px;
+  margin-bottom: 7px;
+}
+
+.addon-heading p {
+  color: #899087;
+  font-size: 13px;
+}
+
+.optional-label {
+  background: #e8f0e8;
+  color: #38664b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 7px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.addon-options {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.addon-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #e1e5dc;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.addon-option:hover {
+  border-color: #e77b39;
+}
+
+.addon-option.selected {
+  border-color: #e77b39;
+  background: #fff7f0;
+}
+
+.addon-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: #193b2d;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.addon-option-info {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.addon-name {
+  color: #193b2d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.addon-price {
+  color: #e77b39;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.addon-total {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #e1e5dc;
+  padding-top: 15px;
+  margin-top: 17px;
+  font-size: 14px;
+}
+
+.addon-total span {
+  color: #778178;
+}
+
+.addon-total strong {
+  color: #193b2d;
+}
+
+/* Customized food price */
+
+.customized-price {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 17px;
+  margin-top: 18px;
+  background: #f0f4ed;
+  border-radius: 8px;
+}
+
+.customized-price span {
+  color: #69766c;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.customized-price strong {
+  color: #193b2d;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+/* ==========================================
+   CART ADD-ON INFORMATION
+========================================== */
+
+.cart-addon-list {
+  margin-top: 10px;
+  padding: 9px 11px;
+  background: #faf9f5;
+  border-radius: 6px;
+}
+
+.cart-addon-list > span {
+  display: block;
+  color: #778178;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.cart-addon-list p {
+  color: #69766c;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* Mobile add-on layout */
+
+@media (max-width: 500px) {
+  .addon-selector {
+    padding: 15px;
+  }
+
+  .addon-heading h3 {
+    font-size: 15px;
+  }
+
+  .addon-option {
+    padding: 11px;
+  }
+
+  .addon-name,
+  .addon-price {
+    font-size: 12px;
+  }
+
+  .customized-price {
+    padding: 14px;
+  }
+}
+
+/* ==========================================
+   KHAI-DAI QR MANAGEMENT
+========================================== */
+
+.qr-admin-page {
+  min-height: 100vh;
+  padding: 45px 7%;
+  background: #faf9f5;
+  color: #193b2d;
+}
+
+.qr-admin-header,
+.qr-management-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.qr-admin-header h1 {
+  font-size: 38px;
+  margin: 12px 0;
+  font-family: 'Playfair Display', serif;
+}
+
+.qr-admin-page p {
+  color: #899087;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.qr-back-link {
+  color: #193b2d;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.qr-admin-access,
+.qr-settings,
+.qr-print-note {
+  background: white;
+  border: 1px solid #e9e9e2;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 30px;
+  max-width: 750px;
+}
+
+.qr-admin-access h2,
+.qr-settings h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  margin-bottom: 10px;
+}
+
+.qr-admin-form {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.qr-admin-form input,
+.qr-settings input {
+  min-width: 0;
+  flex: 1;
+  padding: 13px;
+  border: 1px solid #e1e5dc;
+  border-radius: 7px;
+  outline: none;
+  color: #193b2d;
+}
+
+.qr-admin-form input:focus,
+.qr-settings input:focus {
+  border-color: #e77b39;
+}
+
+.qr-admin-form button {
+  background: #193b2d;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 7px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qr-admin-form button:disabled {
+  opacity: 0.6;
+}
+
+.qr-settings input {
+  width: 100%;
+  margin: 12px 0;
+}
+
+.qr-settings small {
+  color: #899087;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.qr-error,
+.qr-success {
+  padding: 12px;
+  margin-top: 15px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.qr-error {
+  color: #b43f35;
+  background: #fff0ee;
+}
+
+.qr-success {
+  color: #28683b;
+  background: #edf6ed;
+}
+
+.qr-management-heading {
+  align-items: flex-end;
+}
+
+.qr-management-heading h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 30px;
+  margin: 10px 0;
+}
+
+.qr-management-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qr-print-button,
+.qr-logout-button {
+  padding: 12px 16px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qr-print-button {
+  background: #193b2d;
+  color: white;
+  border: 1px solid #193b2d;
+}
+
+.qr-logout-button {
+  background: white;
+  color: #193b2d;
+  border: 1px solid #dfe5dc;
+}
+
+.qr-card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.qr-table-card {
+  background: white;
+  border: 1px solid #e9e9e2;
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 5px 20px #193b2d08;
+  break-inside: avoid;
+}
+
+.qr-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.qr-table-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.qr-active,
+.qr-inactive {
+  font-size: 10px;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-weight: 700;
+}
+
+.qr-active {
+  background: #eaf4eb;
+  color: #34734a;
+}
+
+.qr-inactive {
+  background: #fff0ee;
+  color: #b43f35;
+}
+
+.qr-table-card h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 25px;
+  margin: 20px 0 5px;
+}
+
+.qr-table-id {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.qr-code-container {
+  min-height: 205px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 15px auto;
+}
+
+.qr-code-container svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.qr-scan-instruction {
+  font-size: 12px;
+  margin-bottom: 18px;
+}
+
+.qr-card-footer {
+  border-top: 1px solid #eeeee8;
+  padding-top: 12px;
+  color: #e77b39;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.qr-admin-footer {
+  margin-top: 40px;
+  text-align: center;
+  color: #899087;
+  font-size: 12px;
+}
+
+/* CUSTOMER TABLE SESSION */
+
+.table-session-banner {
+  margin: 15px 8%;
+  padding: 15px 20px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.table-session-banner.valid {
+  background: #edf6ed;
+  color: #28683b;
+}
+
+.table-session-banner.invalid {
+  background: #fff0ee;
+  color: #b43f35;
+}
+
+.table-session-banner.checking {
+  background: #f1f3ed;
+  color: #69766c;
+}
+
+.table-session-banner strong,
+.table-session-banner small {
+  display: block;
+}
+
+.table-session-banner small {
+  margin-top: 5px;
+  font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1100px) {
+  .qr-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .qr-admin-page {
+    padding: 25px 5%;
+  }
+
+  .qr-admin-header,
+  .qr-management-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .qr-admin-header h1 {
+    font-size: 30px;
+  }
+
+  .qr-admin-form {
+    flex-direction: column;
+  }
+
+  .qr-admin-form button {
+    min-height: 45px;
+  }
+
+  .qr-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .table-session-banner {
+    margin: 12px 5%;
+  }
+}
+
+/* PRINT */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+
+  .qr-admin-header,
+  .qr-admin-access,
+  .qr-settings,
+  .qr-management-heading,
+  .qr-print-note,
+  .qr-admin-footer {
+    display: none !important;
+  }
+
+  .qr-admin-page {
+    padding: 0;
+    background: white;
+  }
+
+  .qr-card-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4mm;
+  }
+
+  .qr-table-card {
+    box-shadow: none;
+    border: 1px solid #999;
+    border-radius: 0;
+    min-height: 58mm;
+    padding: 4mm;
+  }
+
+  .qr-table-card h3 {
+    margin: 5px 0;
+    font-size: 20px;
+  }
+
+  .qr-code-container {
+    min-height: 36mm;
+    margin: 5px auto;
+  }
+
+  .qr-code-container svg {
+    width: 34mm;
+    height: 34mm;
+  }
+
+  .qr-scan-instruction {
+    margin-bottom: 5px;
+  }
+
+  .qr-card-footer {
+    padding-top: 5px;
+  }
+}
+
+/* ==========================================
+   MILESTONE 8 - CUSTOMER ORDER SUBMISSION
+========================================== */
+
+.order-note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 20px 0;
+}
+
+.order-note-field label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.order-note-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.order-note-field small {
+  color: #888;
+  text-align: right;
+}
+
+.order-submit-button {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.order-submit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.order-continue-button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  background: transparent;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.order-submit-error {
+  padding: 12px;
+  margin: 12px 0;
+  color: #b42318;
+  background: #fff1f0;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.order-success-panel {
+  text-align: center;
+  padding: 25px 10px;
+}
+
+.order-success-icon {
+  width: 65px;
+  height: 65px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e7f7ed;
+  color: #21864b;
+  font-size: 35px;
+  font-weight: bold;
+}
+
+.order-success-panel h3 {
+  font-size: 23px;
+  margin: 12px 0;
+}
+
+.order-success-details {
+  margin: 24px 0;
+  padding: 16px;
+  background: #f8f8f6;
+  border-radius: 12px;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.order-success-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.order-success-details span {
+  color: #777;
+  font-size: 12px;
+}
+
+.order-success-details strong {
+  font-size: 14px;
+}
+
+.order-pending-note {
+  padding: 12px;
+  background: #fff8e8;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .order-success-details {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================
+   CUSTOMER ORDER TRACKING
+========================================== */
+
+.order-tracking-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 8px 2px 16px;
+}
+
+.order-tracking-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+}
+
+.order-tracking-header h2 {
+  margin: 0;
+  font-size: 27px;
+}
+
+.order-tracking-number {
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: #b17a3b;
+  overflow-wrap: anywhere;
+}
+
+.order-tracking-status {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 30px;
+  background: #f1eee7;
+  color: #55432f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+}
+
+.order-tracking-status.status-preparing {
+  background: #fff0d8;
+  color: #a66a19;
+}
+
+.order-tracking-status.status-ready,
+.order-tracking-status.status-served {
+  background: #e5f5e9;
+  color: #237b43;
+}
+
+.order-tracking-status.status-rejected,
+.order-tracking-status.status-cancelled {
+  background: #fde8e8;
+  color: #b42318;
+}
+
+.order-tracking-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px;
+  background: #f8f6f1;
+  border-radius: 13px;
+}
+
+.order-tracking-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.order-tracking-details span {
+  color: #777;
+  font-size: 11px;
+}
+
+.order-tracking-details strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.order-tracking-progress h3,
+.order-tracking-items h3 {
+  font-size: 17px;
+  margin: 0 0 20px;
+}
+
+.order-tracking-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.order-tracking-step {
+  position: relative;
+  display: flex;
+  gap: 15px;
+  min-height: 76px;
+}
+
+.order-tracking-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 37px;
+  height: 39px;
+  width: 2px;
+  background: #dedbd4;
+}
+
+.order-tracking-step.completed:not(:last-child)::after {
+  background: #39945b;
+}
+
+.order-tracking-marker {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid #dedbd4;
+  color: #999;
+  font-weight: 700;
+  font-size: 13px;
+  background: white;
+  z-index: 1;
+}
+
+.order-tracking-step.completed .order-tracking-marker {
+  background: #39945b;
+  border-color: #39945b;
+  color: white;
+}
+
+.order-tracking-step.current .order-tracking-marker {
+  border-color: #b17a3b;
+  color: #b17a3b;
+  background: #fff8ed;
+}
+
+.order-tracking-step-content {
+  padding: 3px 0 18px;
+}
+
+.order-tracking-step-content strong {
+  font-size: 14px;
+}
+
+.order-tracking-step-content p {
+  margin: 5px 0;
+  color: #777;
+  font-size: 12px;
+}
+
+.order-tracking-step-content small {
+  color: #b17a3b;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.order-tracking-items {
+  border-top: 1px solid #e9e5dc;
+  padding-top: 20px;
+}
+
+.order-tracking-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eeeae3;
+}
+
+.order-tracking-item-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.order-tracking-item-main span {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.order-tracking-item small {
+  font-size: 11px;
+  color: #777;
+}
+
+.order-tracking-refresh-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #777;
+  font-size: 11px;
+}
+
+.tracking-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #39945b;
+  flex-shrink: 0;
+}
+
+.order-tracking-terminal {
+  padding: 17px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.order-tracking-terminal p {
+  margin-bottom: 0;
+  line-height: 1.6;
+}
+
+.order-tracking-terminal.rejected,
+.order-tracking-terminal.cancelled,
+.order-tracking-error {
+  background: #fff0f0;
+  color: #a32929;
+}
+
+.order-tracking-loading,
+.order-tracking-error {
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.order-tracking-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 5px;
+}
+
+.order-tracking-continue,
+.order-tracking-done {
+  width: 100%;
+  border: none;
+  padding: 14px 20px;
+  border-radius: 9px;
+  background: #29251f;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.order-tracking-continue:hover,
+.order-tracking-done:hover {
+  background: #514536;
+}
+
+@media (max-width: 480px) {
+  .order-tracking-details {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .order-tracking-header h2 {
+    font-size: 23px;
+  }
+}
+
+
+/* ==========================================
+   PAYMENT METHOD AND ONLINE CHECKOUT
+========================================== */
+
+.payment-method-field {
+  margin-top: 24px;
+}
+
+.payment-method-field h3 {
+  color: #193b2d;
+  font-size: 17px;
+  margin-bottom: 14px;
+}
+
+.payment-method-options {
+  display: grid;
+  gap: 12px;
+}
+
+.payment-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e1e5df;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.payment-option:has(input:checked) {
+  border-color: #28734d;
+  background: #f3f8f4;
+}
+
+.payment-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: #28734d;
+}
+
+.payment-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.payment-option strong {
+  color: #193b2d;
+  font-size: 14px;
+}
+
+.payment-option small {
+  color: #778178;
+  font-size: 12px;
+}
+
+.payment-customer-details {
+  margin-top: 22px;
+  display: grid;
+  gap: 14px;
+}
+
+.payment-customer-details label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #193b2d;
+}
+
+.payment-customer-details input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fff;
+  color: #222;
+}
+
+.payment-customer-details input:focus {
+  outline: none;
+  border-color: #28734d;
+  box-shadow: 0 0 0 3px rgba(40, 115, 77, 0.1);
+}
+
+.sslcommerz-info {
+  padding: 15px;
+  background: #f3f8f4;
+  border: 1px solid #dceade;
+  border-radius: 9px;
+}
+
+.sslcommerz-info strong {
+  color: #28734d;
+}
+
+.sslcommerz-info p {
+  color: #66756b;
+  font-size: 13px;
+  margin: 7px 0 0;
+  line-height: 1.6;
+}
+
+.payment-pending-info {
+  padding: 12px;
+  background: #fff8e8;
+  border-radius: 8px;
+  color: #805b15;
+  font-size: 13px;
+}
+
+
+/* ==========================================
+   CUSTOMER PAYMENT RESULT
+========================================== */
+
+.payment-result-banner {
+  padding: 18px;
+  margin: 18px 0;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+
+.payment-result-banner strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 7px;
+}
+
+.payment-result-banner p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.payment-result-paid {
+  background: #eaf7ee;
+  border-color: #b7dfc2;
+  color: #206b3b;
+}
+
+.payment-result-pending {
+  background: #fff8e8;
+  border-color: #f0d99e;
+  color: #8a641c;
+}
+
+.payment-result-failed,
+.payment-result-cancelled {
+  background: #fff0f0;
+  border-color: #f1c1c1;
+  color: #a32929;
+}
+
+.payment-result-refunded {
+  background: #eef3f8;
+  border-color: #cbd8e5;
+  color: #385a78;
+}
+C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx:629:     ? "âœ“ Alerts enabled"
+C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx:630:     : "ðŸ”” Enable alerts"}
+C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx:638:             {refreshing ? "Refreshing..." : "â†» Refresh"}
+C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx:829:             <span>ðŸ½ï¸</span>
+C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx:971:                             Ã— {item.quantity}
+C:\Users\Zahin\Documents\Projects\Khai-dai\frontend\src\ManagerDashboard.tsx:1115:         Khai-Dai Restaurant Management System Â· Manager Dashboard
