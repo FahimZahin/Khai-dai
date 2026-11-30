@@ -85,7 +85,7 @@ async function getErrorMessage(response: Response): Promise<string> {
 }
 
 function formatMoney(amount: number): string {
-  return `à§³${Number(amount).toFixed(2)}`;
+    return `\u09F3${Number(amount).toFixed(2)}`;
 }
 
 function formatDate(date: string): string {
@@ -625,9 +625,7 @@ const enableNotifications = async () => {
   disabled={notificationsEnabled}
   className="manager-refresh-button"
 >
-  {notificationsEnabled
-    ? "âœ“ Alerts enabled"
-    : "ðŸ”” Enable alerts"}
+  {notificationsEnabled ? "Alerts enabled" : "Enable alerts"}
 </button>
 
           <button
@@ -635,7 +633,7 @@ const enableNotifications = async () => {
             disabled={refreshing}
             className="manager-refresh-button"
           >
-            {refreshing ? "Refreshing..." : "â†» Refresh"}
+            {refreshing ? "Refreshing..." : "Refresh"}
           </button>
 
           <button
@@ -826,7 +824,7 @@ const enableNotifications = async () => {
         {filteredOrders.length === 0 ? (
 
           <div className="manager-empty-state">
-            <span>ðŸ½ï¸</span>
+            <span aria-hidden="true">&#127860;</span>
 
             <h3>No orders found</h3>
 
@@ -968,7 +966,7 @@ const enableNotifications = async () => {
                           </strong>
 
                           <span>
-                            Ã— {item.quantity}
+                            &#215; {item.quantity}
                           </span>
 
                         </div>
@@ -1112,7 +1110,7 @@ const enableNotifications = async () => {
       )}
 
       <footer className="manager-footer">
-        Khai-Dai Restaurant Management System Â· Manager Dashboard
+        Khai-Dai Restaurant Management System &#183; Manager Dashboard
       </footer>
 
     </main>
