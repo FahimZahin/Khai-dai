@@ -644,6 +644,12 @@ const enableNotifications = async () => {
             Orders
           </button>
           <button
+            onClick={() => setActiveView("RESERVATIONS")}
+            className="manager-link-button"
+          >
+            Reservations
+          </button>
+          <button
             onClick={() => setActiveView("SERVICE_QUEUE")}
             className="manager-link-button"
           >
@@ -1119,4 +1125,5 @@ const enableNotifications = async () => {
     </main>
   );
 }
+
 
