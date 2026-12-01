@@ -2213,3 +2213,22 @@ img {
   border-color: #cbd8e5;
   color: #385a78;
 }
+/* PHASE 5.2 CUSTOMER RESERVATION ENTRY */
+.reservation-entry-link {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 100;
+  padding: 13px 20px;
+  border-radius: 30px;
+  background: #193b2d;
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 5px 20px rgba(25, 59, 45, .20);
+}
+
+.reservation-entry-link:hover {
+  background: #e77b39;
+}

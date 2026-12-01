@@ -6,6 +6,7 @@ import ChefPortal from "./ChefPortal";
 import WaiterPortal from "./WaiterPortal";
 
 import AdminQrPage from "./AdminQrPage";
+import ReservationPage from "./ReservationPage";
 import OrderTracking from "./OrderTracking";
 
 import TableSessionBanner from "./TableSessionBanner";
@@ -1117,6 +1118,7 @@ orderNumber = confirmedOrderNumber;
   return (
 
     <div className="app">
+      <a className="reservation-entry-link" href="/reservations">Reserve a Table</a>
 
       {/* NAVBAR */}
 
@@ -2429,6 +2431,10 @@ orderNumber = confirmedOrderNumber;
 
 
 function App() {
+  if (window.location.pathname === "/reservations") {
+    return <ReservationPage />;
+  }
+
 
   // Waiter service portal
   if (window.location.pathname === "/waiter") {

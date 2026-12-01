@@ -1,4 +1,4 @@
-import {
+﻿import {
   useCallback,
   useEffect,
   useMemo,
@@ -15,6 +15,7 @@ import PurchaseOrderManagement from "./PurchaseOrderManagement";
 import KitchenDisplay from "./KitchenDisplay";
 import StaffManagement from "./StaffManagement";
 import ManagerServiceQueue from "./ManagerServiceQueue";
+import ManagerReservations from "./ManagerReservations";
 
 type OrderStatus =
   | "AWAITING_PAYMENT"
@@ -130,7 +131,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE">("ORDERS");
+  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
 
@@ -712,7 +713,9 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "SERVICE_QUEUE" ? (
+      {activeView === "RESERVATIONS" ? (
+        <ManagerReservations adminKey={adminKey} />
+      ) : activeView === "SERVICE_QUEUE" ? (
         <ManagerServiceQueue adminKey={adminKey} />
       ) : activeView === "STAFF" ? (
         <StaffManagement adminKey={adminKey} />
@@ -1116,3 +1119,4 @@ const enableNotifications = async () => {
     </main>
   );
 }
+
