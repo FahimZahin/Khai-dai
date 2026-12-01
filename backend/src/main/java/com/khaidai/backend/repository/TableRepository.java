@@ -29,4 +29,15 @@ public interface TableRepository
     );
 
     long countByAssignedWaiter_IdAndActiveTrue(Long waiterId);
-}
+
+    @org.springframework.data.jpa.repository.Lock(
+        jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+    )
+    @org.springframework.data.jpa.repository.Query("""
+        select t from RestaurantTable t
+        where t.tableNumber = :tableNumber and t.active = true
+    """)
+    Optional<RestaurantTable> findActiveByTableNumberForUpdate(
+        @org.springframework.data.repository.query.Param("tableNumber")
+        Integer tableNumber
+    );}

@@ -1,0 +1,48 @@
+package com.khaidai.backend.repository;
+
+import com.khaidai.backend.entity.Reservation;
+import com.khaidai.backend.entity.ReservationStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public interface ReservationRepository
+        extends JpaRepository<Reservation, Long> {
+
+    List<Reservation> findAllByOrderByReservationStartAsc();
+
+    @Query("""
+        select count(r)
+        from Reservation r
+        where r.restaurantTable.id = :tableId
+          and r.status in :statuses
+          and r.reservationStart < :requestedEnd
+          and r.reservationEnd > :requestedStart
+    """)
+    long countOverlapping(
+        @Param("tableId") Long tableId,
+        @Param("requestedStart") LocalDateTime requestedStart,
+        @Param("requestedEnd") LocalDateTime requestedEnd,
+        @Param("statuses") List<ReservationStatus> statuses
+    );
+
+    @Query("""
+        select count(r)
+        from Reservation r
+        where r.restaurantTable.id = :tableId
+          and r.id <> :reservationId
+          and r.status in :statuses
+          and r.reservationStart < :requestedEnd
+          and r.reservationEnd > :requestedStart
+    """)
+    long countOverlappingExcept(
+        @Param("tableId") Long tableId,
+        @Param("reservationId") Long reservationId,
+        @Param("requestedStart") LocalDateTime requestedStart,
+        @Param("requestedEnd") LocalDateTime requestedEnd,
+        @Param("statuses") List<ReservationStatus> statuses
+    );
+}
