@@ -750,3 +750,16 @@
     padding: 14px;
   }
 }
+/* PHASE 5.3 RESERVATION OVERVIEW */
+.reservation-overview{margin:22px 0;padding:20px;border:1px solid #e5e5e5;border-radius:14px;background:var(--surface,#fff)}
+.reservation-overview-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.reservation-overview-heading h2{margin:5px 0;font-size:20px}
+.reservation-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.reservation-overview-card{padding:16px;border:1px solid #e8e8e8;border-radius:10px}
+.reservation-overview-card span{display:block;color:#888;font-size:12px;margin-bottom:8px}
+.reservation-overview-card strong{font-size:27px}
+.reservation-pending strong{color:#b7791f}
+.reservation-confirmed strong{color:#27834b}
+.reservation-alert-banner{width:100%;margin-top:14px;padding:13px 16px;text-align:left;border:1px solid #e6c477;border-radius:9px;background:#fff7e5;color:#79520a;font-weight:600;cursor:pointer}
+.reservation-overview-error{padding:10px;color:#a22;font-size:13px}
+@media(max-width:650px){.reservation-overview-heading{align-items:flex-start;flex-direction:column}.reservation-overview-grid{grid-template-columns:1fr}}

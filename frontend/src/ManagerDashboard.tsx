@@ -1,4 +1,4 @@
-﻿import {
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -59,6 +59,14 @@ type ManagerOrder = {
 };
 
 type OrderFilter = "ALL" | OrderStatus;
+type ReservationSummary = {
+  id: number;
+  customerName: string;
+  tableNumber: number;
+  partySize: number;
+  reservationStart: string;
+  status: string;
+};
 
 const API_BASE_URL =
   `${window.location.protocol}//${window.location.hostname}:8090`;
@@ -134,6 +142,9 @@ export default function ManagerDashboard() {
   const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
+  const [reservations, setReservations] = useState<ReservationSummary[]>([]);
+  const [reservationError, setReservationError] = useState("");
+  const knownReservationIds = useRef<Set<number> | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -222,6 +233,40 @@ if (knownOrderIds.current === null) {
 setOrders(data);
     setLastUpdated(new Date());
     setError("");
+  }, [notificationsEnabled]);
+
+  // ==========================================
+  // LOAD RESERVATIONS AND DETECT NEW BOOKINGS
+  // ==========================================
+  const fetchReservations = useCallback(async (key: string) => {
+    const response = await fetch(`${API_BASE_URL}/api/admin/reservations`, {
+      method: "GET",
+      headers: { "X-Admin-Key": key },
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(await getErrorMessage(response));
+    const data: ReservationSummary[] = await response.json();
+    if (!Array.isArray(data)) throw new Error("Invalid reservation data received.");
+    if (knownReservationIds.current === null) {
+      knownReservationIds.current = new Set(data.map(item => item.id));
+    } else {
+      const newBookings = data.filter(
+        item => item.status === "PENDING" &&
+          !knownReservationIds.current!.has(item.id)
+      );
+      data.forEach(item => knownReservationIds.current!.add(item.id));
+      if (notificationsEnabled && "Notification" in window &&
+          Notification.permission === "granted") {
+        newBookings.forEach(item => {
+          new Notification("New Khai-Dai Reservation!", {
+            body: `${item.customerName} | Table ${item.tableNumber} | ${item.partySize} guests`,
+            tag: `khaidai-reservation-${item.id}`,
+          });
+        });
+      }
+    }
+    setReservations(data);
+    setReservationError("");
   }, [notificationsEnabled]);
 
   // ==========================================
@@ -328,6 +373,23 @@ const enableNotifications = async () => {
     return () => window.clearInterval(interval);
 
   }, [authenticated, adminKey, fetchOrders]);
+
+  // ==========================================
+  // AUTOMATIC RESERVATION REFRESH
+  // ==========================================
+  useEffect(() => {
+    if (!authenticated || !adminKey) return;
+    const refreshReservations = () => {
+      fetchReservations(adminKey).catch((err: unknown) => {
+        setReservationError(
+          err instanceof Error ? err.message : "Unable to refresh reservations."
+        );
+      });
+    };
+    refreshReservations();
+    const interval = window.setInterval(refreshReservations, POLLING_INTERVAL);
+    return () => window.clearInterval(interval);
+  }, [authenticated, adminKey, fetchReservations]);
 
   // ==========================================
   // MANUAL REFRESH
@@ -500,6 +562,13 @@ const enableNotifications = async () => {
 
   const readyCount = orders.filter(
     (order) => order.status === "READY"
+  ).length;
+
+  const reservationPendingCount = reservations.filter(
+    item => item.status === "PENDING"
+  ).length;
+  const reservationConfirmedCount = reservations.filter(
+    item => item.status === "CONFIRMED"
   ).length;
 
   const totalRevenue = orders
@@ -769,6 +838,49 @@ const enableNotifications = async () => {
           <strong>{formatMoney(totalRevenue)}</strong>
         </article>
 
+      </section>
+
+      {/* PHASE 5.3 RESERVATION OVERVIEW */}
+      <section className="reservation-overview">
+        <div className="reservation-overview-heading">
+          <div>
+            <span className="manager-eyebrow">LIVE BOOKING OVERVIEW</span>
+            <h2>Table Reservations</h2>
+          </div>
+          <button
+            className="manager-link-button"
+            onClick={() => setActiveView("RESERVATIONS")}
+          >
+            Manage reservations →
+          </button>
+        </div>
+        {reservationError && (
+          <div className="reservation-overview-error" role="alert">
+            {reservationError}
+          </div>
+        )}
+        <div className="reservation-overview-grid">
+          <article className="reservation-overview-card">
+            <span>Total reservations</span>
+            <strong>{reservations.length}</strong>
+          </article>
+          <article className="reservation-overview-card reservation-pending">
+            <span>Awaiting confirmation</span>
+            <strong>{reservationPendingCount}</strong>
+          </article>
+          <article className="reservation-overview-card reservation-confirmed">
+            <span>Confirmed reservations</span>
+            <strong>{reservationConfirmedCount}</strong>
+          </article>
+        </div>
+        {reservationPendingCount > 0 && (
+          <button
+            className="reservation-alert-banner"
+            onClick={() => setActiveView("RESERVATIONS")}
+          >
+            {reservationPendingCount} reservation(s) waiting for confirmation. Review now →
+          </button>
+        )}
       </section>
 
       {/* ORDER MANAGEMENT */}
