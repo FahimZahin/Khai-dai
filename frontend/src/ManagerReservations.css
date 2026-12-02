@@ -79,3 +79,29 @@
   color: #665b4c;
   font-size: 13px;
 }
+
+/* PHASE 5.6 - Reservation completion and no-show */
+.mr-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.mr-actions .mr-complete {
+  background: #176b35;
+  color: #fff;
+  border-color: #176b35;
+}
+.mr-actions .mr-no-show {
+  background: #fff4df;
+  color: #875b00;
+  border-color: #e5c98e;
+}
+.mr-actions .mr-complete:disabled,
+.mr-actions .mr-no-show:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media(max-width:900px) {
+  .mr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media(max-width:650px) {
+  .mr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

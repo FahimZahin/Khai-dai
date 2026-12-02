@@ -125,12 +125,15 @@ export default function ManagerReservations({
 
   const changeStatus = async (
     id: number,
-    status: "CONFIRMED" | "CANCELLED"
+    status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW"
   ) => {
-    if (
-      status === "CANCELLED" &&
-      !window.confirm("Cancel this reservation?")
-    ) return;
+    const confirmations: Partial<Record<Status, string>> = {
+      CANCELLED: "Are you sure you want to cancel this reservation?",
+      COMPLETED: "Mark this reservation as completed?",
+      NO_SHOW: "Mark this customer as a no-show?"
+    };
+    const confirmation = confirmations[status];
+    if (confirmation && !window.confirm(confirmation)) return;
 
     setUpdating(id);
     setError("");
@@ -261,6 +264,12 @@ export default function ManagerReservations({
   const confirmed = reservations.filter(
     item => item.status === "CONFIRMED"
   ).length;
+  const completed = reservations.filter(
+    item => item.status === "COMPLETED"
+  ).length;
+  const noShow = reservations.filter(
+    item => item.status === "NO_SHOW"
+  ).length;
 
   return (
     <section className="manager-reservations">
@@ -292,6 +301,14 @@ export default function ManagerReservations({
         <article>
           <span>Confirmed</span>
           <strong>{confirmed}</strong>
+        </article>
+        <article>
+          <span>Completed</span>
+          <strong>{completed}</strong>
+        </article>
+        <article>
+          <span>No-show</span>
+          <strong>{noShow}</strong>
         </article>
       </div>
 
@@ -411,13 +428,29 @@ export default function ManagerReservations({
                 )}
 
                 {item.status === "CONFIRMED" && (
-                  <button
-                    className="mr-cancel"
-                    disabled={updating === item.id}
-                    onClick={() => void changeStatus(item.id, "CANCELLED")}
-                  >
-                    Cancel reservation
-                  </button>
+                  <>
+                    <button
+                      className="mr-complete"
+                      disabled={updating === item.id}
+                      onClick={() => void changeStatus(item.id, "COMPLETED")}
+                    >
+                      {updating === item.id ? "Updating..." : "Mark completed"}
+                    </button>
+                    <button
+                      className="mr-no-show"
+                      disabled={updating === item.id}
+                      onClick={() => void changeStatus(item.id, "NO_SHOW")}
+                    >
+                      Mark no-show
+                    </button>
+                    <button
+                      className="mr-cancel"
+                      disabled={updating === item.id}
+                      onClick={() => void changeStatus(item.id, "CANCELLED")}
+                    >
+                      Cancel reservation
+                    </button>
+                  </>
                 )}
               </div>
             </article>
