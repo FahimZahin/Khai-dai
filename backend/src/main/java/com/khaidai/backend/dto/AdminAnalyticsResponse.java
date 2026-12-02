@@ -24,9 +24,23 @@ public record AdminAnalyticsResponse(
 
         List<DailyRevenue> dailyRevenue,
         List<TopSellingItem> topSellingItems,
-        List<OrderStatusCount> orderStatusCounts
+        List<OrderStatusCount> orderStatusCounts,
+        long totalReservations,
+        long totalGuests,
+        List<DailyReservation> dailyReservations,
+        List<ReservationStatusCount> reservationStatusCounts
 
 ) {
+    public record DailyReservation(
+        LocalDate date,
+        long reservationCount,
+        long guestCount
+    ) {}
+
+    public record ReservationStatusCount(
+        String status,
+        long count
+    ) {}
 
     public record DailyRevenue(
             LocalDate date,

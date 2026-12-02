@@ -32,6 +32,17 @@ type OrderStatusCount = {
   count: number;
 };
 
+type DailyReservation = {
+  date: string;
+  reservationCount: number;
+  guestCount: number;
+};
+
+type ReservationStatusCount = {
+  status: string;
+  count: number;
+};
+
 type AnalyticsData = {
   fromDate: string;
   toDate: string;
@@ -46,6 +57,10 @@ type AnalyticsData = {
   dailyRevenue: DailyRevenue[];
   topSellingItems: TopSellingItem[];
   orderStatusCounts: OrderStatusCount[];
+  totalReservations: number;
+  totalGuests: number;
+  dailyReservations: DailyReservation[];
+  reservationStatusCounts: ReservationStatusCount[];
 };
 
 function localDateString(date: Date): string {
@@ -221,6 +236,11 @@ export default function SalesAnalytics({ adminKey }: Props) {
     )
   );
 
+  const maxDailyReservations = Math.max(
+    1,
+    ...(analytics?.dailyReservations ?? []).map(item => item.reservationCount)
+  );
+
   const maxItemQuantity = Math.max(
     1,
     ...(analytics?.topSellingItems ?? []).map(
@@ -321,6 +341,25 @@ export default function SalesAnalytics({ adminKey }: Props) {
         item.foodName,
         String(item.quantitySold),
         String(item.sales),
+      ]),
+      [],
+      ["RESERVATION SUMMARY"],
+      ["Total reservations", String(analytics.totalReservations)],
+      ["Total guests", String(analytics.totalGuests)],
+      [],
+      ["DAILY RESERVATIONS"],
+      ["Date", "Reservations", "Guests"],
+      ...(analytics.dailyReservations ?? []).map(item => [
+        item.date,
+        String(item.reservationCount),
+        String(item.guestCount),
+      ]),
+      [],
+      ["RESERVATION STATUS"],
+      ["Status", "Count"],
+      ...(analytics.reservationStatusCounts ?? []).map(item => [
+        item.status,
+        String(item.count),
       ]),
       [],
       ["ORDER STATUS"],
@@ -477,6 +516,20 @@ export default function SalesAnalytics({ adminKey }: Props) {
 
           </section>
 
+          {/* RESERVATION KPIs */}
+          <section className="analytics-kpis">
+            <article className="analytics-kpi">
+              <span>Total reservations</span>
+              <strong>{analytics.totalReservations}</strong>
+              <small>Bookings scheduled in selected period</small>
+            </article>
+            <article className="analytics-kpi">
+              <span>Total guests</span>
+              <strong>{analytics.totalGuests}</strong>
+              <small>Guests across all reservation statuses</small>
+            </article>
+          </section>
+
           {/* DAILY REVENUE */}
 
           <section className="analytics-panel">
@@ -539,6 +592,62 @@ export default function SalesAnalytics({ adminKey }: Props) {
               </div>
             )}
 
+          </section>
+
+          {/* DAILY RESERVATION TRENDS */}
+          <section className="analytics-panel">
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">BOOKING PERFORMANCE</span>
+                <h2>Daily reservations</h2>
+              </div>
+              <strong>{analytics.totalReservations} bookings</strong>
+            </div>
+            {analytics.dailyReservations.length === 0 ? (
+              <div className="analytics-empty">No reservation data available.</div>
+            ) : (
+              <div className="analytics-chart">
+                {analytics.dailyReservations.map(item => {
+                  const height = item.reservationCount > 0
+                    ? Math.max(3, item.reservationCount / maxDailyReservations * 100)
+                    : 0;
+                  return (
+                    <div className="analytics-chart-column"
+                      key={item.date}
+                      title={`${item.date}: ${item.reservationCount} bookings, ${item.guestCount} guests`}>
+                      <strong className="analytics-chart-value">
+                        {item.reservationCount}
+                      </strong>
+                      <div className="analytics-bar-track">
+                        <div className="analytics-bar"
+                          style={{ height: `${height}%` }} />
+                      </div>
+                      <span>{formatChartDate(item.date)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="analytics-note">Based on scheduled reservation start dates.</p>
+          </section>
+
+          {/* RESERVATION STATUS BREAKDOWN */}
+          <section className="analytics-panel">
+            <div className="analytics-panel-heading">
+              <div>
+                <span className="manager-eyebrow">BOOKING STATUS</span>
+                <h2>Reservation statuses</h2>
+              </div>
+            </div>
+            <div className="analytics-status-list">
+              {analytics.reservationStatusCounts.map(item => (
+                <div className="analytics-status-row" key={item.status}>
+                  <span>{item.status.replaceAll("_", " ")}</span>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+            </div>
+            <p className="analytics-note">Includes all five reservation statuses.</p>
           </section>
 
           {/* PAYMENT AND ORDER STATUS */}

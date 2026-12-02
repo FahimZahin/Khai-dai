@@ -4,6 +4,7 @@ import com.khaidai.backend.dto.AdminAnalyticsResponse;
 import com.khaidai.backend.entity.*;
 import com.khaidai.backend.repository.OrderRepository;
 import com.khaidai.backend.repository.PaymentRepository;
+import com.khaidai.backend.repository.ReservationRepository;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import java.security.MessageDigest;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
@@ -35,16 +37,19 @@ public class AdminAnalyticsService {
 
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final ReservationRepository reservationRepository;
 
     @Value("${khaidai.admin.api-key:}")
     private String configuredAdminKey;
 
     public AdminAnalyticsService(
             OrderRepository orderRepository,
-            PaymentRepository paymentRepository
+            PaymentRepository paymentRepository,
+            ReservationRepository reservationRepository
     ) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
+        this.reservationRepository = reservationRepository;
     }
 
     @Transactional(readOnly = true)
@@ -82,6 +87,14 @@ public class AdminAnalyticsService {
                         .findAllByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
                                 fromInstant,
                                 toInstant
+                        );
+
+        // Reservations are counted by their scheduled start date.
+        List<Reservation> reservations =
+                reservationRepository
+                        .findAllByReservationStartGreaterThanEqualAndReservationStartLessThanOrderByReservationStartAsc(
+                                fromDate.atStartOfDay(),
+                                toDate.plusDays(1).atStartOfDay()
                         );
 
         // Revenue is counted by verified payment date.
@@ -250,6 +263,48 @@ public class AdminAnalyticsService {
                         )
                         .toList();
 
+        Map<LocalDate, long[]> dailyReservationTotals = new LinkedHashMap<>();
+        for (LocalDate date = fromDate; !date.isAfter(toDate); date = date.plusDays(1)) {
+            dailyReservationTotals.put(date, new long[]{0, 0});
+        }
+
+        Map<ReservationStatus, Long> reservationStatusTotals =
+                new EnumMap<>(ReservationStatus.class);
+        for (ReservationStatus status : ReservationStatus.values()) {
+            reservationStatusTotals.put(status, 0L);
+        }
+
+        long totalGuests = 0;
+
+        for (Reservation reservation : reservations) {
+            LocalDate date = reservation.getReservationStart().toLocalDate();
+            long[] daily = dailyReservationTotals.get(date);
+            if (daily != null) {
+                daily[0]++;
+                daily[1] += reservation.getPartySize();
+            }
+            totalGuests += reservation.getPartySize();
+            reservationStatusTotals.merge(reservation.getStatus(), 1L, Long::sum);
+        }
+
+        List<AdminAnalyticsResponse.DailyReservation> dailyReservations =
+                dailyReservationTotals.entrySet().stream()
+                        .map(entry -> new AdminAnalyticsResponse.DailyReservation(
+                                entry.getKey(),
+                                entry.getValue()[0],
+                                entry.getValue()[1]
+                        ))
+                        .toList();
+
+        List<AdminAnalyticsResponse.ReservationStatusCount> reservationStatusCounts =
+                Arrays.stream(ReservationStatus.values())
+                        .map(status ->
+                                new AdminAnalyticsResponse.ReservationStatusCount(
+                                        status.name(),
+                                        reservationStatusTotals.get(status)
+                                ))
+                        .toList();
+
         return new AdminAnalyticsResponse(
 
                 fromDate,
@@ -270,7 +325,11 @@ public class AdminAnalyticsService {
 
                 dailyRevenue,
                 topSellingItems,
-                statusCounts
+                statusCounts,
+                reservations.size(),
+                totalGuests,
+                dailyReservations,
+                reservationStatusCounts
         );
     }
 

@@ -14,6 +14,11 @@ public interface ReservationRepository
 
     List<Reservation> findAllByOrderByReservationStartAsc();
 
+    List<Reservation> findAllByReservationStartGreaterThanEqualAndReservationStartLessThanOrderByReservationStartAsc(
+        java.time.LocalDateTime from,
+        java.time.LocalDateTime to
+    );
+
     @Query("""
         select count(r)
         from Reservation r
