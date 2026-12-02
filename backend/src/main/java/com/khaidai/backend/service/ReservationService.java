@@ -192,6 +192,81 @@ public class ReservationService {
         );
     }
 
+
+    @Transactional
+    public ReservationResponse reschedule(
+        Long id,
+        ReservationRequests.RescheduleReservationRequest request,
+        String adminKey
+    ) {
+        validateAdminKey(adminKey);
+
+        if (request == null ||
+            request.tableNumber() == null ||
+            request.reservationStart() == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Rescheduling details are required."
+            );
+        }
+
+        if (!request.reservationStart().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Select a future reservation time."
+            );
+        }
+
+        validateDuration(request.durationMinutes());
+
+        Reservation reservation = reservationRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Reservation not found."
+            ));
+
+        if (reservation.getStatus() != ReservationStatus.PENDING &&
+            reservation.getStatus() != ReservationStatus.CONFIRMED) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Only pending or confirmed reservations can be rescheduled."
+            );
+        }
+
+        RestaurantTable table = tableRepository
+            .findActiveByTableNumberForUpdate(request.tableNumber())
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Active restaurant table not found."
+            ));
+
+        LocalDateTime start = request.reservationStart();
+        LocalDateTime end = start.plusMinutes(request.durationMinutes());
+
+        long conflicts = reservationRepository.countOverlappingExcept(
+            table.getId(),
+            id,
+            start,
+            end,
+            BLOCKING_STATUSES
+        );
+
+        if (conflicts > 0) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "This table is already reserved during the selected time."
+            );
+        }
+
+        reservation.setRestaurantTable(table);
+        reservation.setReservationStart(start);
+        reservation.setReservationEnd(end);
+        reservation.setDurationMinutes(request.durationMinutes());
+
+        return ReservationResponse.from(
+            reservationRepository.save(reservation)
+        );
+    }
     private void validateRequest(
         ReservationRequests.CreateReservationRequest request
     ) {

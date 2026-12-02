@@ -5,6 +5,7 @@ import com.khaidai.backend.dto.ReservationResponse;
 import com.khaidai.backend.service.ReservationService;
 
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -43,5 +44,16 @@ public class ReservationAdminController {
         @RequestBody ReservationRequests.UpdateStatusRequest request
     ) {
         return reservationService.updateStatus(id, request, adminKey);
+    }
+
+    @PatchMapping("/{id}/reschedule")
+    public ReservationResponse reschedule(
+        @PathVariable Long id,
+        @RequestHeader(value = "X-Admin-Key", required = false)
+        String adminKey,
+        @Valid @RequestBody
+        ReservationRequests.RescheduleReservationRequest request
+    ) {
+        return reservationService.reschedule(id, request, adminKey);
     }
 }

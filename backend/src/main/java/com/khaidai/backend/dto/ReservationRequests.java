@@ -22,4 +22,10 @@ public final class ReservationRequests {
     public record UpdateStatusRequest(
         @NotNull ReservationStatus status
     ) {}
+
+    public record RescheduleReservationRequest(
+        @NotNull @Min(1) Integer tableNumber,
+        @NotNull LocalDateTime reservationStart,
+        @NotNull @Min(30) @Max(240) Integer durationMinutes
+    ) {}
 }
