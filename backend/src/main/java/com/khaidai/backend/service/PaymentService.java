@@ -14,7 +14,6 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -260,6 +259,18 @@ public CallbackResult handleGatewayCallback(
         MultiValueMap<String, String> params,
         String callbackType
 ) {
+    String normalizedCallbackType = callbackType == null
+            ? ""
+            : callbackType.trim().toLowerCase(Locale.ROOT);
+
+    if (!List.of("success", "fail", "cancel", "ipn")
+            .contains(normalizedCallbackType)) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Unsupported payment callback type."
+        );
+    }
+
     String transactionId = params.getFirst("tran_id");
 
     if (!StringUtils.hasText(transactionId)) {
@@ -275,6 +286,13 @@ public CallbackResult handleGatewayCallback(
                     HttpStatus.NOT_FOUND,
                     "Payment transaction not found."
             ));
+
+    if (payment.getPaymentMethod() != PaymentMethod.SSLCOMMERZ) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "This transaction is not an online payment."
+        );
+    }
 
     if (payment.getStatus() == PaymentStatus.PAID) {
         return callbackResult(payment);
@@ -347,8 +365,22 @@ private CallbackResult validateAndApply(
         );
     }
 
-if (payment.getAmount().compareTo(
-        new BigDecimal(value(result, "amount"))) != 0) {
+    BigDecimal gatewayAmount;
+
+    try {
+        gatewayAmount = new BigDecimal(
+                value(result, "amount")
+        ).setScale(2, RoundingMode.HALF_UP);
+
+    } catch (NumberFormatException exception) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid payment amount returned by SSLCommerz."
+        );
+    }
+
+    if (payment.getAmount().setScale(2, RoundingMode.HALF_UP)
+            .compareTo(gatewayAmount) != 0) {
         throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "Payment amount mismatch."
