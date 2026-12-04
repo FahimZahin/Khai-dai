@@ -328,7 +328,8 @@ public class AdminAnalyticsService {
                 reservations.size(),
                 totalGuests,
                 dailyReservations,
-                reservationStatusCounts
+                reservationStatusCounts,
+                HourlyArrivals.summarize(reservations)
         );
     }
 

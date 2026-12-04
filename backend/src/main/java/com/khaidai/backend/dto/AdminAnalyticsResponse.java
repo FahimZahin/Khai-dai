@@ -28,9 +28,12 @@ public record AdminAnalyticsResponse(
         long totalReservations,
         long totalGuests,
         List<DailyReservation> dailyReservations,
-        List<ReservationStatusCount> reservationStatusCounts
+        List<ReservationStatusCount> reservationStatusCounts,
+        List<HourlyArrival> hourlyArrivals
 
 ) {
+    public record HourlyArrival(int hour, long groups, long guests) {}
+
     public record DailyReservation(
         LocalDate date,
         long reservationCount,

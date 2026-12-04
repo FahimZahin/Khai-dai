@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import "./SalesAnalytics.css";
+import ArrivalHours, { type HourlyArrival } from "./ArrivalHours";
 import DishPerformance from "./DishPerformance";
 import { rankDishes } from "./dishMetrics";
 import AnalyticsPerformance from "./AnalyticsPerformance";
@@ -65,6 +66,7 @@ type AnalyticsData = {
   totalGuests: number;
   dailyReservations: DailyReservation[];
   reservationStatusCounts: ReservationStatusCount[];
+  hourlyArrivals?: HourlyArrival[];
 };
 
 function localDateString(date: Date): string {
@@ -336,6 +338,14 @@ export default function SalesAnalytics({ adminKey }: Props) {
         String(item.guestCount),
       ]),
       [],
+      ["SCHEDULED ARRIVALS BY START HOUR - CONFIRMED AND COMPLETED"],
+      ["Restaurant-local hour", "Booking groups", "Guests"],
+      ...(analytics.hourlyArrivals ?? []).map(row => [
+        `${String(row.hour).padStart(2, "0")}:00`,
+        String(row.groups),
+        String(row.guests),
+      ]),
+      [],
       ["RESERVATION STATUS"],
       ["Status", "Count"],
       ...(analytics.reservationStatusCounts ?? []).map(item => [
@@ -534,6 +544,8 @@ export default function SalesAnalytics({ adminKey }: Props) {
               <small>Guests across all reservation statuses</small>
             </article>
           </section>
+
+          <ArrivalHours hours={analytics.hourlyArrivals} />
 
           {/* RESERVATION STATUS BREAKDOWN */}
           <section className="analytics-panel">
