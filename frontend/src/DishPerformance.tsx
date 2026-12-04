@@ -1,0 +1,55 @@
+import { useState } from "react";
+import { rankDishes, type DishSort, type SoldDish } from "./dishMetrics";
+import "./DishPerformance.css";
+
+const money = new Intl.NumberFormat("en-BD", {
+  minimumFractionDigits: 2, maximumFractionDigits: 2
+});
+const taka = (value: number) => `৳${money.format(value)}`;
+
+export default function DishPerformance({items}: {items: SoldDish[]}) {
+  const [sort, setSort] = useState<DishSort>("sales");
+  const rows = rankDishes(items, sort);
+
+  return <section className="analytics-panel dish-performance" aria-labelledby="dish-performance-title">
+    <header className="dish-performance-heading">
+      <div>
+        <h2 id="dish-performance-title">Dish performance</h2>
+        <p>Food-line sales from paid orders, including add-ons, before reservation credits.</p>
+      </div>
+      {rows.length > 0 && <label>
+        Rank by
+        <select value={sort} onChange={e => setSort(e.target.value as DishSort)}>
+          <option value="sales">Item sales</option>
+          <option value="quantitySold">Units sold</option>
+          <option value="average">Average per serving</option>
+        </select>
+      </label>}
+    </header>
+
+    {rows.length === 0 ? <p className="analytics-empty">No paid food orders in this period.</p> :
+      <div className="dish-performance-scroll" tabIndex={0} role="region" aria-label="Ranked dish sales">
+        <table>
+          <thead><tr>
+            <th scope="col">Dish</th>
+            <th scope="col" aria-sort={sort === "quantitySold" ? "descending" : undefined}>Units sold</th>
+            <th scope="col" aria-sort={sort === "sales" ? "descending" : undefined}>Item sales</th>
+            <th scope="col" aria-sort={sort === "average" ? "descending" : undefined}>Avg. / serving</th>
+            <th scope="col">Sales share</th>
+          </tr></thead>
+          <tbody>{rows.map(dish => <tr key={dish.foodId}>
+            <th scope="row">{dish.foodName}</th>
+            <td>{dish.quantitySold}</td>
+            <td>{taka(dish.sales)}</td>
+            <td>{taka(dish.average)}</td>
+            <td>
+              <span>{dish.share.toFixed(1)}%</span>
+              <span className="dish-share-track" aria-hidden="true">
+                <span style={{width: `${dish.share}%`}} />
+              </span>
+            </td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+  </section>;
+}

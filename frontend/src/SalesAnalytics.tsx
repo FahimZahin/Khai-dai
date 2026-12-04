@@ -6,6 +6,8 @@ import {
 } from "react";
 
 import "./SalesAnalytics.css";
+import DishPerformance from "./DishPerformance";
+import { rankDishes } from "./dishMetrics";
 import AnalyticsPerformance from "./AnalyticsPerformance";
 import "./AnalyticsPerformance.css";
 
@@ -224,12 +226,6 @@ export default function SalesAnalytics({ adminKey }: Props) {
     ? (cashRevenue / paymentTotal) * 100
     : 0;
 
-  const maxItemQuantity = Math.max(
-    1,
-    ...(analytics?.topSellingItems ?? []).map(
-      (item) => item.quantitySold
-    )
-  );
   const weekdayPerformance = (() => {
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -318,12 +314,14 @@ export default function SalesAnalytics({ adminKey }: Props) {
         String(item.recordedDays),
       ]),
       [],
-      ["TOP SELLING DISHES"],
-      ["Dish", "Quantity Sold", "Sales"],
-      ...(analytics.topSellingItems ?? []).map((item) => [
+      ["DISH PERFORMANCE"],
+      ["Dish", "Units sold", "Item sales (BDT)", "Average per serving (BDT)", "Item sales share (%)"],
+      ...rankDishes(analytics.topSellingItems ?? [], "sales").map(item => [
         item.foodName,
         String(item.quantitySold),
-        String(item.sales),
+        item.sales.toFixed(2),
+        item.average.toFixed(2),
+        item.share.toFixed(2),
       ]),
       [],
       ["RESERVATION SUMMARY"],
@@ -645,69 +643,7 @@ export default function SalesAnalytics({ adminKey }: Props) {
 
           </div>
 
-          {/* TOP SELLING ITEMS */}
-
-          <section className="analytics-panel">
-
-            <div className="analytics-panel-heading">
-              <div>
-                <span className="manager-eyebrow">
-                  PRODUCT PERFORMANCE
-                </span>
-                <h2>Top selling dishes</h2>
-              </div>
-            </div>
-
-            {analytics.topSellingItems.length === 0 ? (
-
-              <div className="analytics-empty">
-                No paid food orders found in this period.
-              </div>
-
-            ) : (
-
-              <div className="analytics-top-items">
-
-                {analytics.topSellingItems.map((item, index) => (
-
-                  <div
-                    className="analytics-top-item"
-                    key={item.foodId}
-                  >
-
-                    <div className="analytics-top-item-heading">
-
-                      <strong>
-                        {index + 1}. {item.foodName}
-                      </strong>
-
-                      <span>
-                        {item.quantitySold} sold
-                      </span>
-
-                    </div>
-
-                    <div className="analytics-progress-track">
-                      <div
-                        className="analytics-progress-online"
-                        style={{
-                          width: `${(item.quantitySold / maxItemQuantity) * 100}%`,
-                        }}
-                      />
-                    </div>
-
-                    <small>{formatMoney(item.sales)}</small>
-
-                  </div>
-
-                ))}
-
-              </div>
-
-            )}
-
-          </section>
-
+          <DishPerformance items={analytics.topSellingItems} />
           {/* PHASE 4A.1 BUSINESS INSIGHTS */}
 
           <section className="analytics-panel analytics-insights">

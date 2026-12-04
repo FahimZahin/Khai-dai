@@ -252,7 +252,6 @@ public class AdminAnalyticsService {
 
         List<AdminAnalyticsResponse.TopSellingItem> topSellingItems =
                 sortedItems.stream()
-                        .limit(5)
                         .map(item ->
                                 new AdminAnalyticsResponse.TopSellingItem(
                                         item.foodId,
