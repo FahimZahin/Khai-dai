@@ -16,6 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
     "http://10.*:*", "http://172.*:*"
 })
 public class MenuController {
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    public MenuController(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
     private static final List<String> SPICE_ORDER =
         List.of("Not Spicy", "Mild", "Medium", "Hot");
 
@@ -23,7 +28,7 @@ public class MenuController {
         int id, String name, String category, String description,
         BigDecimal price, int time, String defaultSpice, List<String> spiceOptions,
         List<String> ingredients, List<String> allergens,
-        List<MenuCatalog.Addon> addons, String image
+        List<MenuCatalog.Addon> addons, String image, boolean available
     ) {}
 
     private record Display(
@@ -33,6 +38,8 @@ public class MenuController {
 
     @GetMapping
     public List<MenuItem> menu() {
+        var soldOut = new java.util.HashSet<>(
+            jdbc.queryForList("select food_id from sold_out_dishes", Integer.class));
         return MenuCatalog.all().stream().map(food -> {
             Display d = display(food.id());
             List<String> spices = food.spiceOptions().stream()
@@ -47,7 +54,7 @@ public class MenuController {
 
             return new MenuItem(food.id(), food.name(), d.category(), d.description(),
                 food.price(), food.preparationTimeMinutes(), d.defaultSpice(), spices,
-                d.ingredients(), d.allergens(), addons, d.image());
+                d.ingredients(), d.allergens(), addons, d.image(), !soldOut.contains(food.id()));
         }).toList();
     }
 

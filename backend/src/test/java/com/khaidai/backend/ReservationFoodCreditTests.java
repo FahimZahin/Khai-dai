@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.password=",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "khaidai.admin.api-key=availability-test-key",
         "sslcommerz.store-id=test",
         "sslcommerz.store-password=test",
         "sslcommerz.base-url=http://127.0.0.1:1",
@@ -105,6 +106,43 @@ class ReservationFoodCreditTests {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void managerCanStopAndResumeSalesWithoutCreatingAnOrderForASoldOutDish() throws Exception {
+        var table = tables.saveAndFlush(new RestaurantTable(98, token));
+        try {
+            assertEquals(401, availability(false, "wrong-key").statusCode());
+            assertEquals(200, availability(false, "availability-test-key").statusCode());
+            assertEquals(200, availability(false, "availability-test-key").statusCode());
+
+            var menuRequest = HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/api/menu")).GET().build();
+            String menu = client.send(menuRequest, HttpResponse.BodyHandlers.ofString()).body();
+            assertTrue(menu.contains("\"available\":false"), menu);
+
+            var blocked = post(1, "[]", null, null);
+            expectStatus(blocked, 409);
+            assertTrue(blocked.body().contains("Chicken Biryani"), blocked::body);
+            assertTrue(blocked.body().contains("SOLD_OUT"), blocked::body);
+            assertEquals(0, orderCount(table.getId()));
+
+            assertEquals(200, availability(true, "availability-test-key").statusCode());
+            expectCreated(post(1, "[]", null, null));
+            assertEquals(1, orderCount(table.getId()));
+        } finally {
+            db.update("delete from sold_out_dishes where food_id=1");
+        }
+    }
+
+    private HttpResponse<String> availability(boolean available, String key) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(
+            "http://127.0.0.1:" + port + "/api/admin/menu/1/availability"))
+            .header("Content-Type", "application/json")
+            .header("X-Admin-Key", key)
+            .PUT(HttpRequest.BodyPublishers.ofString("{\"available\":" + available + "}"))
+            .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private String claimedOrder() {

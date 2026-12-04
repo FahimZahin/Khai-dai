@@ -9,7 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class MenuCatalogResponseTests {
     @Test
     void customerMenuUsesTheCheckoutCatalogForEveryDishAndAddon() {
-        var menu = new MenuController().menu();
+        var jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var menu = new MenuController(jdbc).menu();
         var catalog = MenuCatalog.all();
         assertFalse(menu.isEmpty());
         assertEquals(catalog.stream().map(MenuCatalog.FoodItem::id).toList(),

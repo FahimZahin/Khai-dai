@@ -11,6 +11,7 @@ import "./ManagerDashboard.css";
 import SalesAnalytics from "./SalesAnalytics";
 import InventoryManagement from "./InventoryManagement";
 import RecipeManagement from "./RecipeManagement";
+import MenuAvailability from "./MenuAvailability";
 import PurchaseOrderManagement from "./PurchaseOrderManagement";
 import KitchenDisplay from "./KitchenDisplay";
 import StaffManagement from "./StaffManagement";
@@ -804,7 +805,10 @@ const enableNotifications = async () => {
           notificationsEnabled={notificationsEnabled}
         />
       ) : activeView === "RECIPES" ? (
-        <RecipeManagement adminKey={adminKey} />
+        <>
+          <MenuAvailability adminKey={adminKey} />
+          <RecipeManagement adminKey={adminKey} />
+        </>
       ) : activeView === "PURCHASING" ? (
         <PurchaseOrderManagement adminKey={adminKey} />
       ) : (

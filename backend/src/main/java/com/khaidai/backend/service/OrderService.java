@@ -305,6 +305,13 @@ public class OrderService {
             throw badRequest("Food does not exist.");
         }
 
+        Boolean soldOut = jdbc.queryForObject(
+            "select exists(select 1 from sold_out_dishes where food_id=?)",
+            Boolean.class, food.id());
+        if (Boolean.TRUE.equals(soldOut)) {
+            throw new com.khaidai.backend.controller.SoldOutDishAdvice.SoldOutException(food.name());
+        }
+
         if (item.quantity() == null ||
                 item.quantity() < 1 ||
                 item.quantity() > 50) {

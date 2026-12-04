@@ -30,6 +30,7 @@ type AddOn = {
 };
 
 type Food = {
+  available: boolean;
 
   id: number;
 
@@ -636,6 +637,7 @@ const submitOrder = async () => {
       }
 
       if (!orderResponse.ok) {
+        if (orderData?.code === "SOLD_OUT") setMenuAttempt(value => value + 1);
         throw new Error(
           orderData?.detail ||
           orderData?.message ||
@@ -1100,13 +1102,13 @@ orderNumber = confirmedOrderNumber;
 
                   <button
 
-                    className="add-button"
+                    className="add-button" disabled={!food.available}
 
                     onClick={() => openFoodDetails(food)}
 
                   >
 
-                    + Customize & add to order
+                    {food.available ? "+ Customize & add to order" : "Sold out"}
 
                   </button>
 
@@ -1498,6 +1500,7 @@ orderNumber = confirmedOrderNumber;
 
                 className="modal-add-button"
 
+                disabled={!foods.find(f => f.id === selectedFood.id)?.available}
                 onClick={() => {
 
                   addToCart(
@@ -1516,7 +1519,7 @@ orderNumber = confirmedOrderNumber;
 
               >
 
-                + Add to order — ৳
+                {foods.find(f => f.id === selectedFood.id)?.available ? "+ Add to order — ৳" : "Sold out · ৳"}
 
                 {selectedFood.price + selectedAddOnTotal}
 
