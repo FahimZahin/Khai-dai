@@ -36,10 +36,11 @@ public class ReservationController {
     @GetMapping("/availability")
     public List<Integer> getAvailableTables(
         @RequestParam LocalDateTime start,
-        @RequestParam(defaultValue = "90") Integer durationMinutes
+        @RequestParam(defaultValue = "90") Integer durationMinutes,
+        @RequestParam(defaultValue = "1") int partySize
     ) {
         return reservationService.getAvailableTables(
-            start, durationMinutes
+            start, durationMinutes, partySize
         );
     }
 

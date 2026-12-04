@@ -66,6 +66,8 @@ function editValues(item: Reservation): EditForm {
   };
 }
 
+import TableCapacity from "./TableCapacity";
+
 export default function ManagerReservations({
   adminKey
 }: {
@@ -290,6 +292,7 @@ export default function ManagerReservations({
         </button>
       </div>
 
+      <TableCapacity adminKey={adminKey} />
       <div className="mr-stats">
         <article>
           <span>Total reservations</span>

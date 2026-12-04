@@ -26,6 +26,21 @@ public class TableAdminController {
         this.tableAdminService = tableAdminService;
     }
 
+    public record CapacityRequest(Integer seats) {}
+
+    @GetMapping("/capacities")
+    public List<TableAdminService.Capacity> capacities(
+            @RequestHeader(value="X-Admin-Key", required=false) String key) {
+        return tableAdminService.capacities(key);
+    }
+
+    @PutMapping("/{number}/capacity")
+    public TableAdminService.Capacity capacity(@PathVariable int number,
+            @RequestBody CapacityRequest request,
+            @RequestHeader(value="X-Admin-Key", required=false) String key) {
+        return tableAdminService.setCapacity(number, request.seats(), key);
+    }
+
     @GetMapping("/qr")
     public List<TableQrAdminResponse> getQrCodes(
             @RequestHeader(

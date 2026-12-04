@@ -113,7 +113,8 @@ function ReservationPage() {
     try {
       const params = new URLSearchParams({
         start: reservationStart,
-        durationMinutes: duration
+        durationMinutes: duration,
+        partySize
       });
 
       const response = await fetch(
@@ -352,7 +353,7 @@ function ReservationPage() {
                   required
                   type="date"
                   min={localDate(0)}
-                  value={date}
+                  value={date} disabled={loadingAvailability}
                   onChange={(e) => {
                     setDate(e.target.value);
                     setAvailabilityChecked(false);
@@ -368,7 +369,7 @@ function ReservationPage() {
                 <input
                   required
                   type="time"
-                  value={time}
+                  value={time} disabled={loadingAvailability}
                   onChange={(e) => {
                     setTime(e.target.value);
                     setAvailabilityChecked(false);
@@ -382,8 +383,13 @@ function ReservationPage() {
               <label>
                 Number of guests *
                 <select
-                  value={partySize}
-                  onChange={(e) => setPartySize(e.target.value)}
+                  value={partySize} disabled={loadingAvailability}
+                  onChange={(e) => {
+                    setPartySize(e.target.value);
+                    setAvailabilityChecked(false);
+                    setAvailableTables([]);
+                    setSelectedTable("");
+                  }}
                 >
                   {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
@@ -396,7 +402,7 @@ function ReservationPage() {
               <label>
                 Reservation duration *
                 <select
-                  value={duration}
+                  value={duration} disabled={loadingAvailability}
                   onChange={(e) => {
                     setDuration(e.target.value);
                     setAvailabilityChecked(false);

@@ -17,11 +17,16 @@ import java.util.List;
 public class TableAdminService {
 
     private final TableRepository tableRepository;
+    private final com.khaidai.backend.repository.ReservationRepository reservations;
+
+    public record Capacity(int tableNumber, Integer seats) {}
 
     @Value("${khaidai.admin.api-key:}")
     private String configuredAdminKey;
 
-    public TableAdminService(TableRepository tableRepository) {
+    public TableAdminService(TableRepository tableRepository,
+            com.khaidai.backend.repository.ReservationRepository reservations) {
+        this.reservations = reservations;
         this.tableRepository = tableRepository;
     }
 
@@ -41,6 +46,31 @@ public class TableAdminService {
                         table.isActive()
                 ))
                 .toList();
+    }
+
+    public List<Capacity> capacities(String key) {
+        validateAdminKey(key);
+        return tableRepository.findAllByActiveTrueOrderByTableNumberAsc().stream()
+            .map(t -> new Capacity(t.getTableNumber(), t.getSeatCapacity())).toList();
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public Capacity setCapacity(int number, Integer seats, String key) {
+        validateAdminKey(key);
+        if (seats == null || seats < 1 || seats > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter 1 to 20 seats.");
+        }
+        var table = tableRepository.findActiveByTableNumberForUpdate(number)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Active table not found."));
+        var blocking = List.of(com.khaidai.backend.entity.ReservationStatus.PENDING,
+            com.khaidai.backend.entity.ReservationStatus.CONFIRMED);
+        if (reservations.countTooLargeForCapacity(table.getId(), blocking,
+                java.time.LocalDateTime.now(), seats) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "An active or upcoming booking needs more seats.");
+        }
+        table.setSeatCapacity(seats);
+        return new Capacity(number, seats);
     }
 
     private void validateAdminKey(String providedAdminKey) {

@@ -14,6 +14,18 @@ public interface ReservationRepository
 
     List<Reservation> findAllByOrderByCreatedAtDescIdDesc();
 
+    @Query("""
+        select count(r) from Reservation r
+        where r.restaurantTable.id = :tableId and r.status in :statuses
+          and r.reservationEnd > :now and r.partySize > :seats
+        """)
+    long countTooLargeForCapacity(
+        @Param("tableId") Long tableId,
+        @Param("statuses") List<ReservationStatus> statuses,
+        @Param("now") LocalDateTime now,
+        @Param("seats") int seats
+    );
+
     List<Reservation> findAllByReservationStartGreaterThanEqualAndReservationStartLessThanOrderByReservationStartAsc(
         java.time.LocalDateTime from,
         java.time.LocalDateTime to

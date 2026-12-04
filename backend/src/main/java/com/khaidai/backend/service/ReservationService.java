@@ -52,6 +52,7 @@ public class ReservationService {
         LocalDateTime start = request.reservationStart();
         LocalDateTime end = start.plusMinutes(request.durationMinutes());
 
+        requireCapacity(table, request.partySize());
         if (reservationRepository.countOverlapping(
             table.getId(), start, end, BLOCKING_STATUSES
         ) > 0) {
@@ -90,8 +91,11 @@ public class ReservationService {
     @Transactional(readOnly = true)
     public List<Integer> getAvailableTables(
         LocalDateTime start,
-        Integer durationMinutes
+        Integer durationMinutes, int partySize
     ) {
+        if (partySize < 1 || partySize > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Party size must be 1 to 20.");
+        }
         if (start == null || !start.isAfter(LocalDateTime.now())) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "Select a future reservation time."
@@ -104,6 +108,7 @@ public class ReservationService {
 
         return tableRepository.findAllByActiveTrueOrderByTableNumberAsc()
             .stream()
+            .filter(table -> table.fitsParty(partySize))
             .filter(table -> reservationRepository.countOverlapping(
                 table.getId(), start, end, BLOCKING_STATUSES
             ) == 0)
@@ -246,6 +251,7 @@ public class ReservationService {
         LocalDateTime start = request.reservationStart();
         LocalDateTime end = start.plusMinutes(request.durationMinutes());
 
+        requireCapacity(table, reservation.getPartySize());
         long conflicts = reservationRepository.countOverlappingExcept(
             table.getId(),
             id,
@@ -295,6 +301,13 @@ public class ReservationService {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "Invalid customer email."
             );
+        }
+    }
+
+    private void requireCapacity(RestaurantTable table, int guests) {
+        if (!table.fitsParty(guests)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Table " + table.getTableNumber() + " seats only " + table.getSeatCapacity() + " guests.");
         }
     }
 

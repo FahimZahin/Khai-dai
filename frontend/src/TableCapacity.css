@@ -1,0 +1,24 @@
+.table-capacity {
+  padding: 16px 20px;
+  margin: 14px 0;
+  border: 1px solid #eae8e0;
+  border-radius: 13px;
+  background: #fff;
+  color: #203e30;
+}
+.table-capacity summary { cursor: pointer; font: 700 21px Georgia, serif; }
+.table-capacity p { margin: 12px 0; font-size: 14px; }
+.table-capacity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+}
+.table-capacity form { display: flex; align-items: end; gap: 8px; }
+.table-capacity label { display: grid; gap: 5px; flex: 1; min-width: 0; font-weight: 600; }
+.table-capacity input, .table-capacity button {
+  min-height: 38px; border: 1px solid #dedfd5; border-radius: 8px;
+  padding: 7px 10px; color: #203e30; font: inherit;
+}
+.table-capacity input { width: 100%; box-sizing: border-box; }
+.table-capacity button { background: #ebeee6; cursor: pointer; }
+.table-capacity button:disabled { opacity: .55; cursor: default; }

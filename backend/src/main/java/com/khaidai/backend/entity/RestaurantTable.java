@@ -28,6 +28,16 @@ public class RestaurantTable {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "seat_capacity")
+    private Integer seatCapacity;
+
+    public Integer getSeatCapacity() { return seatCapacity; }
+    public void setSeatCapacity(Integer seats) { seatCapacity = seats; }
+
+    public boolean fitsParty(int guests) {
+        return seatCapacity == null || guests <= seatCapacity;
+    }
+
     public RestaurantTable() {
     }
 
