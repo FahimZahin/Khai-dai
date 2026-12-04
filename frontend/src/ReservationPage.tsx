@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./ReservationPage.css";
 import "./ReservationReceipt.css";
+import "./ReservationLookup.css";
 
 type DepositReceipt = {
   reservationId: number;
@@ -51,11 +52,38 @@ function localDate(daysAhead: number) {
 }
 
 function ReservationPage() {
-  const [receiptRef] = useState(() =>
+  const [lookupInput, setLookupInput] = useState("");
+  const [lookupError, setLookupError] = useState("");
+  const [receiptRef, setReceiptRef] = useState(() =>
     new URLSearchParams(window.location.hash.slice(1)).get("deposit")
-      || sessionStorage.getItem("khaiReservationDeposit") || "");
+      || (window.location.hash === "#find" ? "" : sessionStorage.getItem("khaiReservationDeposit")) || "");
   const [receipt, setReceipt] = useState<DepositReceipt | null>(null);
   const [receiptError, setReceiptError] = useState("");
+
+  useEffect(() => {
+    // A hash-only navigation does not remount the reservation page.
+    // Follow the URL when opening a receipt or using browser Back/Forward.
+    function syncReceipt() {
+      const ref = new URLSearchParams(window.location.hash.slice(1)).get("deposit") ?? "";
+      setReceipt(null);
+      setReceiptError("");
+      setReceiptRef(ref);
+    }
+    window.addEventListener("hashchange", syncReceipt);
+    return () => window.removeEventListener("hashchange", syncReceipt);
+  }, []);
+
+  function findReservation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const input = lookupInput.trim();
+    if (!/^KR[0-9a-f]{28}$/i.test(input)) {
+      setLookupError("Enter the 30-character reference from your deposit receipt. It begins with KR. A booking number such as 22 cannot be used here.");
+      return;
+    }
+    const reference = "KR" + input.slice(2).toLowerCase();
+    setLookupError("");
+    window.location.hash = new URLSearchParams({deposit: reference}).toString();
+  }
 
   useEffect(() => {
     if (!receiptRef) return;
@@ -272,6 +300,7 @@ function ReservationPage() {
         </>
       ) : !receiptError && <p>Checking your reservation…</p>}
       <p>Reference: {receiptRef}</p>
+      <p><a className="reservation-lookup-link" href="#find">Find another reservation</a></p>
       {state === "PAID" && ["PENDING", "CONFIRMED"].includes(receipt?.bookingStatus ?? "") && <p>Keep this reference. During your confirmed reservation,
         enter it and your booking phone number at your table checkout to apply
         ৳200 toward one food order over ৳1,500.</p>}
@@ -299,6 +328,28 @@ function ReservationPage() {
           at Khai-Dai. A ৳200 deposit is required. Complete checkout within 15 minutes.
         </p>
       </section>
+
+      <details className="reservation-lookup" open={window.location.hash === "#find" || undefined}>
+        <summary>Already booked? Find my reservation</summary>
+        <form onSubmit={findReservation}>
+          <label htmlFor="reservation-reference">Reservation payment reference</label>
+          <div className="reservation-lookup-row">
+            <input
+              id="reservation-reference"
+              value={lookupInput}
+              onChange={event => { setLookupInput(event.target.value); setLookupError(""); }}
+              placeholder="KR… from your deposit receipt"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={Boolean(lookupError)}
+              aria-describedby={lookupError ? "reservation-reference-error" : undefined}
+            />
+            <button type="submit">Find reservation</button>
+          </div>
+          {lookupError && <p id="reservation-reference-error" role="alert">{lookupError}</p>}
+        </form>
+      </details>
 
       <section className="reservation-card">
         {success ? (

@@ -1,0 +1,61 @@
+.reservation-lookup {
+  box-sizing: border-box;
+  max-width: 850px;
+  margin: 0 auto 16px;
+  padding: 17px 22px;
+  border: 1px solid #dce3d9;
+  border-radius: 14px;
+  color: #193b2d;
+  background: #f4f7f0;
+}
+
+.reservation-lookup summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.reservation-lookup form { margin-top: 15px; }
+.reservation-lookup label { display: block; margin-bottom: 6px; font-weight: 600; }
+
+.reservation-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reservation-lookup-row input {
+  box-sizing: border-box;
+  flex: 1 1 230px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #becbbf;
+  border-radius: 8px;
+  background: #fff;
+  color: #193b2d;
+  font: inherit;
+}
+
+.reservation-lookup-row button {
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #235139;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reservation-lookup [role="alert"] { margin: 9px 0 0; color: #923b26; }
+.reservation-lookup-link { color: #235139; font-weight: 700; }
+.reservation-lookup :focus-visible, .reservation-lookup-link:focus-visible {
+  outline: 3px solid #af622f;
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .reservation-lookup { margin-inline: 16px; }
+}
