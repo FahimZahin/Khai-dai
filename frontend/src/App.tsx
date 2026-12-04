@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import "./App.css";
 import ManagerDashboard from "./ManagerDashboard";
@@ -89,17 +89,7 @@ const trackingStorageKey = tableToken
   ? `khaidai.activeOrder.${tableToken}`
   : "";  
 
-const allSpiceLevels: SpiceLevel[] = [
 
-  "Not Spicy",
-
-  "Mild",
-
-  "Medium",
-
-  "Hot",
-
-];
 
 // ==========================================
 
@@ -131,343 +121,7 @@ const getCartItemKey = (item: CartItem) => {
 
 // ==========================================
 
-const foods: Food[] = [
 
-  {
-
-    id: 1,
-
-    name: "Chicken Biryani",
-
-    category: "Main Course",
-
-    description:
-
-      "Fragrant basmati rice with tender chicken and aromatic spices.",
-
-    price: 320,
-
-    time: 25,
-
-    defaultSpice: "Medium",
-
-    spiceOptions: allSpiceLevels,
-
-    ingredients: [
-
-      "Basmati rice",
-
-      "Chicken",
-
-      "Yogurt",
-
-      "Onion",
-
-      "Ginger and garlic",
-
-      "Biryani spices",
-
-      "Fresh coriander",
-
-    ],
-
-    allergens: ["Milk (yogurt)"],
-
-    addons: [
-
-      { id: "extra-chicken", name: "Extra chicken", price: 120 },
-
-      { id: "boiled-egg", name: "Boiled egg", price: 25 },
-
-      { id: "extra-rice", name: "Extra rice", price: 60 },
-
-      { id: "raita", name: "Extra raita", price: 30 },
-
-    ],
-
-    image:
-
-      "https://images.unsplash.com/photo-1559528896-c5310744cce8?w=700&auto=format&fit=crop",
-
-  },
-
-  {
-
-    id: 2,
-
-    name: "Beef Burger",
-
-    category: "Fast Food",
-
-    description:
-
-      "Juicy beef patty with fresh lettuce, cheese and special sauce.",
-
-    price: 280,
-
-    time: 15,
-
-    defaultSpice: "Mild",
-
-    spiceOptions: allSpiceLevels,
-
-    ingredients: [
-
-      "Beef patty",
-
-      "Burger bun",
-
-      "Cheese",
-
-      "Lettuce",
-
-      "Tomato",
-
-      "Onion",
-
-      "Special sauce",
-
-    ],
-
-    allergens: [
-
-      "Wheat (bun)",
-
-      "Milk (cheese)",
-
-      "Check sauce ingredients",
-
-    ],
-
-    addons: [
-
-      { id: "extra-cheese", name: "Extra cheese", price: 40 },
-
-      { id: "extra-patty", name: "Extra beef patty", price: 120 },
-
-      { id: "jalapenos", name: "Jalapeños", price: 25 },
-
-      { id: "extra-sauce", name: "Extra sauce", price: 20 },
-
-    ],
-
-    image:
-
-      "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700",
-
-  },
-
-  {
-
-    id: 3,
-
-    name: "Chicken Pasta",
-
-    category: "Main Course",
-
-    description: "Creamy pasta with grilled chicken and herbs.",
-
-    price: 350,
-
-    time: 20,
-
-    defaultSpice: "Mild",
-
-    spiceOptions: allSpiceLevels,
-
-    ingredients: [
-
-      "Pasta",
-
-      "Chicken",
-
-      "Cream",
-
-      "Parmesan cheese",
-
-      "Garlic",
-
-      "Mixed herbs",
-
-    ],
-
-    allergens: ["Wheat", "Milk"],
-
-    addons: [
-
-      { id: "extra-chicken", name: "Extra chicken", price: 100 },
-
-      { id: "extra-cheese", name: "Extra cheese", price: 40 },
-
-      { id: "mushrooms", name: "Mushrooms", price: 50 },
-
-      { id: "garlic-bread", name: "Garlic bread", price: 60 },
-
-    ],
-
-    image:
-
-      "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=700",
-
-  },
-
-  {
-
-    id: 4,
-
-    name: "Grilled Chicken",
-
-    category: "Main Course",
-
-    description:
-
-      "Tender grilled chicken served with fresh vegetables.",
-
-    price: 420,
-
-    time: 30,
-
-    defaultSpice: "Medium",
-
-    spiceOptions: allSpiceLevels,
-
-    ingredients: [
-
-      "Chicken",
-
-      "Olive oil",
-
-      "Garlic",
-
-      "Lemon",
-
-      "Mixed herbs",
-
-      "Seasonal vegetables",
-
-    ],
-
-    allergens: ["Verify marinade and seasoning"],
-
-    addons: [
-
-      { id: "extra-chicken", name: "Extra chicken portion", price: 150 },
-
-      { id: "extra-vegetables", name: "Extra vegetables", price: 50 },
-
-      { id: "mashed-potatoes", name: "Mashed potatoes", price: 60 },
-
-      { id: "extra-sauce", name: "Extra sauce", price: 25 },
-
-    ],
-
-    image:
-
-      "https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=700",
-
-  },
-
-  {
-
-    id: 5,
-
-    name: "French Fries",
-
-    category: "Snacks",
-
-    description:
-
-      "Golden crispy potato fries with a delicious dip.",
-
-    price: 150,
-
-    time: 10,
-
-    defaultSpice: "Not Spicy",
-
-    spiceOptions: allSpiceLevels,
-
-    ingredients: [
-
-      "Potatoes",
-
-      "Vegetable oil",
-
-      "Salt",
-
-    ],
-
-    allergens: ["Check shared fryer and seasoning"],
-
-    addons: [
-
-      { id: "extra-fries", name: "Extra fries", price: 80 },
-
-      { id: "cheese-dip", name: "Cheese dip", price: 30 },
-
-      { id: "spicy-seasoning", name: "Spicy seasoning", price: 15 },
-
-    ],
-
-    image:
-
-      "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700",
-
-  },
-
-  {
-
-    id: 6,
-
-    name: "Fresh Lemonade",
-
-    category: "Drinks",
-
-    description:
-
-      "Refreshing fresh lemon juice with a hint of mint.",
-
-    price: 100,
-
-    time: 5,
-
-    defaultSpice: "Not Spicy",
-
-    spiceOptions: ["Not Spicy"],
-
-    ingredients: [
-
-      "Fresh lemon",
-
-      "Water",
-
-      "Sugar",
-
-      "Mint leaves",
-
-      "Ice",
-
-    ],
-
-    allergens: ["Not yet verified"],
-
-    addons: [
-
-      { id: "extra-lemon", name: "Extra lemon", price: 15 },
-
-      { id: "extra-mint", name: "Extra mint", price: 10 },
-
-      { id: "extra-sugar", name: "Extra sugar", price: 0 },
-
-    ],
-
-    image:
-
-      "https://images.unsplash.com/photo-1656936637945-571e3f0893f9?w=700&auto=format&fit=crop",
-
-  },
-
-];
 
 // ==========================================
 
@@ -496,6 +150,39 @@ const categories = [
 // ==========================================
 
 function CustomerApp() {
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [menuLoading, setMenuLoading] = useState(true);
+  const [menuError, setMenuError] = useState("");
+  const [menuAttempt, setMenuAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadMenu() {
+      setMenuLoading(true);
+      setMenuError("");
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/menu`, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Menu request failed (${response.status}).`);
+        const data: Food[] = await response.json();
+        if (!Array.isArray(data)) throw new Error("Unexpected menu response.");
+        if (!controller.signal.aborted) setFoods(data);
+      } catch {
+        if (!controller.signal.aborted) {
+          setMenuError("Could not load the menu. Check your connection and try again.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setMenuLoading(false);
+      }
+    }
+
+    void loadMenu();
+    return () => controller.abort();
+  }, [menuAttempt]);
 
   const [activeCategory, setActiveCategory] = useState("All");
 
@@ -1105,7 +792,7 @@ orderNumber = confirmedOrderNumber;
 
     });
 
-  }, [activeCategory, search]);
+  }, [foods, activeCategory, search]);
 
   // ==========================================
 
@@ -1337,6 +1024,16 @@ orderNumber = confirmedOrderNumber;
 
           </div>
 
+          {menuLoading && <p role="status">Loading menu…</p>}
+          {menuError && (
+            <div role="alert">
+              <p>{menuError}</p>
+              <button type="button" onClick={() => setMenuAttempt(value => value + 1)}>
+                Retry loading menu
+              </button>
+            </div>
+          )}
+
           {/* FOOD CARDS */}
 
           <div className="food-grid">
@@ -1421,7 +1118,7 @@ orderNumber = confirmedOrderNumber;
 
           </div>
 
-          {filteredFoods.length === 0 && (
+          {!menuLoading && !menuError && filteredFoods.length === 0 && (
 
             <div className="empty-state">
 
