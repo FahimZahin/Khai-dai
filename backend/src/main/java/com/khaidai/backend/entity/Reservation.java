@@ -73,6 +73,9 @@ public class Reservation {
 
     public Reservation() {}
 
+    @Column(name = "deposit_credit_order_number", unique = true, length = 50)
+    private String depositCreditOrderNumber;
+
     public String getDepositState() { return depositState; }
 
     public void startDeposit(String reference, Instant expiry) {

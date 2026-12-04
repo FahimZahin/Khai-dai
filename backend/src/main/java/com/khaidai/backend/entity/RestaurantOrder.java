@@ -56,6 +56,13 @@ public class RestaurantOrder {
     )
     private List<OrderItem> items = new ArrayList<>();
 
+    @Column(name = "reservation_credit", precision = 10, scale = 2)
+    private BigDecimal reservationCredit;
+
+    public void setReservationCredit(BigDecimal credit) {
+        this.reservationCredit = credit;
+    }
+
     public RestaurantOrder() {
     }
 

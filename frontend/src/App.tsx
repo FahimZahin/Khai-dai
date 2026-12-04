@@ -514,6 +514,8 @@ function CustomerApp() {
   const [selectedAddons, setSelectedAddons] = useState<AddOn[]>([]);
 
   const [customerNote, setCustomerNote] = useState("");
+  const [reservationReference, setReservationReference] = useState("");
+  const [reservationPhone, setReservationPhone] = useState("");
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState("");
 
@@ -889,6 +891,16 @@ const submitOrder = async () => {
     }
   }
 
+  if (!pendingPaymentOrderNumber && reservationReference.trim()) {
+    if (subtotal <= 1500) {
+      setOrderError("The food subtotal must exceed ৳1,500 to use your reservation deposit.");
+      return;
+    }
+    if (!reservationPhone.trim()) {
+      setOrderError("Enter the phone number from your reservation.");
+      return;
+    }
+  }
   setIsSubmittingOrder(true);
   setOrderError("");
 
@@ -900,6 +912,8 @@ const submitOrder = async () => {
       const payload = {
         tableToken,
         customerNote: customerNote.trim() || null,
+        reservationReference: reservationReference.trim() || null,
+        reservationPhone: reservationReference.trim() ? reservationPhone.trim() : null,
         paymentMethod,
 
         items: cartItems.map((item) => ({
@@ -2323,6 +2337,28 @@ orderNumber = confirmedOrderNumber;
 
                   </div>
 
+                  <div>
+                    <label>
+                      Reservation deposit reference (optional)
+                      <input type="text" value={reservationReference}
+                        disabled={!!pendingPaymentOrderNumber}
+                        maxLength={30} placeholder="KR… from your receipt"
+                        onChange={e => setReservationReference(e.target.value)} />
+                    </label>
+                  </div>
+                  {reservationReference.trim() && (
+                    <div>
+                      <label>
+                        Booking phone number
+                        <input type="tel" value={reservationPhone}
+                          disabled={!!pendingPaymentOrderNumber}
+                          maxLength={30} onChange={e => setReservationPhone(e.target.value)} />
+                      </label>
+                    </div>
+                  )}
+                  {reservationReference.trim() && subtotal > 1500 && (
+                    <p>Reservation credit requested: ৳200. Balance if verified: ৳{subtotal - 200}.</p>
+                  )}
                   <div className="cart-total">
 
                     <span>Total</span>

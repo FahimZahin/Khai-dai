@@ -6,6 +6,8 @@ import java.util.List;
 
 public record CreateOrderRequest(
         String tableToken,
+        String reservationReference,
+        String reservationPhone,
         String customerNote,
         PaymentMethod paymentMethod,
         List<ItemRequest> items

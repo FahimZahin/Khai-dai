@@ -220,6 +220,9 @@ function ReservationPage() {
       <p>{receiptError || (receipt ? message : "Checking payment status...")}</p>
       {receipt && <p>Reservation #{receipt.reservationId} · Deposit ৳200</p>}
       <p>Reference: {receiptRef}</p>
+      {state === "PAID" && <p>Keep this reference. During your confirmed reservation,
+        enter it and your booking phone number at your table checkout to apply
+        ৳200 toward one food order over ৳1,500.</p>}
       <button type="button" onClick={() => {
         sessionStorage.removeItem("khaiReservationDeposit");
         window.location.assign("/reservations");

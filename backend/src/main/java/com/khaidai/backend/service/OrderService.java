@@ -30,13 +30,18 @@ import java.util.UUID;
 @Service
 public class OrderService {
 
+    private static final BigDecimal CREDIT_THRESHOLD = new BigDecimal("1500.00");
+    private static final BigDecimal RESERVATION_CREDIT = new BigDecimal("200.00");
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final OrderRepository orderRepository;
     private final TableRepository tableRepository;
 
     public OrderService(
             OrderRepository orderRepository,
-            TableRepository tableRepository
+            TableRepository tableRepository,
+            org.springframework.jdbc.core.JdbcTemplate jdbc
     ) {
+        this.jdbc = jdbc;
         this.orderRepository = orderRepository;
         this.tableRepository = tableRepository;
     }
@@ -204,6 +209,10 @@ public class OrderService {
             );
         }
 
+        BigDecimal credit = claimReservationCredit(request, table, order, orderTotal);
+        order.setReservationCredit(credit);
+        orderTotal = orderTotal.subtract(credit);
+
         // Save calculated totals
 
         order.setTotalAmount(
@@ -233,6 +242,46 @@ public class OrderService {
     // ==========================================
     // VALIDATE ITEM AND GET OFFICIAL FOOD
     // ==========================================
+
+    private BigDecimal claimReservationCredit(CreateOrderRequest request,
+            RestaurantTable table, RestaurantOrder order, BigDecimal subtotal) {
+        String input = request.reservationReference();
+        if (input == null || input.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        if (subtotal.compareTo(CREDIT_THRESHOLD) <= 0) {
+            throw badRequest("The food subtotal must exceed BDT 1,500 to use a reservation deposit.");
+        }
+        String reference = input.trim();
+        String phone = request.reservationPhone();
+        if (!reference.matches("KR[0-9a-f]{28}") || phone == null
+                || phone.isBlank() || phone.length() > 30) {
+            throw badRequest("Enter the reservation receipt reference and booking phone number.");
+        }
+
+        // Booking start/end use the application's local time, like ReservationService.
+        var now = java.time.LocalDateTime.now();
+        int claimed = jdbc.update("""
+            update reservations
+               set deposit_credit_order_number = ?
+             where deposit_reference = ?
+               and customer_phone = ?
+               and table_id = ?
+               and status = 'CONFIRMED'
+               and deposit_state = 'PAID'
+               and deposit_amount = ?
+               and reservation_start <= ?
+               and reservation_end > ?
+               and deposit_credit_order_number is null
+            """, order.getOrderNumber(), reference, phone.trim(), table.getId(),
+                RESERVATION_CREDIT, now, now);
+
+        if (claimed != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Credit unavailable. Check the reference, booking phone, table, reservation time and whether the deposit was already used.");
+        }
+        return RESERVATION_CREDIT;
+    }
 
     private MenuCatalog.FoodItem validateItem(
             CreateOrderRequest.ItemRequest item
