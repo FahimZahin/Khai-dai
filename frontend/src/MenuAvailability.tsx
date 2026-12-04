@@ -1,3 +1,4 @@
+import "./MenuAvailability.css";
 import { useEffect, useState } from "react";
 
 type Dish = { id: number; name: string; available: boolean };
@@ -46,13 +47,18 @@ export default function MenuAvailability({adminKey}: {adminKey: string}) {
     }
   }
 
-  return <section aria-label="Dish availability">
-    <h2>Dish availability</h2>
+  return <section className="dish-availability" aria-labelledby="dish-availability-title">
+    <h2 id="dish-availability-title">Dish availability</h2>
     {error && <p role="alert">{error} <button type="button"
       onClick={() => setAttempt(n => n + 1)}>Reload</button></p>}
-    <ul>{items.map(dish => <li key={dish.id}>
-      <strong>{dish.name}</strong> · {dish.available ? "Available" : "Sold out"}{" "}
-      <button type="button" disabled={busy !== null} onClick={() => void change(dish)}>
+    <ul className="dish-availability-grid">{items.map(dish => <li key={dish.id} className="dish-availability-card" data-available={dish.available}>
+      <div className="dish-availability-info">
+        <strong>{dish.name}</strong>
+        <span className="dish-availability-status">
+          {dish.available ? "Available" : "Sold out"}
+        </span>
+      </div>
+      <button type="button" className="dish-availability-action" aria-label={`${dish.available ? "Mark sold out" : "Make available"}: ${dish.name}`} disabled={busy !== null} onClick={() => void change(dish)}>
         {busy === dish.id ? "Saving…" : dish.available ? "Mark sold out" : "Make available"}
       </button>
     </li>)}</ul>
