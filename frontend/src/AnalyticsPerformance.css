@@ -1,0 +1,114 @@
+.sales-analytics {
+  --bi-ink: #193b31;
+  --bi-edge: #dbe3da;
+  gap: 16px;
+}
+.sales-analytics .analytics-toolbar {
+  align-items: end;
+  border-color: var(--bi-edge);
+  box-shadow: 0 5px 20px rgb(28 56 41 / 4%);
+}
+.bi-presets, .bi-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+}
+.bi-presets { background: #eff2eb; }
+.bi-presets button, .bi-tabs button, .bi-compare, .bi-comparison button {
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.bi-presets button { background: transparent; color: var(--bi-ink); }
+.bi-presets button:hover:enabled { background: #dfe9dd; }
+.bi-presets button:disabled { opacity: .55; }
+
+.bi-performance {
+  --signal: #77efb8;
+  --wash: rgb(119 239 184 / 13%);
+  min-width: 0;
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid #26473f;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 92% 0%, #244b40 0%, transparent 58%), #102622;
+  color: #f4fbf6;
+  box-shadow: 0 14px 35px rgb(15 42 32 / 12%);
+}
+.bi-performance[data-metric="reservations"] {
+  --signal: #f1c271; --wash: rgb(241 194 113 / 13%);
+}
+.bi-performance[data-metric="guests"] {
+  --signal: #90c8ff; --wash: rgb(144 200 255 / 13%);
+}
+.bi-heading, .bi-overview, .bi-inspector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.bi-heading h2 { margin: 0; color: #fff; font: 600 clamp(23px,3vw,36px)/1.15 Georgia,serif; }
+.bi-heading p, .bi-value span, .bi-comparison span, .bi-inspector label { color: #c0d3ca; }
+.bi-heading p { margin: 6px 0 0; font-size: 13px; }
+.bi-tabs { background: #112d26; border: 1px solid #49675c; }
+.bi-tabs button { background: transparent; color: #dcebe2; }
+.bi-tabs button[aria-pressed="true"] { background: var(--signal); color: #10241c; }
+.bi-overview { margin: 26px 0 16px; }
+.bi-value { display: grid; gap: 4px; min-width: 0; }
+.bi-value span { font-size: 13px; }
+.bi-value strong {
+  color: #fff; font-size: clamp(32px,4vw,56px); line-height: 1.08;
+  font-variant-numeric: tabular-nums; letter-spacing: -.04em; overflow-wrap: anywhere;
+}
+.bi-compare, .bi-comparison button {
+  border: 1px solid #57796a; background: #1c392f; color: #e6f6eb;
+}
+.bi-compare:hover, .bi-comparison button:hover { background: #274b3d; }
+.bi-comparison {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px;
+  padding: 10px 0; color: #ecf6ee; font-size: 13px;
+}
+.bi-chart-layout {
+  display: grid; grid-template-columns: auto minmax(0,1fr);
+  gap: 9px; margin: 12px 0;
+}
+.bi-axis {
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 7px 0; color: #bdd0c6; font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.bi-plot { display: block; width: 100%; height: clamp(150px,19vw,220px); }
+.bi-gridline { stroke: #3b584c; stroke-dasharray: 3 5; }
+.bi-area { fill: var(--wash); }
+.bi-line { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-linejoin: round; }
+.bi-crosshair { stroke: #ecf7ec; stroke-dasharray: 3 4; opacity: .65; }
+.bi-point { fill: var(--signal); }
+.bi-inspector { padding-top: 13px; border-top: 1px solid #395549; font-size: 13px; }
+.bi-inspector input { flex: 1 1 100px; min-width: 50px; accent-color: var(--signal); }
+.bi-inspector output { color: #e6f5eb; font-variant-numeric: tabular-nums; }
+.bi-no-data { padding: 20px 0; color: #c0d3ca; }
+.sales-analytics :is(.bi-tabs,.bi-presets,.bi-inspector,.bi-comparison) :focus-visible,
+.bi-compare:focus-visible { outline: 3px solid #edb675; outline-offset: 3px; }
+
+.sales-analytics .analytics-kpis {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap: 10px;
+}
+.sales-analytics .analytics-kpi {
+  gap: 7px; padding: 16px 18px; border-color: var(--bi-edge);
+}
+.sales-analytics .analytics-kpi strong { font-variant-numeric: tabular-nums; }
+.sales-analytics .analytics-kpi small { color: #58685f; }
+.sales-analytics .analytics-panel { border-color: var(--bi-edge); }
+@media (max-width: 600px) {
+  .bi-tabs button, .bi-presets button, .bi-compare { min-height: 42px; }
+  .bi-overview { margin-top: 18px; }
+  .bi-inspector output { width: 100%; }
+  .sales-analytics .analytics-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

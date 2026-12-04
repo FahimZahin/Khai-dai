@@ -6,6 +6,8 @@ import {
 } from "react";
 
 import "./SalesAnalytics.css";
+import AnalyticsPerformance from "./AnalyticsPerformance";
+import "./AnalyticsPerformance.css";
 
 const API_BASE_URL =
   `${window.location.protocol}//${window.location.hostname}:8090`;
@@ -89,13 +91,6 @@ function numberValue(value: number | string | null | undefined): number {
 
 function formatMoney(value: number | string): string {
   return `\u09F3${numberValue(value).toFixed(2)}`;
-}
-
-function formatChartDate(date: string): string {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-BD", {
-    day: "numeric",
-    month: "short",
-  });
 }
 
 async function getErrorMessage(response: Response): Promise<string> {
@@ -228,18 +223,6 @@ export default function SalesAnalytics({ adminKey }: Props) {
   const cashPercentage = paymentTotal > 0
     ? (cashRevenue / paymentTotal) * 100
     : 0;
-
-  const maxDailyRevenue = Math.max(
-    1,
-    ...(analytics?.dailyRevenue ?? []).map(
-      (item) => numberValue(item.revenue)
-    )
-  );
-
-  const maxDailyReservations = Math.max(
-    1,
-    ...(analytics?.dailyReservations ?? []).map(item => item.reservationCount)
-  );
 
   const maxItemQuantity = Math.max(
     1,
@@ -402,6 +385,22 @@ export default function SalesAnalytics({ adminKey }: Props) {
         onSubmit={applyDateRange}
       >
 
+        <div className="bi-presets" role="group" aria-label="Quick report periods">
+          {[7, 30, 90].map(days => (
+            <button key={days} type="button" disabled={loading}
+              onClick={() => {
+                const end = new Date();
+                const start = new Date(end);
+                start.setDate(end.getDate() - days + 1);
+                const range = {from: localDateString(start), to: localDateString(end)};
+                setFromDate(range.from);
+                setToDate(range.to);
+                setAppliedRange(range);
+              }}>
+              {days} days
+            </button>
+          ))}
+        </div>
         <div className="analytics-date-field">
           <label htmlFor="analytics-from">From date</label>
           <input
@@ -474,6 +473,14 @@ export default function SalesAnalytics({ adminKey }: Props) {
 
         <>
 
+          <AnalyticsPerformance
+            key={`${analytics.fromDate}/${analytics.toDate}`}
+            data={analytics}
+            apiBase={API_BASE_URL}
+            adminKey={adminKey}
+            reportUpdated={lastUpdated?.getTime() ?? 0}
+          />
+
           {/* KPI CARDS */}
 
           <section className="analytics-kpis">
@@ -528,107 +535,6 @@ export default function SalesAnalytics({ adminKey }: Props) {
               <strong>{analytics.totalGuests}</strong>
               <small>Guests across all reservation statuses</small>
             </article>
-          </section>
-
-          {/* DAILY REVENUE */}
-
-          <section className="analytics-panel">
-
-            <div className="analytics-panel-heading">
-              <div>
-                <span className="manager-eyebrow">
-                  REVENUE PERFORMANCE
-                </span>
-                <h2>Daily revenue</h2>
-              </div>
-              <strong>
-                {formatMoney(analytics.totalRevenue)}
-              </strong>
-            </div>
-
-            {analytics.dailyRevenue.length === 0 ? (
-
-              <div className="analytics-empty">
-                No revenue data available.
-              </div>
-
-            ) : (
-
-              <div className="analytics-chart">
-
-                {analytics.dailyRevenue.map((item) => {
-
-                  const amount = numberValue(item.revenue);
-
-                  const height = amount > 0
-                    ? Math.max(3, (amount / maxDailyRevenue) * 100)
-                    : 0;
-
-                  return (
-
-                    <div
-                      className="analytics-chart-column"
-                      key={item.date}
-                      title={`${item.date}: ${formatMoney(amount)}`}
-                    >
-
-                      <strong className="analytics-chart-value">
-                        {amount > 0 ? formatMoney(amount) : "—"}
-                      </strong>
-
-                      <div className="analytics-bar-track">
-                        <div
-                          className="analytics-bar"
-                          style={{ height: `${height}%` }}
-                        />
-                      </div>
-
-                      <span>{formatChartDate(item.date)}</span>
-
-                    </div>
-                  );
-                })}
-
-              </div>
-            )}
-
-          </section>
-
-          {/* DAILY RESERVATION TRENDS */}
-          <section className="analytics-panel">
-            <div className="analytics-panel-heading">
-              <div>
-                <span className="manager-eyebrow">BOOKING PERFORMANCE</span>
-                <h2>Daily reservations</h2>
-              </div>
-              <strong>{analytics.totalReservations} bookings</strong>
-            </div>
-            {analytics.dailyReservations.length === 0 ? (
-              <div className="analytics-empty">No reservation data available.</div>
-            ) : (
-              <div className="analytics-chart">
-                {analytics.dailyReservations.map(item => {
-                  const height = item.reservationCount > 0
-                    ? Math.max(3, item.reservationCount / maxDailyReservations * 100)
-                    : 0;
-                  return (
-                    <div className="analytics-chart-column"
-                      key={item.date}
-                      title={`${item.date}: ${item.reservationCount} bookings, ${item.guestCount} guests`}>
-                      <strong className="analytics-chart-value">
-                        {item.reservationCount}
-                      </strong>
-                      <div className="analytics-bar-track">
-                        <div className="analytics-bar"
-                          style={{ height: `${height}%` }} />
-                      </div>
-                      <span>{formatChartDate(item.date)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <p className="analytics-note">Based on scheduled reservation start dates.</p>
           </section>
 
           {/* RESERVATION STATUS BREAKDOWN */}
