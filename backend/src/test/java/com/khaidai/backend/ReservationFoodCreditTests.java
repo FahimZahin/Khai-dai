@@ -75,6 +75,8 @@ class ReservationFoodCreditTests {
         String orderNumber = claimedOrder();
         assertNotNull(orderNumber, "The reservation must record the order that used the credit");
         assertTrue(paid.body().contains(orderNumber), "The API must return the credited order");
+        assertReceipt(paid.body(), "1600", "200", "1400");
+        assertReceipt(readOrder(orderNumber), "1600", "200", "1400");
         assertMoney("1400.00", orderNumber, "total_amount");
         assertMoney("200.00", orderNumber, "reservation_credit");
 
@@ -88,7 +90,12 @@ class ReservationFoodCreditTests {
             select order_number from restaurant_orders
              where table_id=? and order_number<>?
             """, String.class, table.getId(), orderNumber);
+        assertReceipt(ordinary.body(), "1600", "0", "1600");
         assertMoney("1600.00", otherOrder, "total_amount");
+
+        // Orders created before reservation credits have a null credit column.
+        db.update("update restaurant_orders set reservation_credit=null where order_number=?", otherOrder);
+        assertReceipt(readOrder(otherOrder), "1600", "0", "1600");
         assertEquals(2, orderCount(table.getId()));
     }
 
@@ -143,6 +150,27 @@ class ReservationFoodCreditTests {
             .PUT(HttpRequest.BodyPublishers.ofString("{\"available\":" + available + "}"))
             .build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String readOrder(String number) throws Exception {
+        var req = HttpRequest.newBuilder(
+            URI.create("http://127.0.0.1:" + port + "/api/orders/" + number)).GET().build();
+        var response = client.send(req, HttpResponse.BodyHandlers.ofString());
+        expectStatus(response, 200);
+        return response.body();
+    }
+
+    private void assertReceipt(String body, String subtotal, String credit, String total) throws Exception {
+        var json = new tools.jackson.databind.ObjectMapper().readTree(body);
+        var expected = java.util.Map.of(
+            "foodSubtotal", subtotal, "reservationCredit", credit, "totalAmount", total);
+        for (var entry : expected.entrySet()) {
+            var field = json.get(entry.getKey());
+            assertNotNull(field, () -> "Missing " + entry.getKey() + " in " + body);
+            assertTrue(field.isNumber(), () -> "Expected numeric " + entry.getKey());
+            assertEquals(0, new BigDecimal(entry.getValue()).compareTo(field.decimalValue()),
+                () -> "Incorrect " + entry.getKey() + " in " + body);
+        }
     }
 
     private String claimedOrder() {

@@ -13,6 +13,8 @@ public record OrderResponse(
         Integer tableNumber,
         OrderStatus status,
         BigDecimal totalAmount,
+        BigDecimal foodSubtotal,
+        BigDecimal reservationCredit,
         Integer totalPreparationWorkMinutes,
         Instant createdAt,
         List<ItemResponse> items

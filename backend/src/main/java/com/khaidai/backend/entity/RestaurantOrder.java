@@ -59,6 +59,10 @@ public class RestaurantOrder {
     @Column(name = "reservation_credit", precision = 10, scale = 2)
     private BigDecimal reservationCredit;
 
+    public BigDecimal getReservationCredit() {
+        return reservationCredit == null ? BigDecimal.ZERO : reservationCredit;
+    }
+
     public void setReservationCredit(BigDecimal credit) {
         this.reservationCredit = credit;
     }

@@ -410,6 +410,8 @@ public class OrderService {
                 order.getStatus(),
 
                 order.getTotalAmount(),
+                order.getTotalAmount().add(order.getReservationCredit()),
+                order.getReservationCredit(),
 
                 order.getTotalPreparationWorkMinutes(),
 

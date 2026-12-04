@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import "./OrderReceipt.css";
 
 type TrackedOrderItem = {
   foodId: number;
@@ -21,6 +22,8 @@ type TrackedOrder = {
   tableNumber: number;
   status: string;
   totalAmount: number | string;
+  foodSubtotal?: number | string;
+  reservationCredit?: number | string;
   totalPreparationWorkMinutes: number;
   createdAt: string;
   items: TrackedOrderItem[];
@@ -404,6 +407,23 @@ export default function OrderTracking({
               </div>
 
             ))}
+
+            {Number(order.reservationCredit ?? 0) > 0 && order.foodSubtotal != null && (
+              <dl className="order-receipt-totals" aria-label="Order price breakdown">
+                <div>
+                  <dt>Food subtotal</dt>
+                  <dd>{formatMoney(order.foodSubtotal)}</dd>
+                </div>
+                <div className="order-receipt-credit">
+                  <dt>Reservation deposit applied</dt>
+                  <dd>−{formatMoney(order.reservationCredit ?? 0)}</dd>
+                </div>
+                <div className="order-receipt-final">
+                  <dt>Order total</dt>
+                  <dd>{formatMoney(order.totalAmount)}</dd>
+                </div>
+              </dl>
+            )}
 
           </div>
 

@@ -1,0 +1,40 @@
+.order-receipt-totals {
+  display: grid;
+  gap: 9px;
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px solid #e2e6dc;
+  border-radius: 12px;
+  background: #f7f8f3;
+  color: #294638;
+  font-size: 14px;
+}
+
+.order-receipt-totals > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.order-receipt-totals dt,
+.order-receipt-totals dd {
+  margin: 0;
+}
+
+.order-receipt-totals dd {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-receipt-credit {
+  color: #236344;
+}
+
+.order-receipt-final {
+  padding-top: 9px;
+  border-top: 1px solid #d9dfd3;
+  color: #203e30;
+  font-weight: 700;
+}
