@@ -9,6 +9,7 @@ type Status =
   | "NO_SHOW";
 
 type Reservation = {
+  depositState?: string | null;
   id: number;
   tableNumber: number;
   customerName: string;
@@ -354,6 +355,7 @@ export default function ManagerReservations({
                   <h3>{item.customerName}</h3>
                   <span className={`mr-status mr-${item.status.toLowerCase()}`}>
                     {item.status.replace("_", " ")}
+                    {item.depositState && ` · Deposit ${item.depositState}`}
                   </span>
                 </div>
 

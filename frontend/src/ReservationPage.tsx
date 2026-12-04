@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./ReservationPage.css";
 
 const API_BASE_URL =
@@ -26,6 +26,36 @@ function localDate(daysAhead: number) {
 }
 
 function ReservationPage() {
+  const [receiptRef] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get("deposit")
+      || sessionStorage.getItem("khaiReservationDeposit") || "");
+  const [receipt, setReceipt] = useState<{reservationId: number; state: string} | null>(null);
+  const [receiptError, setReceiptError] = useState("");
+
+  useEffect(() => {
+    if (!receiptRef) return;
+    let active = true;
+    let timer: number | undefined;
+    async function refresh() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/reservation-deposits/${encodeURIComponent(receiptRef)}`,
+          {cache: "no-store"});
+        if (!response.ok) throw new Error("Could not retrieve the deposit receipt.");
+        const result = await response.json();
+        if (!active) return;
+        setReceipt(result);
+        setReceiptError("");
+        if (result.state === "AWAITING") timer = window.setTimeout(refresh, 5000);
+      } catch {
+        if (active) {
+          setReceiptError("Could not check payment. Refresh this page to try again.");
+        }
+      }
+    }
+    void refresh();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [receiptRef]);
+
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -161,9 +191,10 @@ function ReservationPage() {
         throw new Error(await getErrorMessage(response));
       }
 
-      const result: ReservationResult = await response.json();
-
-      setSuccess(result);
+      const result: {reference: string; gatewayUrl: string} = await response.json();
+      if (!result.reference || !result.gatewayUrl) throw new Error("Invalid checkout response.");
+      sessionStorage.setItem("khaiReservationDeposit", result.reference);
+      window.location.assign(result.gatewayUrl);
       setAvailableTables([]);
       setSelectedTable("");
       setAvailabilityChecked(false);
@@ -176,6 +207,25 @@ function ReservationPage() {
       setSubmitting(false);
     }
   };
+
+  if (receiptRef) {
+    const state = receipt?.state;
+    const message = state === "PAID" ? "Deposit received. Your booking is pending manager confirmation."
+      : state === "REVIEW" ? "Payment received for review. Contact the restaurant before booking again."
+      : state === "EXPIRED" ? "Your table hold expired. If you were charged, contact the restaurant with this reference."
+      : state === "INIT_FAILED" ? "Checkout could not be opened. You may start another booking."
+      : "Payment has not been verified yet. The table hold lasts up to 15 minutes.";
+    return <main className="reservation-page"><section className="reservation-card" aria-live="polite">
+      <h1>Reservation deposit</h1>
+      <p>{receiptError || (receipt ? message : "Checking payment status...")}</p>
+      {receipt && <p>Reservation #{receipt.reservationId} · Deposit ৳200</p>}
+      <p>Reference: {receiptRef}</p>
+      <button type="button" onClick={() => {
+        sessionStorage.removeItem("khaiReservationDeposit");
+        window.location.assign("/reservations");
+      }}>Return to reservations</button>
+    </section></main>;
+  }
 
   return (
     <main className="reservation-page">
@@ -191,7 +241,7 @@ function ReservationPage() {
         <h1>Make a Reservation</h1>
         <p>
           Plan your visit. Choose your preferred time and reserve your table
-          at Khai-Dai.
+          at Khai-Dai. A ৳200 deposit is required. Complete checkout within 15 minutes.
         </p>
       </section>
 
@@ -275,11 +325,11 @@ function ReservationPage() {
               <label className="reservation-full">
                 Email address
                 <input
-                  type="email"
+                  type="email" required
                   maxLength={150}
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="you@example.com (optional)"
+                  placeholder="you@example.com"
                 />
               </label>
             </div>
@@ -422,7 +472,7 @@ function ReservationPage() {
               className="reservation-primary"
               disabled={submitting || !availabilityChecked || !selectedTable}
             >
-              {submitting ? "Submitting reservation..." : "Submit reservation"}
+              {submitting ? "Opening checkout..." : "Pay ৳200 reservation deposit"}
             </button>
 
             <p className="reservation-disclaimer">

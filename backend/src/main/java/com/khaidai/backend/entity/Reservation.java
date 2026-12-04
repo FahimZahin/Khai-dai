@@ -55,7 +55,32 @@ public class Reservation {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    // Null deposit fields identify bookings created before mandatory deposits.
+    @Column(name = "deposit_reference", unique = true, length = 30)
+    private String depositReference;
+
+    @Column(name = "deposit_amount", precision = 10, scale = 2)
+    private java.math.BigDecimal depositAmount;
+
+    @Column(name = "deposit_state", length = 24)
+    private String depositState;
+
+    @Column(name = "deposit_expires_at")
+    private Instant depositExpiresAt;
+
+    @Column(name = "deposit_validation_id", unique = true)
+    private String depositValidationId;
+
     public Reservation() {}
+
+    public String getDepositState() { return depositState; }
+
+    public void startDeposit(String reference, Instant expiry) {
+        depositReference = reference;
+        depositAmount = new java.math.BigDecimal("200.00");
+        depositState = "AWAITING";
+        depositExpiresAt = expiry;
+    }
 
     @PrePersist
     protected void onCreate() {

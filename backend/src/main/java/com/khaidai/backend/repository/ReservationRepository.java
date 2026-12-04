@@ -12,7 +12,7 @@ import java.util.List;
 public interface ReservationRepository
         extends JpaRepository<Reservation, Long> {
 
-    List<Reservation> findAllByOrderByReservationStartAsc();
+    List<Reservation> findAllByOrderByCreatedAtDescIdDesc();
 
     List<Reservation> findAllByReservationStartGreaterThanEqualAndReservationStartLessThanOrderByReservationStartAsc(
         java.time.LocalDateTime from,

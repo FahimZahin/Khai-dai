@@ -25,7 +25,11 @@ public class ReservationController {
 
     private final ReservationService reservationService;
 
-    public ReservationController(ReservationService reservationService) {
+    private final com.khaidai.backend.service.ReservationDeposits deposits;
+
+    public ReservationController(ReservationService reservationService,
+            com.khaidai.backend.service.ReservationDeposits deposits) {
+        this.deposits = deposits;
         this.reservationService = reservationService;
     }
 
@@ -40,11 +44,11 @@ public class ReservationController {
     }
 
     @PostMapping
-    public ResponseEntity<ReservationResponse> create(
+    public ResponseEntity<com.khaidai.backend.service.ReservationDeposits.Checkout> create(
         @Valid @RequestBody
         ReservationRequests.CreateReservationRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(reservationService.create(request));
+            .body(deposits.start(request));
     }
 }

@@ -39,7 +39,7 @@ public class ReservationService {
 
     @Transactional
     public ReservationResponse create(
-        ReservationRequests.CreateReservationRequest request
+        ReservationRequests.CreateReservationRequest request, String reference
     ) {
         validateRequest(request);
 
@@ -79,6 +79,7 @@ public class ReservationService {
             request.specialRequest().isBlank()
                 ? null : request.specialRequest().trim()
         );
+        reservation.startDeposit(reference, java.time.Instant.now().plusSeconds(15 * 60));
         reservation.setStatus(ReservationStatus.PENDING);
 
         return ReservationResponse.from(
@@ -113,7 +114,7 @@ public class ReservationService {
     @Transactional(readOnly = true)
     public List<ReservationResponse> getAll(String adminKey) {
         validateAdminKey(adminKey);
-        return reservationRepository.findAllByOrderByReservationStartAsc()
+        return reservationRepository.findAllByOrderByCreatedAtDescIdDesc()
             .stream()
             .map(ReservationResponse::from)
             .toList();
@@ -138,6 +139,7 @@ public class ReservationService {
                 HttpStatus.NOT_FOUND, "Reservation not found."
             ));
 
+        requireSettledDeposit(reservation);
         ReservationStatus current = reservation.getStatus();
         ReservationStatus next = request.status();
 
@@ -225,6 +227,7 @@ public class ReservationService {
                 "Reservation not found."
             ));
 
+        requireSettledDeposit(reservation);
         if (reservation.getStatus() != ReservationStatus.PENDING &&
             reservation.getStatus() != ReservationStatus.CONFIRMED) {
             throw new ResponseStatusException(
@@ -301,6 +304,14 @@ public class ReservationService {
                 HttpStatus.BAD_REQUEST,
                 "Reservation duration must be between 30 and 240 minutes."
             );
+        }
+    }
+
+    private void requireSettledDeposit(Reservation reservation) {
+        String state = reservation.getDepositState();
+        if (state != null && !"PAID".equals(state)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Only bookings with a verified deposit can be managed.");
         }
     }
 
