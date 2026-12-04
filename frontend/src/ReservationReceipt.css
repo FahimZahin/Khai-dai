@@ -1,0 +1,27 @@
+.reservation-receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  margin: 18px 0;
+  border: 1px solid #e4e6dc;
+  border-radius: 12px;
+  background: #e4e6dc;
+}
+.reservation-receipt-grid > div {
+  min-width: 0;
+  padding: 13px 15px;
+  background: #fafbf7;
+}
+.reservation-receipt-grid dt {
+  margin: 0 0 5px;
+  color: #59695e;
+  font-size: 12px;
+}
+.reservation-receipt-grid dd {
+  margin: 0;
+  color: #203e30;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

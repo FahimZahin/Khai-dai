@@ -1,5 +1,30 @@
 import { useEffect, useState } from "react";
 import "./ReservationPage.css";
+import "./ReservationReceipt.css";
+
+type DepositReceipt = {
+  reservationId: number;
+  state: string;
+  bookingStatus: string;
+  tableNumber: number;
+  partySize: number;
+  reservationStart: string;
+  reservationEnd: string;
+};
+
+const bookingMessages: Record<string, string> = {
+  PENDING: "Your request is waiting for manager confirmation.",
+  CONFIRMED: "Your table is confirmed. Your latest booking details are below.",
+  CANCELLED: "Your reservation has been cancelled.",
+  COMPLETED: "Your visit has been marked complete.",
+  NO_SHOW: "The restaurant marked this reservation as a no-show."
+};
+
+// Reservation timestamps are restaurant-local wall times.
+function receiptDateTime(value: string) {
+  const [date, time] = value.split("T");
+  return `${date} · ${time?.slice(0, 5) ?? ""}`;
+}
 
 const API_BASE_URL =
   `${window.location.protocol}//${window.location.hostname}:8090`;
@@ -29,7 +54,7 @@ function ReservationPage() {
   const [receiptRef] = useState(() =>
     new URLSearchParams(window.location.hash.slice(1)).get("deposit")
       || sessionStorage.getItem("khaiReservationDeposit") || "");
-  const [receipt, setReceipt] = useState<{reservationId: number; state: string} | null>(null);
+  const [receipt, setReceipt] = useState<DepositReceipt | null>(null);
   const [receiptError, setReceiptError] = useState("");
 
   useEffect(() => {
@@ -40,15 +65,25 @@ function ReservationPage() {
       try {
         const response = await fetch(`${API_BASE_URL}/api/reservation-deposits/${encodeURIComponent(receiptRef)}`,
           {cache: "no-store"});
+        if (response.status === 400 || response.status === 404) {
+          if (active) setReceiptError("Receipt not found. Check the original reservation link.");
+          return;
+        }
         if (!response.ok) throw new Error("Could not retrieve the deposit receipt.");
-        const result = await response.json();
+        const result: DepositReceipt = await response.json();
         if (!active) return;
         setReceipt(result);
         setReceiptError("");
-        if (result.state === "AWAITING") timer = window.setTimeout(refresh, 5000);
+        if (result.state === "AWAITING") {
+          timer = window.setTimeout(refresh, 5000);
+        } else if (result.state === "PAID" &&
+                   ["PENDING", "CONFIRMED"].includes(result.bookingStatus)) {
+          timer = window.setTimeout(refresh, 15000);
+        }
       } catch {
         if (active) {
-          setReceiptError("Could not check payment. Refresh this page to try again.");
+          setReceiptError("Could not refresh your receipt. Retrying in 15 seconds.");
+          timer = window.setTimeout(refresh, 15000);
         }
       }
     }
@@ -211,17 +246,33 @@ function ReservationPage() {
 
   if (receiptRef) {
     const state = receipt?.state;
-    const message = state === "PAID" ? "Deposit received. Your booking is pending manager confirmation."
+    const message = state === "PAID"
+      ? (bookingMessages[receipt?.bookingStatus ?? ""] ?? "Deposit received.")
       : state === "REVIEW" ? "Payment received for review. Contact the restaurant before booking again."
       : state === "EXPIRED" ? "Your table hold expired. If you were charged, contact the restaurant with this reference."
       : state === "INIT_FAILED" ? "Checkout could not be opened. You may start another booking."
       : "Payment has not been verified yet. The table hold lasts up to 15 minutes.";
     return <main className="reservation-page"><section className="reservation-card" aria-live="polite">
-      <h1>Reservation deposit</h1>
-      <p>{receiptError || (receipt ? message : "Checking payment status...")}</p>
-      {receipt && <p>Reservation #{receipt.reservationId} · Deposit ৳200</p>}
+      <h1>Your reservation</h1>
+      {receiptError && <p role="status">{receiptError}</p>}
+      {receipt ? (
+        <>
+          <p>{message}</p>
+          <dl className="reservation-receipt-grid">
+            <div><dt>Reservation</dt><dd>#{receipt.reservationId}</dd></div>
+            <div><dt>Deposit</dt><dd>৳200 · {receipt.state.replaceAll("_", " ")}</dd></div>
+            {receipt.state === "PAID" && (
+              <div><dt>Booking status</dt><dd>{receipt.bookingStatus.replaceAll("_", " ")}</dd></div>
+            )}
+            <div><dt>Table</dt><dd>{receipt.tableNumber}</dd></div>
+            <div><dt>Guests</dt><dd>{receipt.partySize}</dd></div>
+            <div><dt>Arrival · restaurant time</dt><dd>{receiptDateTime(receipt.reservationStart)}</dd></div>
+            <div><dt>End · restaurant time</dt><dd>{receiptDateTime(receipt.reservationEnd)}</dd></div>
+          </dl>
+        </>
+      ) : !receiptError && <p>Checking your reservation…</p>}
       <p>Reference: {receiptRef}</p>
-      {state === "PAID" && <p>Keep this reference. During your confirmed reservation,
+      {state === "PAID" && ["PENDING", "CONFIRMED"].includes(receipt?.bookingStatus ?? "") && <p>Keep this reference. During your confirmed reservation,
         enter it and your booking phone number at your table checkout to apply
         ৳200 toward one food order over ৳1,500.</p>}
       <button type="button" onClick={() => {

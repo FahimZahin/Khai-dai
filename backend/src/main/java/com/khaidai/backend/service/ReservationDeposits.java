@@ -28,7 +28,10 @@ class ReservationDepositScheduling {}
 @Service
 public class ReservationDeposits {
     public record Checkout(long reservationId, String reference, String gatewayUrl) {}
-    public record Receipt(long reservationId, String state) {}
+    public record Receipt(long reservationId, String state, String bookingStatus,
+                          int tableNumber, int partySize,
+                          java.time.LocalDateTime reservationStart,
+                          java.time.LocalDateTime reservationEnd) {}
 
     private final ReservationService bookings;
     private final JdbcTemplate db;
@@ -113,8 +116,16 @@ public class ReservationDeposits {
             throw problem(HttpStatus.BAD_REQUEST, "Invalid deposit reference.");
         }
         return db.query("""
-                select id, deposit_state from reservations where deposit_reference=?
-                """, (rs, row) -> new Receipt(rs.getLong(1), rs.getString(2)), ref)
+                select r.id, r.deposit_state, r.status, t.table_number, r.party_size,
+                       r.reservation_start, r.reservation_end
+                  from reservations r
+                  join restaurant_tables t on t.id = r.table_id
+                 where r.deposit_reference=?
+                """, (rs, row) -> new Receipt(
+                    rs.getLong("id"), rs.getString("deposit_state"), rs.getString("status"),
+                    rs.getInt("table_number"), rs.getInt("party_size"),
+                    rs.getObject("reservation_start", java.time.LocalDateTime.class),
+                    rs.getObject("reservation_end", java.time.LocalDateTime.class)), ref)
                 .stream().findFirst().orElseThrow(() ->
                     problem(HttpStatus.NOT_FOUND, "Deposit not found."));
     }

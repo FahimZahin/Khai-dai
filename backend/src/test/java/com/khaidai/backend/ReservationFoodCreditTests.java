@@ -173,6 +173,52 @@ class ReservationFoodCreditTests {
         }
     }
 
+    @Test
+    void customerReceiptReflectsConfirmationReschedulingAndCancellation() throws Exception {
+        var table = tables.saveAndFlush(new RestaurantTable(97, token));
+        var start = LocalDateTime.now().plusDays(1).withSecond(0).withNano(0);
+        db.update("""
+            insert into reservations
+                (table_id, customer_name, customer_phone, party_size, reservation_start,
+                 reservation_end, duration_minutes, status, created_at, updated_at,
+                 deposit_reference, deposit_amount, deposit_state)
+            values (?, ?, ?, 3, ?, ?, 60, 'PENDING', current_timestamp, current_timestamp,
+                    ?, 200, 'PAID')
+            """, table.getId(), "Private customer", phone, start, start.plusHours(1), reference);
+
+        var pending = reservationReceipt();
+        assertEquals("PAID", pending.get("state").asString());
+        assertEquals("PENDING", pending.get("bookingStatus").asString());
+        assertEquals(97, pending.get("tableNumber").asInt());
+        assertEquals(3, pending.get("partySize").asInt());
+        assertFalse(pending.has("customerPhone"));
+        assertFalse(pending.has("customerName"));
+        assertFalse(pending.has("customerEmail"));
+
+        var later = start.plusHours(2);
+        db.update("""
+            update reservations set status='CONFIRMED', reservation_start=?, reservation_end=?
+             where deposit_reference=?
+            """, later, later.plusHours(1), reference);
+        var confirmed = reservationReceipt();
+        assertEquals("CONFIRMED", confirmed.get("bookingStatus").asString());
+        assertEquals(later, LocalDateTime.parse(confirmed.get("reservationStart").asString()));
+        assertEquals(later.plusHours(1), LocalDateTime.parse(confirmed.get("reservationEnd").asString()));
+
+        db.update("update reservations set status='CANCELLED' where deposit_reference=?", reference);
+        var cancelled = reservationReceipt();
+        assertEquals("CANCELLED", cancelled.get("bookingStatus").asString());
+        assertEquals("PAID", cancelled.get("state").asString());
+    }
+
+    private tools.jackson.databind.JsonNode reservationReceipt() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(
+            "http://127.0.0.1:" + port + "/api/reservation-deposits/" + reference)).GET().build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        expectStatus(response, 200);
+        return new tools.jackson.databind.ObjectMapper().readTree(response.body());
+    }
+
     private String claimedOrder() {
         return db.queryForObject("""
             select deposit_credit_order_number from reservations where deposit_reference=?
