@@ -18,6 +18,7 @@ public record ReservationResponse(
     ReservationStatus status,
     String specialRequest,
     String depositState,
+    String depositReference,
     Instant createdAt
 ) {
     public static ReservationResponse from(Reservation r) {
@@ -34,6 +35,7 @@ public record ReservationResponse(
             r.getStatus(),
             r.getSpecialRequest(),
             r.getDepositState(),
+            r.getDepositReference(),
             r.getCreatedAt()
         );
     }

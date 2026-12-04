@@ -11,6 +11,7 @@ type Status =
   | "NO_SHOW";
 
 type Reservation = {
+  depositReference?: string | null;
   depositState?: string | null;
   id: number;
   tableNumber: number;
@@ -91,6 +92,17 @@ export default function ManagerReservations({
     };
   }, []);
   const [search, setSearch] = useState("");
+  const [copyResult, setCopyResult] = useState<{id: number; message: string} | null>(null);
+
+  async function copyReference(item: Reservation) {
+    if (!item.depositReference) return;
+    try {
+      await navigator.clipboard.writeText(item.depositReference);
+      setCopyResult({id: item.id, message: "Copied"});
+    } catch {
+      setCopyResult({id: item.id, message: "Select the reference and copy it manually."});
+    }
+  }
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -389,7 +401,24 @@ export default function ManagerReservations({
             <article className="mr-card" key={item.id}>
               <div className="mr-card-top">
                 <div>
-                  <span className="mr-id">RESERVATION #{item.id}</span>
+                  <div className="mr-reference-line">
+                    <span className="mr-id">RESERVATION #{item.id}</span>
+                    {item.depositReference && (
+                      <>
+                        <code className="mr-deposit-reference" title="Reservation payment reference">
+                          {item.depositReference}
+                        </code>
+                        <button type="button" className="mr-copy-reference"
+                          aria-label={`Copy payment reference for reservation ${item.id}`}
+                          onClick={() => void copyReference(item)}>
+                          Copy
+                        </button>
+                        {copyResult?.id === item.id && (
+                          <span className="mr-copy-feedback" role="status">{copyResult.message}</span>
+                        )}
+                      </>
+                    )}
+                  </div>
                   <h3>{item.customerName}</h3>
                   <span className={`mr-status mr-${item.status.toLowerCase()}`}>
                     {item.status.replace("_", " ")}
