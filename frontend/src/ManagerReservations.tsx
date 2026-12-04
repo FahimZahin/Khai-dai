@@ -12,6 +12,7 @@ type Status =
 
 type Reservation = {
   depositReference?: string | null;
+  depositCreditOrderNumber?: string | null;
   depositState?: string | null;
   id: number;
   tableNumber: number;
@@ -282,6 +283,8 @@ export default function ManagerReservations({
     const matchesSearch =
       !term ||
       String(item.id).includes(term) ||
+      item.depositReference?.toLowerCase().includes(term) ||
+      item.depositCreditOrderNumber?.toLowerCase().includes(term) ||
       item.customerName.toLowerCase().includes(term) ||
       item.customerPhone.toLowerCase().includes(term) ||
       String(item.tableNumber).includes(term);
@@ -366,7 +369,7 @@ export default function ManagerReservations({
       <input
         className="mr-search"
         type="search"
-        placeholder="Search ID, customer, phone or table..."
+        placeholder="Search booking, customer, phone, table, KR reference or KD order..."
         value={search}
         onChange={event => setSearch(event.target.value)}
       />
@@ -457,6 +460,22 @@ export default function ManagerReservations({
                   <strong>{dateLabel(item.reservationEnd)}</strong>
                 </div>
               </div>
+
+              {item.depositState === "PAID" && (
+                <div className="mr-food-credit">
+                  <span className="mr-food-credit-label">Food bill credit</span>
+                  {item.depositCreditOrderNumber ? (
+                    <>
+                      <strong>৳200 applied</strong>
+                      <code title="Food order that used this deposit">
+                        {item.depositCreditOrderNumber}
+                      </code>
+                    </>
+                  ) : (
+                    <span>৳200 · Not applied to a food order</span>
+                  )}
+                </div>
+              )}
 
               {item.specialRequest && (
                 <div className="mr-note">

@@ -76,6 +76,8 @@ public class Reservation {
     @Column(name = "deposit_credit_order_number", unique = true, length = 50)
     private String depositCreditOrderNumber;
 
+    public String getDepositCreditOrderNumber() { return depositCreditOrderNumber; }
+
     public String getDepositReference() { return depositReference; }
 
     public String getDepositState() { return depositState; }

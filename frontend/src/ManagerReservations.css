@@ -140,3 +140,22 @@
 .mr-reference-line .mr-copy-reference:hover { background: #eef2e9; }
 .mr-copy-reference:focus-visible { outline: 2px solid #a95e2e; outline-offset: 2px; }
 .mr-copy-feedback { color: #425c48; font-size: 12px; }
+
+.mr-food-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 12px;
+  padding: 11px 0;
+  border-top: 1px solid #e8eae2;
+  color: #365340;
+  font-size: 13px;
+}
+.mr-food-credit-label { color: #536458; font-weight: 600; }
+.mr-food-credit strong { color: #236344; }
+.mr-food-credit code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  user-select: all;
+  font: 12px/1.45 ui-monospace, Consolas, monospace;
+}

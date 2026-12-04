@@ -60,6 +60,8 @@ class ReservationFoodCreditTests {
             now.minusMinutes(10), now.plusMinutes(50), 60, "CONFIRMED",
             reference, new BigDecimal("200.00"), "PAID");
 
+        assertManagerCreditOrder(null);
+
         // Four servings at 320 + boiled egg 25 + raita 30 = exactly 1,500.
         String boundaryAddons = """
             [{"id":"boiled-egg"},{"id":"raita"}]
@@ -79,6 +81,7 @@ class ReservationFoodCreditTests {
         assertReceipt(readOrder(orderNumber), "1600", "200", "1400");
         assertMoney("1400.00", orderNumber, "total_amount");
         assertMoney("200.00", orderNumber, "reservation_credit");
+        assertManagerCreditOrder(orderNumber);
 
         expectStatus(post(5, "[]", reference, phone), 409);
         assertEquals(orderNumber, claimedOrder());
@@ -217,6 +220,31 @@ class ReservationFoodCreditTests {
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
         expectStatus(response, 200);
         return new tools.jackson.databind.ObjectMapper().readTree(response.body());
+    }
+
+    private void assertManagerCreditOrder(String expectedOrder) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(
+            "http://127.0.0.1:" + port + "/api/admin/reservations"))
+            .header("X-Admin-Key", "availability-test-key")
+            .GET().build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        expectStatus(response, 200);
+        var rows = new tools.jackson.databind.ObjectMapper().readTree(response.body());
+
+        for (var row : rows) {
+            var ref = row.get("depositReference");
+            if (ref == null || !reference.equals(ref.asString())) continue;
+            var linked = row.get("depositCreditOrderNumber");
+            if (expectedOrder == null) {
+                assertTrue(linked == null || linked.isNull(),
+                    "An unused deposit should have no linked food order");
+            } else {
+                assertNotNull(linked, "Manager response is missing the credited order");
+                assertEquals(expectedOrder, linked.asString());
+            }
+            return;
+        }
+        fail("The manager reservation list did not contain the test booking.");
     }
 
     private String claimedOrder() {
