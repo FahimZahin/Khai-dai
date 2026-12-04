@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./ManagerReservations.css";
+import "./ReservationDateFilter.css";
+import { restaurantDate, reservationsOnDate } from "./reservationDates";
 
 type Status =
   | "PENDING"
@@ -75,6 +77,19 @@ export default function ManagerReservations({
 }) {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [filter, setFilter] = useState<Filter>("ALL");
+  const [dateMode, setDateMode] = useState<"all" | "today" | "custom">("all");
+  const [today, setToday] = useState(() => restaurantDate());
+  const [customDate, setCustomDate] = useState(() => restaurantDate());
+
+  useEffect(() => {
+    const updateDay = () => setToday(restaurantDate());
+    const timer = window.setInterval(updateDay, 30000);
+    window.addEventListener("focus", updateDay);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", updateDay);
+    };
+  }, []);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<number | null>(null);
@@ -245,7 +260,9 @@ export default function ManagerReservations({
     }
   };
 
-  const visible = reservations.filter(item => {
+  const selectedDate = dateMode === "today" ? today : dateMode === "custom" ? customDate : null;
+  const datedReservations = reservationsOnDate(reservations, selectedDate);
+  const visible = datedReservations.filter(item => {
     const matchesFilter = filter === "ALL" || item.status === filter;
 
     const term = search.trim().toLowerCase();
@@ -260,17 +277,17 @@ export default function ManagerReservations({
     return matchesFilter && matchesSearch;
   });
 
-  const pending = reservations.filter(
+  const pending = datedReservations.filter(
     item => item.status === "PENDING"
   ).length;
 
-  const confirmed = reservations.filter(
+  const confirmed = datedReservations.filter(
     item => item.status === "CONFIRMED"
   ).length;
-  const completed = reservations.filter(
+  const completed = datedReservations.filter(
     item => item.status === "COMPLETED"
   ).length;
-  const noShow = reservations.filter(
+  const noShow = datedReservations.filter(
     item => item.status === "NO_SHOW"
   ).length;
 
@@ -293,10 +310,26 @@ export default function ManagerReservations({
       </div>
 
       <TableCapacity adminKey={adminKey} />
+      <div className="mr-date-toolbar" role="group" aria-label="Filter by arrival date">
+        <span className="mr-date-label">Arrival date</span>
+        <div className="mr-date-options">
+          <button type="button" aria-pressed={dateMode === "all"}
+            onClick={() => setDateMode("all")}>All dates</button>
+          <button type="button" aria-pressed={dateMode === "today"}
+            onClick={() => { setToday(restaurantDate()); setDateMode("today"); }}>Today</button>
+          <button type="button" aria-pressed={dateMode === "custom"}
+            onClick={() => setDateMode("custom")}>Choose date</button>
+        </div>
+        {dateMode === "custom" && (
+          <input type="date" aria-label="Reservation arrival date" value={customDate}
+            onChange={e => setCustomDate(e.target.value)} />
+        )}
+      </div>
+
       <div className="mr-stats">
         <article>
           <span>Total reservations</span>
-          <strong>{reservations.length}</strong>
+          <strong>{datedReservations.length}</strong>
         </article>
         <article>
           <span>Pending confirmation</span>
@@ -346,7 +379,9 @@ export default function ManagerReservations({
       ) : visible.length === 0 ? (
         <div className="mr-empty">
           <h3>No reservations found</h3>
-          <p>Try another search or filter.</p>
+          <p>{dateMode === "custom" && !customDate
+            ? "Choose an arrival date to see bookings."
+            : "Try another arrival date, search or status."}</p>
         </div>
       ) : (
         <div className="mr-list">

@@ -1,0 +1,43 @@
+.mr-date-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 16px 0;
+}
+.mr-date-label { color: #294638; font-size: 14px; font-weight: 700; }
+.mr-date-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #dedfd5;
+  border-radius: 10px;
+  background: #eceee6;
+}
+.mr-date-options button {
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 7px;
+  color: #294638;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mr-date-options button[aria-pressed="true"] { color: #fff; background: #235139; }
+.mr-date-toolbar input {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #ced6ca;
+  border-radius: 8px;
+  color: #203e30;
+  background: #fff;
+  font: inherit;
+}
+.mr-date-toolbar :focus-visible { outline: 3px solid #ac612d; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .mr-date-options button { min-height: 44px; }
+}
