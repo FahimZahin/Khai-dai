@@ -52,6 +52,7 @@ function waitingLabel(value: string) {
 }
 
 type Order = {
+  updatedAt: string;
   id: number;
   orderNumber: string;
   tableNumber: number;
@@ -212,7 +213,9 @@ export default function WaiterPortal() {
       const readyIds = new Set(safeQueue.filter(order => order.status === "READY").map(order => order.id));
       const requestIds = new Set(safeRequests.map(request => request.id));
       const newRequests = seenRequestIdsRef.current === null ? [] : safeRequests.filter(request => !seenRequestIdsRef.current!.has(request.id));
-      const newReadyOrders = seenReadyOrderIdsRef.current === null ? [] : safeQueue.filter(order => order.status === "READY" && !seenReadyOrderIdsRef.current!.has(order.id));
+      const newReadyOrders = safeQueue.filter(order => order.status === "READY" &&
+        (!seenReadyOrderIdsRef.current?.has(order.id) ||
+          Date.now() - Date.parse(order.updatedAt) >= 120000));
       seenRequestIdsRef.current = requestIds;
       seenReadyOrderIdsRef.current = readyIds;
       if (newRequests.length || newReadyOrders.length) {
@@ -233,6 +236,7 @@ export default function WaiterPortal() {
         }
         if (typeof navigator.vibrate === "function") navigator.vibrate([180, 80, 180]);
       }
+      if (!safeQueue.length && !safeRequests.length) setNotificationMessage("");
       setOrders(safeQueue);
       setHistory(Array.isArray(served) ? served : []);
       setServiceRequests(safeRequests);

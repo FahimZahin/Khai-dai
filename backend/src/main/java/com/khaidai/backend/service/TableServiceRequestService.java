@@ -278,7 +278,7 @@ public class TableServiceRequestService {
                     );
 
             long readyOrders =
-                    orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+                    orderRepository.countByDeliveryWaiterIdAndStatus(
                             waiter.getId(),
                             OrderStatus.READY
                     );

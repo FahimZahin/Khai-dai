@@ -29,9 +29,7 @@ public class WaiterOrderService {
         var waiter = waiterAuthService.authenticate(authorization);
 
         return orderRepository
-                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusOrderByCreatedAtAsc(
-                        waiter.chefId(), OrderStatus.READY
-                )
+                .deliveryQueue(waiter.chefId(), java.time.Instant.now().minusSeconds(120))
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -42,9 +40,7 @@ public class WaiterOrderService {
         var waiter = waiterAuthService.authenticate(authorization);
 
         return orderRepository
-                .findAllByRestaurantTable_AssignedWaiter_IdAndStatusInOrderByCreatedAtDesc(
-                        waiter.chefId(), List.of(OrderStatus.SERVED)
-                )
+                .deliveryHistory(waiter.chefId())
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -64,11 +60,12 @@ public class WaiterOrderService {
                         "Order not found."
                 ));
 
-        if (order.getRestaurantTable().getAssignedWaiter() == null ||
-                !order.getRestaurantTable().getAssignedWaiter().getId().equals(waiter.chefId())) {
+        if (order.getStatus() == OrderStatus.READY &&
+                !waiter.chefId().equals(order.getDeliveryWaiterId()) &&
+                order.deliveryStart().isAfter(java.time.Instant.now().minusSeconds(120))) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "This order belongs to a table that is not assigned to you."
+                    "This delivery is assigned to another waiter."
             );
         }
 
@@ -79,6 +76,7 @@ public class WaiterOrderService {
             );
         }
 
+        order.setDeliveryWaiterId(waiter.chefId());
         order.setStatus(OrderStatus.SERVED);
 
         return toResponse(orderRepository.save(order));
@@ -115,7 +113,7 @@ public class WaiterOrderService {
                 order.getTotalPreparationWorkMinutes(),
                 order.getCustomerNote(),
                 order.getCreatedAt(),
-                order.getUpdatedAt(),
+                order.getStatus() == OrderStatus.READY ? order.deliveryStart() : order.getUpdatedAt(),
                 null,
                 null,
                 null,

@@ -16,6 +16,24 @@ import java.util.Optional;
 public interface OrderRepository
         extends JpaRepository<RestaurantOrder, Long> {
 
+    @Query("""
+        select o from RestaurantOrder o
+        where o.status = com.khaidai.backend.entity.OrderStatus.READY
+          and (o.deliveryWaiterId = :id or coalesce(o.readySince,o.updatedAt) <= :cutoff)
+        order by coalesce(o.readySince,o.updatedAt),o.id
+        """)
+    List<RestaurantOrder> deliveryQueue(@Param("id") Long id, @Param("cutoff") Instant cutoff);
+
+    @Query("""
+        select o from RestaurantOrder o left join o.restaurantTable.assignedWaiter w
+        where o.status = com.khaidai.backend.entity.OrderStatus.SERVED
+          and (o.deliveryWaiterId = :id or (o.deliveryWaiterId is null and w.id = :id))
+        order by o.updatedAt desc
+        """)
+    List<RestaurantOrder> deliveryHistory(@Param("id") Long id);
+
+    long countByDeliveryWaiterIdAndStatus(Long id, OrderStatus status);
+
     Optional<RestaurantOrder> findByOrderNumber(String orderNumber);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

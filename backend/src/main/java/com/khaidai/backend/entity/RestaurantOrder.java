@@ -31,6 +31,16 @@ public class RestaurantOrder {
     @JoinColumn(name = "assigned_chef_id")
     private StaffMember assignedChef;
 
+    @Column(name = "delivery_waiter_id")
+    private Long deliveryWaiterId;
+
+    @Column(name = "ready_since")
+    private Instant readySince;
+
+    public Long getDeliveryWaiterId() { return deliveryWaiterId; }
+    public void setDeliveryWaiterId(Long id) { deliveryWaiterId = id; }
+    public Instant deliveryStart() { return readySince == null ? updatedAt : readySince; }
+
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
@@ -115,6 +125,9 @@ public class RestaurantOrder {
     }
 
     public void setStatus(OrderStatus status) {
+        if (status == OrderStatus.READY && this.status != status) {
+            readySince = Instant.now();
+        }
         this.status = status;
     }
 
