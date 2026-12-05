@@ -36,6 +36,12 @@ public class ReservationAdminController {
         return reservationService.getAll(adminKey);
     }
 
+    @PutMapping("/{id}/check-in")
+    public ReservationResponse checkIn(@PathVariable Long id,
+            @RequestHeader(value = "X-Admin-Key", required = false) String key) {
+        return reservationService.checkIn(id, key);
+    }
+
     @PatchMapping("/{id}/status")
     public ReservationResponse updateStatus(
         @PathVariable Long id,

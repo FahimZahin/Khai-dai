@@ -139,7 +139,7 @@ public class ReservationService {
             );
         }
 
-        Reservation reservation = reservationRepository.findById(id)
+        Reservation reservation = reservationRepository.findForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND, "Reservation not found."
             ));
@@ -147,6 +147,10 @@ public class ReservationService {
         requireSettledDeposit(reservation);
         ReservationStatus current = reservation.getStatus();
         ReservationStatus next = request.status();
+        if (next == ReservationStatus.NO_SHOW && reservation.getCheckedInAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "This guest has already checked in.");
+        }
 
         if (current == next) {
             return ReservationResponse.from(reservation);
@@ -226,7 +230,7 @@ public class ReservationService {
 
         validateDuration(request.durationMinutes());
 
-        Reservation reservation = reservationRepository.findById(id)
+        Reservation reservation = reservationRepository.findForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Reservation not found."
@@ -318,6 +322,31 @@ public class ReservationService {
                 "Reservation duration must be between 30 and 240 minutes."
             );
         }
+    }
+
+    @Transactional
+    public ReservationResponse checkIn(Long id, String adminKey) {
+        validateAdminKey(adminKey);
+        Reservation booking = reservationRepository.findForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found."));
+
+        // A retried check-in always returns its original arrival time.
+        if (booking.getCheckedInAt() != null) {
+            return ReservationResponse.from(booking);
+        }
+        if (booking.getStatus() != ReservationStatus.CONFIRMED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Only a confirmed reservation can be checked in.");
+        }
+        requireSettledDeposit(booking);
+        var now = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        var today = now.atZone(java.time.ZoneId.of("Asia/Dhaka")).toLocalDate();
+        if (!booking.getReservationStart().toLocalDate().equals(today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Check in on the restaurant-local date of the reservation.");
+        }
+        booking.recordCheckIn(now);
+        return ReservationResponse.from(booking);
     }
 
     private void requireSettledDeposit(Reservation reservation) {

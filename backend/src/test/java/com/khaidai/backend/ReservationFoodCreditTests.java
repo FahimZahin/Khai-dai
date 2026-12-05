@@ -247,6 +247,67 @@ class ReservationFoodCreditTests {
         fail("The manager reservation list did not contain the test booking.");
     }
 
+    @Test
+    void checkInPersistsOneTimestampAndBlocksNoShow() throws Exception {
+        var table = tables.saveAndFlush(new RestaurantTable(96, token));
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka"));
+        var start = today.atTime(18, 0);
+        db.update("""
+            insert into reservations
+                (table_id, customer_name, customer_phone, party_size, reservation_start,
+                 reservation_end, duration_minutes, status, created_at, updated_at,
+                 deposit_reference, deposit_amount, deposit_state)
+            values (?, 'Check-in test', ?, 2, ?, ?, 60, 'PENDING',
+                    current_timestamp, current_timestamp, ?, 200, 'PAID')
+            """, table.getId(), phone, start, start.plusHours(1), reference);
+        Long id = db.queryForObject("select id from reservations where deposit_reference=?",
+            Long.class, reference);
+
+        String base = "http://127.0.0.1:" + port + "/api/admin/reservations/" + id;
+        var endpoint = URI.create(base + "/check-in");
+        var unauthorized = HttpRequest.newBuilder(endpoint)
+            .PUT(HttpRequest.BodyPublishers.noBody()).build();
+        expectStatus(client.send(unauthorized, HttpResponse.BodyHandlers.ofString()), 401);
+
+        var checkIn = HttpRequest.newBuilder(endpoint).header("X-Admin-Key", "availability-test-key")
+            .PUT(HttpRequest.BodyPublishers.noBody()).build();
+        expectStatus(client.send(checkIn, HttpResponse.BodyHandlers.ofString()), 409);
+
+        var tomorrow = start.plusDays(1);
+        db.update("update reservations set status='CONFIRMED', reservation_start=?, reservation_end=? where id=?",
+            tomorrow, tomorrow.plusHours(1), id);
+        expectStatus(client.send(checkIn, HttpResponse.BodyHandlers.ofString()), 409);
+        db.update("update reservations set reservation_start=?, reservation_end=? where id=?",
+            start, start.plusHours(1), id);
+
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        // Two independent HTTP requests race for the first check-in.
+        var first = client.sendAsync(checkIn, HttpResponse.BodyHandlers.ofString());
+        var second = client.sendAsync(checkIn, HttpResponse.BodyHandlers.ofString());
+        var a = first.join();
+        var b = second.join();
+        expectStatus(a, 200);
+        expectStatus(b, 200);
+
+        var row = mapper.readTree(a.body());
+        var arrival = java.time.Instant.parse(row.get("checkedInAt").asString());
+        assertEquals("CONFIRMED", row.get("status").asString());
+        assertEquals(arrival, java.time.Instant.parse(mapper.readTree(b.body()).get("checkedInAt").asString()));
+        assertEquals(arrival, java.time.Instant.parse(reservationReceipt().get("checkedInAt").asString()));
+
+        var statusEndpoint = URI.create(base + "/status");
+        for (String next : java.util.List.of("NO_SHOW", "COMPLETED")) {
+            var change = HttpRequest.newBuilder(statusEndpoint)
+                .header("X-Admin-Key", "availability-test-key")
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"status\":\"" + next + "\"}"))
+                .build();
+            expectStatus(client.send(change, HttpResponse.BodyHandlers.ofString()),
+                next.equals("NO_SHOW") ? 409 : 200);
+        }
+        assertEquals("COMPLETED", reservationReceipt().get("bookingStatus").asString());
+    }
+
     private String claimedOrder() {
         return db.queryForObject("""
             select deposit_credit_order_number from reservations where deposit_reference=?

@@ -31,7 +31,7 @@ public class ReservationDeposits {
     public record Receipt(long reservationId, String state, String bookingStatus,
                           int tableNumber, int partySize,
                           java.time.LocalDateTime reservationStart,
-                          java.time.LocalDateTime reservationEnd) {}
+                          java.time.LocalDateTime reservationEnd, java.time.Instant checkedInAt) {}
 
     private final ReservationService bookings;
     private final JdbcTemplate db;
@@ -117,7 +117,7 @@ public class ReservationDeposits {
         }
         return db.query("""
                 select r.id, r.deposit_state, r.status, t.table_number, r.party_size,
-                       r.reservation_start, r.reservation_end
+                       r.reservation_start, r.reservation_end, r.checked_in_at
                   from reservations r
                   join restaurant_tables t on t.id = r.table_id
                  where r.deposit_reference=?
@@ -125,7 +125,9 @@ public class ReservationDeposits {
                     rs.getLong("id"), rs.getString("deposit_state"), rs.getString("status"),
                     rs.getInt("table_number"), rs.getInt("party_size"),
                     rs.getObject("reservation_start", java.time.LocalDateTime.class),
-                    rs.getObject("reservation_end", java.time.LocalDateTime.class)), ref)
+                    rs.getObject("reservation_end", java.time.LocalDateTime.class),
+                    rs.getTimestamp("checked_in_at") == null ? null :
+                        rs.getTimestamp("checked_in_at").toInstant()), ref)
                 .stream().findFirst().orElseThrow(() ->
                     problem(HttpStatus.NOT_FOUND, "Deposit not found."));
     }

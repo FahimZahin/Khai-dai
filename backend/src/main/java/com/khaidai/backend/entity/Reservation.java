@@ -71,6 +71,15 @@ public class Reservation {
     @Column(name = "deposit_validation_id", unique = true)
     private String depositValidationId;
 
+    @Column(name = "checked_in_at")
+    private Instant checkedInAt;
+
+    public Instant getCheckedInAt() { return checkedInAt; }
+
+    public void recordCheckIn(Instant arrival) {
+        if (checkedInAt == null) checkedInAt = arrival;
+    }
+
     public Reservation() {}
 
     @Column(name = "deposit_credit_order_number", unique = true, length = 50)

@@ -14,6 +14,10 @@ public interface ReservationRepository
 
     List<Reservation> findAllByOrderByCreatedAtDescIdDesc();
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reservation r where r.id = :id")
+    java.util.Optional<Reservation> findForUpdate(@Param("id") Long id);
+
     @Query("""
         select count(r) from Reservation r
         where r.restaurantTable.id = :tableId and r.status in :statuses

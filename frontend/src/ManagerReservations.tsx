@@ -11,6 +11,7 @@ type Status =
   | "NO_SHOW";
 
 type Reservation = {
+  checkedInAt?: string | null;
   depositReference?: string | null;
   depositCreditOrderNumber?: string | null;
   depositState?: string | null;
@@ -194,6 +195,23 @@ export default function ManagerReservations({
       setError(
         err instanceof Error ? err.message : "Unable to update reservation."
       );
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const checkIn = async (id: number) => {
+    setUpdating(id);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/admin/reservations/${id}/check-in`, {
+        method: "PUT", headers: {"X-Admin-Key": adminKey, Accept: "application/json"}
+      });
+      if (!response.ok) throw new Error(await getError(response));
+      const updated: Reservation = await response.json();
+      setReservations(current => current.map(row => row.id === id ? updated : row));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not check in this guest.");
     } finally {
       setUpdating(null);
     }
@@ -431,6 +449,11 @@ export default function ManagerReservations({
 
                 <strong className="mr-table">
                   Table {item.tableNumber}
+                  {item.checkedInAt && <small className="mr-arrived">
+                    Checked in at {new Date(item.checkedInAt).toLocaleTimeString("en-BD", {
+                      timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit"
+                    })}
+                  </small>}
                 </strong>
               </div>
 
@@ -515,6 +538,14 @@ export default function ManagerReservations({
                   </>
                 )}
 
+                {item.status === "CONFIRMED" && !item.checkedInAt &&
+                  item.reservationStart.slice(0,10) === today && (
+                  <button type="button" className="mr-check-in"
+                    disabled={updating === item.id} onClick={() => void checkIn(item.id)}>
+                    {updating === item.id ? "Updating..." : "Check in"}
+                  </button>
+                )}
+
                 {item.status === "CONFIRMED" && (
                   <>
                     <button
@@ -524,13 +555,13 @@ export default function ManagerReservations({
                     >
                       {updating === item.id ? "Updating..." : "Mark completed"}
                     </button>
-                    <button
+                    {!item.checkedInAt && <button
                       className="mr-no-show"
                       disabled={updating === item.id}
                       onClick={() => void changeStatus(item.id, "NO_SHOW")}
                     >
                       Mark no-show
-                    </button>
+                    </button>}
                     <button
                       className="mr-cancel"
                       disabled={updating === item.id}

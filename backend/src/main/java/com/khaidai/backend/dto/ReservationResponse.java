@@ -19,6 +19,7 @@ public record ReservationResponse(
     String specialRequest,
     String depositState,
     String depositReference,
+    Instant checkedInAt,
     String depositCreditOrderNumber,
     Instant createdAt
 ) {
@@ -37,6 +38,7 @@ public record ReservationResponse(
             r.getSpecialRequest(),
             r.getDepositState(),
             r.getDepositReference(),
+            r.getCheckedInAt(),
             r.getDepositCreditOrderNumber(),
             r.getCreatedAt()
         );

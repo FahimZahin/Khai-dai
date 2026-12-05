@@ -4,6 +4,7 @@ import "./ReservationReceipt.css";
 import "./ReservationLookup.css";
 
 type DepositReceipt = {
+  checkedInAt?: string | null;
   reservationId: number;
   state: string;
   bookingStatus: string;
@@ -292,6 +293,12 @@ function ReservationPage() {
             {receipt.state === "PAID" && (
               <div><dt>Booking status</dt><dd>{receipt.bookingStatus.replaceAll("_", " ")}</dd></div>
             )}
+            {receipt.checkedInAt && <div>
+              <dt>Checked in · restaurant time</dt>
+              <dd>{new Date(receipt.checkedInAt).toLocaleString("en-BD", {
+                timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short"
+              })}</dd>
+            </div>}
             <div><dt>Table</dt><dd>{receipt.tableNumber}</dd></div>
             <div><dt>Guests</dt><dd>{receipt.partySize}</dd></div>
             <div><dt>Arrival · restaurant time</dt><dd>{receiptDateTime(receipt.reservationStart)}</dd></div>
