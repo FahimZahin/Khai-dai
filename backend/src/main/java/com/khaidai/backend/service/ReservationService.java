@@ -330,6 +330,26 @@ public class ReservationService {
         Reservation booking = reservationRepository.findForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found."));
 
+        return recordArrival(booking);
+    }
+
+    @Transactional
+    public void checkInGuest(String reference) {
+        if (reference == null || !reference.matches("KR[0-9a-f]{28}")) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation receipt not found.");
+        }
+        Reservation booking = reservationRepository.findByReceiptForUpdate(reference)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation receipt not found."));
+
+        if (!"PAID".equals(booking.getDepositState()) ||
+                booking.getStatus() != ReservationStatus.CONFIRMED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Guest check-in requires a paid, confirmed reservation.");
+        }
+        recordArrival(booking);
+    }
+
+    private ReservationResponse recordArrival(Reservation booking) {
         // A retried check-in always returns its original arrival time.
         if (booking.getCheckedInAt() != null) {
             return ReservationResponse.from(booking);

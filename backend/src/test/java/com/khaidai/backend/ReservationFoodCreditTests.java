@@ -310,6 +310,61 @@ class ReservationFoodCreditTests {
         assertEquals("COMPLETED", reservationReceipt().get("bookingStatus").asString());
     }
 
+    @Test
+    void guestPhoneCheckInAppearsInManagerQueueAndRetriesKeepArrivalTime() throws Exception {
+        var table = tables.saveAndFlush(new RestaurantTable(95, token));
+        var start = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")).atTime(13, 0);
+        db.update("""
+            insert into reservations
+                (table_id, customer_name, customer_phone, party_size, reservation_start,
+                 reservation_end, duration_minutes, status, created_at, updated_at,
+                 deposit_reference, deposit_amount, deposit_state)
+            values (?, 'Phone check-in test', ?, 2, ?, ?, 60, 'PENDING',
+                    current_timestamp, current_timestamp, ?, 200, 'PAID')
+            """, table.getId(), phone, start, start.plusHours(1), reference);
+
+        String base = "http://127.0.0.1:" + port;
+        var uri = URI.create(base + "/api/reservations/receipt/" + reference + "/check-in");
+        String phoneOrigin = "http://192.168.0.109:5173";
+
+        var preflight = HttpRequest.newBuilder(uri)
+            .header("Origin", phoneOrigin)
+            .header("Access-Control-Request-Method", "PUT")
+            .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+        var cors = client.send(preflight, HttpResponse.BodyHandlers.ofString());
+        assertTrue(cors.statusCode() >= 200 && cors.statusCode() < 300, cors::body);
+        assertEquals(phoneOrigin, cors.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+        assertTrue(cors.headers().firstValue("Access-Control-Allow-Methods").orElse("").contains("PUT"));
+
+        var guest = HttpRequest.newBuilder(uri).header("Origin", phoneOrigin)
+            .PUT(HttpRequest.BodyPublishers.noBody()).build();
+        expectStatus(client.send(guest, HttpResponse.BodyHandlers.ofString()), 409);
+        db.update("update reservations set status='CONFIRMED' where deposit_reference=?", reference);
+
+        var accepted = client.send(guest, HttpResponse.BodyHandlers.ofString());
+        expectStatus(accepted, 204);
+        assertEquals(phoneOrigin, accepted.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+        var first = reservationReceipt();
+        var arrival = java.time.Instant.parse(first.get("checkedInAt").asString());
+
+        expectStatus(client.send(guest, HttpResponse.BodyHandlers.ofString()), 204);
+        assertEquals(arrival, java.time.Instant.parse(reservationReceipt().get("checkedInAt").asString()));
+
+        var manager = HttpRequest.newBuilder(URI.create(base + "/api/admin/reservations"))
+            .header("X-Admin-Key", "availability-test-key").GET().build();
+        var response = client.send(manager, HttpResponse.BodyHandlers.ofString());
+        expectStatus(response, 200);
+        var rows = new tools.jackson.databind.ObjectMapper().readTree(response.body());
+        for (var row : rows) {
+            if (row.get("id").asLong() == first.get("reservationId").asLong()) {
+                assertEquals("CONFIRMED", row.get("status").asString());
+                assertEquals(arrival, java.time.Instant.parse(row.get("checkedInAt").asString()));
+                return;
+            }
+        }
+        fail("The checked-in reservation was absent from the manager queue.");
+    }
+
     private String claimedOrder() {
         return db.queryForObject("""
             select deposit_credit_order_number from reservations where deposit_reference=?

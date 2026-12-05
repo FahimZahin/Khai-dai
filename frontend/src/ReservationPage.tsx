@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./ReservationPage.css";
 import "./ReservationReceipt.css";
+import { restaurantDate } from "./reservationDates";
 import "./ReservationLookup.css";
 
 type DepositReceipt = {
@@ -60,6 +61,36 @@ function ReservationPage() {
       || (window.location.hash === "#find" ? "" : sessionStorage.getItem("khaiReservationDeposit")) || "");
   const [receipt, setReceipt] = useState<DepositReceipt | null>(null);
   const [receiptError, setReceiptError] = useState("");
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [checkInError, setCheckInError] = useState("");
+
+  async function guestCheckIn() {
+    if (!receipt || checkingIn) return;
+    if (receipt.checkedInAt) {
+      window.location.assign("/#menu");
+      return;
+    }
+    setCheckingIn(true);
+    setCheckInError("");
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/reservations/receipt/${encodeURIComponent(receiptRef)}/check-in`,
+        {method: "PUT", headers: {Accept: "application/json"}}
+      );
+      if (response.status === 409) {
+        throw new Error("Check-in is available for a paid, confirmed booking on its arrival date. Refresh your receipt to see the latest status.");
+      }
+      if (response.status === 404) throw new Error("This reservation receipt could not be found.");
+      if (!response.ok) throw new Error(`Check-in failed (${response.status}). Please try again.`);
+      window.location.assign("/#menu");
+    } catch (err) {
+      setCheckInError(err instanceof TypeError
+        ? "Could not reach the restaurant. Check your connection and try again."
+        : err instanceof Error ? err.message : "Could not complete check-in.");
+    } finally {
+      setCheckingIn(false);
+    }
+  }
 
   useEffect(() => {
     // A hash-only navigation does not remount the reservation page.
@@ -283,6 +314,15 @@ function ReservationPage() {
       : "Payment has not been verified yet. The table hold lasts up to 15 minutes.";
     return <main className="reservation-page"><section className="reservation-card" aria-live="polite">
       <h1>Your reservation</h1>
+      {receipt?.state === "PAID" && receipt.bookingStatus === "CONFIRMED" &&
+        (receipt.checkedInAt || receipt.reservationStart.slice(0, 10) === restaurantDate()) && (
+        <div className="guest-arrival-action">
+          <button type="button" disabled={checkingIn} onClick={() => void guestCheckIn()}>
+            {checkingIn ? "Checking in…" : receipt.checkedInAt ? "Open menu" : "Check in & open menu"}
+          </button>
+          {checkInError && <p role="alert">{checkInError}</p>}
+        </div>
+      )}
       {receiptError && <p role="status">{receiptError}</p>}
       {receipt ? (
         <>

@@ -25,3 +25,21 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+
+.guest-arrival-action { margin: 14px 0; }
+.guest-arrival-action button {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #235139;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.guest-arrival-action button:hover:enabled { background: #193d2b; }
+.guest-arrival-action button:disabled { opacity: .65; cursor: wait; }
+.guest-arrival-action button:focus-visible { outline: 3px solid #ac622d; outline-offset: 3px; }
+.guest-arrival-action [role="alert"] { color: #913d27; margin: 8px 0 0; }

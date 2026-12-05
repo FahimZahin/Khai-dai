@@ -33,6 +33,12 @@ public class ReservationController {
         this.reservationService = reservationService;
     }
 
+    @PutMapping("/receipt/{reference}/check-in")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void guestCheckIn(@PathVariable String reference) {
+        reservationService.checkInGuest(reference);
+    }
+
     @GetMapping("/availability")
     public List<Integer> getAvailableTables(
         @RequestParam LocalDateTime start,

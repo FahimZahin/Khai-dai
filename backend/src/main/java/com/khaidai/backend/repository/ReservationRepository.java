@@ -15,6 +15,10 @@ public interface ReservationRepository
     List<Reservation> findAllByOrderByCreatedAtDescIdDesc();
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reservation r where r.depositReference = :reference")
+    java.util.Optional<Reservation> findByReceiptForUpdate(@Param("reference") String reference);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Reservation r where r.id = :id")
     java.util.Optional<Reservation> findForUpdate(@Param("id") Long id);
 
