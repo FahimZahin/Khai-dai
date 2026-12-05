@@ -14,6 +14,26 @@ public interface TableRepository
             String qrToken
     );
 
+    @org.springframework.data.jpa.repository.Query("""
+        select r.restaurantTable from Reservation r
+        where r.depositReference = :reference and r.depositState = 'PAID'
+          and r.status = com.khaidai.backend.entity.ReservationStatus.CONFIRMED
+          and r.checkedInAt is not null and r.restaurantTable.active = true
+          and r.reservationStart <= :now and r.reservationEnd > :now
+        """)
+    Optional<RestaurantTable> findCheckedInTable(
+        @org.springframework.data.repository.query.Param("reference") String reference,
+        @org.springframework.data.repository.query.Param("now") java.time.LocalDateTime now
+    );
+
+    default Optional<RestaurantTable> resolveCustomerTable(String token) {
+        if (token.startsWith("receipt:")) {
+            return findCheckedInTable(token.substring(8),
+                java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Dhaka")));
+        }
+        return findByQrTokenAndActiveTrue(token);
+    }
+
     Optional<RestaurantTable> findByTableNumber(
             Integer tableNumber
     );

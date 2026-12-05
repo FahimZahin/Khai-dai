@@ -83,8 +83,7 @@ type CreatedOrder = {
 const API_BASE_URL =
   `${window.location.protocol}//${window.location.hostname}:8090`;
 
-const tableToken =
-  new URLSearchParams(window.location.search).get("tableToken")?.trim() ?? "";
+import { tableToken, bookingReference } from "./menuTable";
 
 const trackingStorageKey = tableToken
   ? `khaidai.activeOrder.${tableToken}`
@@ -202,7 +201,7 @@ function CustomerApp() {
   const [selectedAddons, setSelectedAddons] = useState<AddOn[]>([]);
 
   const [customerNote, setCustomerNote] = useState("");
-  const [reservationReference, setReservationReference] = useState("");
+  const [reservationReference, setReservationReference] = useState(bookingReference);
   const [reservationPhone, setReservationPhone] = useState("");
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState("");
@@ -531,6 +530,9 @@ const estimatedPrepTime = cartItems.reduce(
     0
 );
 
+  const checkoutTable = tableToken || (/^KR[0-9a-f]{28}$/.test(reservationReference.trim())
+    ? "receipt:" + reservationReference.trim() : "");
+
   const requestsReservationCredit = reservationReference.trim().length > 0 && subtotal >= 1500;
   const checkoutEstimate = subtotal - (requestsReservationCredit ? 200 : 0);
   const selectedAddOnTotal = getAddOnTotal(selectedAddons);
@@ -543,9 +545,9 @@ const estimatedPrepTime = cartItems.reduce(
 
  
 const submitOrder = async () => {
-  if (!tableToken) {
+  if (!checkoutTable) {
     setOrderError(
-      "Please scan the QR code on your restaurant table."
+      "Enter your checked-in reservation reference or scan the table QR code to order."
     );
     return;
   }
@@ -596,7 +598,7 @@ const submitOrder = async () => {
     // CREATE ORDER ONLY ONCE
     if (!orderNumber) {
       const payload = {
-        tableToken,
+        tableToken: checkoutTable,
         customerNote: customerNote.trim() || null,
         reservationReference: requestsReservationCredit ? reservationReference.trim() : null,
         reservationPhone: requestsReservationCredit ? reservationPhone.trim() : null,
@@ -819,7 +821,15 @@ orderNumber = confirmedOrderNumber;
   return (
 
     <div className="app">
-      <a className="reservation-entry-link" href="/reservations">Reserve a Table</a>
+      {!isCartOpen && (
+        <div className="menu-actions">
+          {!tableToken && <a href="/reservations">Reserve a Table</a>}
+          {tableToken && <a href="#table-service">Table service</a>}
+          <button type="button" onClick={() => setIsCartOpen(true)}>
+            Cart ({cartCount})
+          </button>
+        </div>
+      )}
 
       {/* NAVBAR */}
 
@@ -2078,9 +2088,9 @@ orderNumber = confirmedOrderNumber;
 
                 </p>
 
-                {!tableToken && (
+                {!checkoutTable && (
                   <p className="order-submit-error" role="alert">
-                    Scan the QR code on your restaurant table before placing an order.
+                    Enter your checked-in reservation reference or scan the table QR code to order.
                   </p>
                 )}
 
@@ -2096,7 +2106,7 @@ orderNumber = confirmedOrderNumber;
 
                   onClick={submitOrder}
 
-                  disabled={isSubmittingOrder || !tableToken}
+                  disabled={isSubmittingOrder || !checkoutTable}
 
                 >
 

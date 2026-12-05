@@ -64,7 +64,7 @@ public class TableServiceRequestService {
         }
 
         RestaurantTable table = tableRepository
-                .findByQrTokenAndActiveTrue(request.tableToken().trim())
+                .resolveCustomerTable(request.tableToken().trim())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Invalid or inactive restaurant table."

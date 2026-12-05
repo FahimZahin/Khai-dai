@@ -66,10 +66,7 @@ function ReservationPage() {
 
   async function guestCheckIn() {
     if (!receipt || checkingIn) return;
-    if (receipt.checkedInAt) {
-      window.location.assign("/#menu");
-      return;
-    }
+
     setCheckingIn(true);
     setCheckInError("");
     try {
@@ -82,6 +79,10 @@ function ReservationPage() {
       }
       if (response.status === 404) throw new Error("This reservation receipt could not be found.");
       if (!response.ok) throw new Error(`Check-in failed (${response.status}). Please try again.`);
+      sessionStorage.setItem("khaiMenuBooking", JSON.stringify({
+        reference: receiptRef,
+        endsAt: Date.parse(receipt.reservationEnd + "+06:00")
+      }));
       window.location.assign("/#menu");
     } catch (err) {
       setCheckInError(err instanceof TypeError

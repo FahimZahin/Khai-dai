@@ -2,8 +2,7 @@ import { useState } from "react";
 import "./CustomerWaiterRequests.css";
 
 const API = `${window.location.protocol}//${window.location.hostname}:8090`;
-const tableToken =
-  new URLSearchParams(window.location.search).get("tableToken")?.trim() ?? "";
+import { tableToken } from "./menuTable";
 
 const choices = [
   { type: "CALL_WAITER", label: "Call waiter", icon: "♧" },
@@ -67,7 +66,7 @@ export default function CustomerWaiterRequests() {
   };
 
   return (
-    <section className="customer-waiter-help" aria-label="Table service">
+    <section id="table-service" className="customer-waiter-help" aria-label="Table service">
       <div className="customer-waiter-help-heading">
         <div>
           <span>TABLE SERVICE</span>

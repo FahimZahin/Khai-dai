@@ -2232,3 +2232,42 @@ img {
 .reservation-entry-link:hover {
   background: #e77b39;
 }
+
+
+.menu-actions {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  z-index: 50;
+}
+
+.menu-actions a,
+.menu-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  border: 1px solid #193b2d;
+  border-radius: 24px;
+  background: #193b2d;
+  color: white;
+  box-shadow: 0 3px 12px #193b2d24;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-actions a {
+  background: white;
+  color: #193b2d;
+}
+
+.menu-actions :focus-visible {
+  outline: 3px solid #bf632d;
+  outline-offset: 2px;
+}
