@@ -531,6 +531,8 @@ const estimatedPrepTime = cartItems.reduce(
     0
 );
 
+  const requestsReservationCredit = reservationReference.trim().length > 0 && subtotal >= 1500;
+  const checkoutEstimate = subtotal - (requestsReservationCredit ? 200 : 0);
   const selectedAddOnTotal = getAddOnTotal(selectedAddons);
 
   // ==========================================
@@ -579,11 +581,7 @@ const submitOrder = async () => {
     }
   }
 
-  if (!pendingPaymentOrderNumber && reservationReference.trim()) {
-    if (subtotal <= 1500) {
-      setOrderError("The food subtotal must exceed ৳1,500 to use your reservation deposit.");
-      return;
-    }
+  if (!pendingPaymentOrderNumber && requestsReservationCredit) {
     if (!reservationPhone.trim()) {
       setOrderError("Enter the phone number from your reservation.");
       return;
@@ -600,8 +598,8 @@ const submitOrder = async () => {
       const payload = {
         tableToken,
         customerNote: customerNote.trim() || null,
-        reservationReference: reservationReference.trim() || null,
-        reservationPhone: reservationReference.trim() ? reservationPhone.trim() : null,
+        reservationReference: requestsReservationCredit ? reservationReference.trim() : null,
+        reservationPhone: requestsReservationCredit ? reservationPhone.trim() : null,
         paymentMethod,
 
         items: cartItems.map((item) => ({
@@ -2046,7 +2044,7 @@ orderNumber = confirmedOrderNumber;
                         onChange={e => setReservationReference(e.target.value)} />
                     </label>
                   </div>
-                  {reservationReference.trim() && (
+                  {requestsReservationCredit && (
                     <div>
                       <label>
                         Booking phone number
@@ -2056,14 +2054,17 @@ orderNumber = confirmedOrderNumber;
                       </label>
                     </div>
                   )}
-                  {reservationReference.trim() && subtotal > 1500 && (
-                    <p>Reservation credit requested: ৳200. Balance if verified: ৳{subtotal - 200}.</p>
+                  {requestsReservationCredit && (
+                    <p>৳200 already paid at booking. Your checkout estimate includes this credit, subject to verification.</p>
+                  )}
+                  {reservationReference.trim() && subtotal < 1500 && (
+                    <p>Below ৳1,500, the ৳200 paid at booking is the reservation fee. Pay only the food subtotal now.</p>
                   )}
                   <div className="cart-total">
 
-                    <span>Total</span>
+                    <span>{requestsReservationCredit ? "Estimated due at checkout" : "Due at checkout"}</span>
 
-                    <strong>৳{subtotal}</strong>
+                    <strong>৳{checkoutEstimate}</strong>
 
                   </div>
 
@@ -2104,8 +2105,8 @@ orderNumber = confirmedOrderNumber;
   : paymentMethod === "SSLCOMMERZ"
     ? pendingPaymentOrderNumber
       ? "Retry online payment"
-      : `Continue to payment — ৳${subtotal}`
-    : `Place cash order — ৳${subtotal}`}
+      : `Continue to payment — ৳${checkoutEstimate}`
+    : `Place cash order — ৳${checkoutEstimate}`}
 
                 </button>
 

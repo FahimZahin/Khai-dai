@@ -310,7 +310,7 @@ function ReservationPage() {
       <p><a className="reservation-lookup-link" href="#find">Find another reservation</a></p>
       {state === "PAID" && ["PENDING", "CONFIRMED"].includes(receipt?.bookingStatus ?? "") && <p>Keep this reference. During your confirmed reservation,
         enter it and your booking phone number at your table checkout to apply
-        ৳200 toward one food order over ৳1,500.</p>}
+        ৳200 toward one food order of ৳1,500 or more. Below that amount, the ৳200 is the reservation fee and the full food subtotal is due at checkout.</p>}
       <button type="button" onClick={() => {
         sessionStorage.removeItem("khaiReservationDeposit");
         window.location.assign("/reservations");
@@ -332,7 +332,7 @@ function ReservationPage() {
         <h1>Make a Reservation</h1>
         <p>
           Plan your visit. Choose your preferred time and reserve your table
-          at Khai-Dai. A ৳200 deposit is required. Complete checkout within 15 minutes.
+          at Khai-Dai. Pay ৳200 now to reserve. For one food order of ৳1,500 or more, this payment counts toward your bill. Below ৳1,500, it is the reservation fee. Complete booking checkout within 15 minutes.
         </p>
       </section>
 

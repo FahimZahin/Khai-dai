@@ -243,14 +243,18 @@ public class OrderService {
     // VALIDATE ITEM AND GET OFFICIAL FOOD
     // ==========================================
 
+    static boolean qualifiesForReservationCredit(BigDecimal foodSubtotal) {
+        return foodSubtotal.compareTo(CREDIT_THRESHOLD) >= 0;
+    }
+
     private BigDecimal claimReservationCredit(CreateOrderRequest request,
             RestaurantTable table, RestaurantOrder order, BigDecimal subtotal) {
         String input = request.reservationReference();
         if (input == null || input.isBlank()) {
             return BigDecimal.ZERO;
         }
-        if (subtotal.compareTo(CREDIT_THRESHOLD) <= 0) {
-            throw badRequest("The food subtotal must exceed BDT 1,500 to use a reservation deposit.");
+        if (!qualifiesForReservationCredit(subtotal)) {
+            return BigDecimal.ZERO;
         }
         String reference = input.trim();
         String phone = request.reservationPhone();

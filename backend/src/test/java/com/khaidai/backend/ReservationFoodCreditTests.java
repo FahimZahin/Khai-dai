@@ -66,40 +66,42 @@ class ReservationFoodCreditTests {
         String boundaryAddons = """
             [{"id":"boiled-egg"},{"id":"raita"}]
             """.trim();
-        expectStatus(post(4, boundaryAddons, reference, phone), 400);
+        var below = post(4, "[]", reference, phone);
+        expectCreated(below);
+        assertReceipt(below.body(), "1280", "0", "1280");
         assertNull(claimedOrder());
 
         expectStatus(post(5, "[]", reference, "01700000002"), 409);
         assertNull(claimedOrder());
 
-        HttpResponse<String> paid = post(5, "[]", reference, phone);
+        HttpResponse<String> paid = post(4, boundaryAddons, reference, phone);
         expectCreated(paid);
         String orderNumber = claimedOrder();
         assertNotNull(orderNumber, "The reservation must record the order that used the credit");
         assertTrue(paid.body().contains(orderNumber), "The API must return the credited order");
-        assertReceipt(paid.body(), "1600", "200", "1400");
-        assertReceipt(readOrder(orderNumber), "1600", "200", "1400");
-        assertMoney("1400.00", orderNumber, "total_amount");
+        assertReceipt(paid.body(), "1500", "200", "1300");
+        assertReceipt(readOrder(orderNumber), "1500", "200", "1300");
+        assertMoney("1300.00", orderNumber, "total_amount");
         assertMoney("200.00", orderNumber, "reservation_credit");
         assertManagerCreditOrder(orderNumber);
 
         expectStatus(post(5, "[]", reference, phone), 409);
         assertEquals(orderNumber, claimedOrder());
-        assertEquals(1, orderCount(table.getId()), "Rejected attempts must not create orders");
+        assertEquals(2, orderCount(table.getId()), "Only the full-price and credited orders should exist");
 
         HttpResponse<String> ordinary = post(5, "[]", null, null);
         expectCreated(ordinary);
-        String otherOrder = db.queryForObject("""
-            select order_number from restaurant_orders
-             where table_id=? and order_number<>?
-            """, String.class, table.getId(), orderNumber);
+        String otherOrder = new tools.jackson.databind.ObjectMapper()
+            .readTree(ordinary.body()).get("orderNumber").asString();
+        assertFalse(otherOrder.isBlank(), "Ordinary checkout must return an order number");
+        assertNotEquals(orderNumber, otherOrder, "Each checkout must return its own order number");
         assertReceipt(ordinary.body(), "1600", "0", "1600");
         assertMoney("1600.00", otherOrder, "total_amount");
 
         // Orders created before reservation credits have a null credit column.
         db.update("update restaurant_orders set reservation_credit=null where order_number=?", otherOrder);
         assertReceipt(readOrder(otherOrder), "1600", "0", "1600");
-        assertEquals(2, orderCount(table.getId()));
+        assertEquals(3, orderCount(table.getId()));
     }
 
     private HttpResponse<String> post(int quantity, String addons, String ref,
