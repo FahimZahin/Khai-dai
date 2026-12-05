@@ -29,6 +29,7 @@ type OrderStatus =
   | "CANCELLED";
 
 type ManagerOrder = {
+  assignedChefId?: number | null;
   id: number;
   orderNumber: string;
   tableNumber: number;
@@ -85,7 +86,7 @@ async function getErrorMessage(response: Response): Promise<string> {
     const data = JSON.parse(body);
 
     return (
-      data.message ||
+      data.detail || data.message ||
       data.error ||
       `Server error: ${response.status}`
     );
@@ -150,6 +151,7 @@ export default function ManagerDashboard() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [actionError, setActionError] = useState<{order: string; message: string} | null>(null);
   const [updatingOrder, setUpdatingOrder] = useState("");
 
   const [error, setError] = useState("");
@@ -421,6 +423,7 @@ const enableNotifications = async () => {
     status: OrderStatus
   ) => {
     setUpdatingOrder(orderNumber);
+    setActionError(null);
     setError("");
 
     try {
@@ -445,11 +448,7 @@ const enableNotifications = async () => {
       await fetchOrders(adminKey);
 
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update order."
-      );
+      setActionError({order: orderNumber, message: err instanceof Error ? err.message : "Unable to update order."});
 
     } finally {
       setUpdatingOrder("");
@@ -484,6 +483,7 @@ const enableNotifications = async () => {
     if (!confirmed) return;
 
     setUpdatingOrder(orderNumber);
+    setActionError(null);
     setError("");
 
     try {
@@ -505,11 +505,7 @@ const enableNotifications = async () => {
 
     } catch (err) {
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to record cash payment."
-      );
+      setActionError({order: orderNumber, message: err instanceof Error ? err.message : "Unable to record cash payment."});
 
     } finally {
 
@@ -968,6 +964,7 @@ const enableNotifications = async () => {
 
               const nextAction = getNextAction(order.status);
 
+              const needsChef = order.status === "ACCEPTED" && order.assignedChefId == null;
               const isUpdating =
                 updatingOrder === order.orderNumber;
 
@@ -1169,6 +1166,7 @@ const enableNotifications = async () => {
 
                   </div>
 
+                  {actionError?.order === order.orderNumber && <p role="alert">{actionError.message}</p>}
                   {/* ORDER ACTIONS */}
 
                   {nextAction && (
@@ -1204,15 +1202,12 @@ const enableNotifications = async () => {
                         className="manager-primary-button"
                         disabled={isUpdating}
                         onClick={() =>
-                          updateStatus(
-                            order.orderNumber,
-                            nextAction.nextStatus
-                          )
+                          needsChef ? setActiveView("KITCHEN") : updateStatus(order.orderNumber, nextAction.nextStatus)
                         }
                       >
                         {isUpdating
                           ? "Updating..."
-                          : nextAction.label}
+                          : needsChef ? "Assign chef in Kitchen Display" : nextAction.label}
                       </button>
 
                     </div>
