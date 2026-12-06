@@ -105,6 +105,7 @@ export default function KitchenDisplay({
   adminKey: string;
 }) {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [chefs, setChefs] = useState<KitchenStaff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -335,7 +336,9 @@ export default function KitchenDisplay({
 
   const query = search.trim().toLowerCase();
   const table = /^(?:table\s*#?\s*)?(\d+)$/.exec(query);
-  const matchingOrders = orders.filter(order => table
+  const overdueOrders = orders.filter(order => order.status === "READY" && order.openToAllWaiters === true);
+  const candidates = overdueOnly ? overdueOrders : orders;
+  const matchingOrders = candidates.filter(order => table
     ? order.tableNumber === Number(table[1])
     : order.orderNumber.toLowerCase().includes(query));
 
@@ -406,11 +409,15 @@ export default function KitchenDisplay({
         <input id="kds-search" type="search" placeholder="Table 5 or KD order number"
           value={search} onChange={event => setSearch(event.target.value)} />
         {search && <button type="button" className="kds-refresh" onClick={() => setSearch("")}>Clear</button>}
-        {query && <span role="status">{matchingOrders.length} of {orders.length} tickets</span>}
+        <button type="button" className="kds-refresh" aria-pressed={overdueOnly}
+          onClick={() => setOverdueOnly(value => !value)}>
+          {overdueOnly ? "Show all tickets" : "Show overdue deliveries"} ({overdueOnly ? orders.length : overdueOrders.length})
+        </button>
+        {(query || overdueOnly) && <span role="status">{matchingOrders.length} of {orders.length} tickets</span>}
       </div>
       <div className="kds-board">
 
-        {LANES.map((lane) => {
+        {LANES.filter(lane => !overdueOnly || lane.status === "READY").map((lane) => {
           const laneOrders = matchingOrders
             .filter((order) => order.status === lane.status)
             .sort(
@@ -614,7 +621,7 @@ export default function KitchenDisplay({
 
                 {laneOrders.length === 0 && (
                   <div className="kds-empty">
-                    {loading ? "Loading..." : query ? "No matching tickets." : "No orders here."}
+                    {loading ? "Loading..." : overdueOnly && !query ? "No overdue deliveries." : query ? "No matching tickets." : "No orders here."}
                   </div>
                 )}
 
