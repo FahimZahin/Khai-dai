@@ -105,6 +105,7 @@ export default function KitchenDisplay({
   adminKey: string;
 }) {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [search, setSearch] = useState("");
   const [chefs, setChefs] = useState<KitchenStaff[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -332,6 +333,12 @@ export default function KitchenDisplay({
   // SUMMARY
   // ==========================================
 
+  const query = search.trim().toLowerCase();
+  const table = /^(?:table\s*#?\s*)?(\d+)$/.exec(query);
+  const matchingOrders = orders.filter(order => table
+    ? order.tableNumber === Number(table[1])
+    : order.orderNumber.toLowerCase().includes(query));
+
   const accepted = orders.filter(
     (o) => o.status === "ACCEPTED"
   ).length;
@@ -394,10 +401,17 @@ export default function KitchenDisplay({
         </div>
       </div>
 
+      <div className="kds-ticket-search">
+        <label htmlFor="kds-search">Find a kitchen ticket</label>
+        <input id="kds-search" type="search" placeholder="Table 5 or KD order number"
+          value={search} onChange={event => setSearch(event.target.value)} />
+        {search && <button type="button" className="kds-refresh" onClick={() => setSearch("")}>Clear</button>}
+        {query && <span role="status">{matchingOrders.length} of {orders.length} tickets</span>}
+      </div>
       <div className="kds-board">
 
         {LANES.map((lane) => {
-          const laneOrders = orders
+          const laneOrders = matchingOrders
             .filter((order) => order.status === lane.status)
             .sort(
               (a, b) =>
@@ -600,7 +614,7 @@ export default function KitchenDisplay({
 
                 {laneOrders.length === 0 && (
                   <div className="kds-empty">
-                    {loading ? "Loading..." : "No orders here."}
+                    {loading ? "Loading..." : query ? "No matching tickets." : "No orders here."}
                   </div>
                 )}
 
