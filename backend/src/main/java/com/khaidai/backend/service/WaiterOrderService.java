@@ -122,6 +122,10 @@ public class WaiterOrderService {
                 null,
                 chef == null ? null : chef.getId(),
                 chef == null ? null : chef.getName(),
+                order.getDeliveryWaiterId(),
+                order.getStatus() == OrderStatus.READY ? order.deliveryStart() : null,
+                order.getStatus() == OrderStatus.READY &&
+                        !order.deliveryStart().isAfter(java.time.Instant.now().minusSeconds(120)),
                 items
         );
     }

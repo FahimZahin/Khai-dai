@@ -6,6 +6,9 @@ type KitchenOrder = {
   orderNumber: string;
   tableNumber: number;
   status: string;
+  deliveryWaiterId?: number | null;
+  readySince?: string | null;
+  openToAllWaiters?: boolean;
   assignedChefId?: number | null;
   assignedChefName?: string | null;
   createdAt: string;
@@ -165,6 +168,7 @@ export default function KitchenDisplay({
   // FETCH CHEFS AND WORKLOAD
   // ==========================================
 
+  const [waiters, setWaiters] = useState<KitchenStaff[]>([]);
   const loadChefs = useCallback(async () => {
     if (!adminKey) return;
 
@@ -188,6 +192,7 @@ export default function KitchenDisplay({
         throw new Error("Invalid staff response.");
       }
 
+      setWaiters(data.filter(member => member.role === "WAITER"));
       setChefs(data.filter((member) => member.role === "CHEF"));
     } catch (err) {
       setError(
@@ -488,7 +493,7 @@ export default function KitchenDisplay({
                             </span>
                           ) : (
                             <span className="kds-chef-unassigned">
-                              Not assigned
+                              {lane.status === "ACCEPTED" ? "Waiting for a free chef" : "Unassigned"}
                             </span>
                           )}
                         </div>
@@ -575,7 +580,16 @@ export default function KitchenDisplay({
                         <div className="kds-ready">
                           ✓ Preparation complete
                           <small>
-                            Waiter collection pending.
+                            {order.deliveryWaiterId != null
+                              ? "Assigned to " + (waiters.find(w => w.id === order.deliveryWaiterId)?.name
+                                  ?? "waiter #" + order.deliveryWaiterId)
+                              : "Waiting for a free waiter"}
+                          </small>
+                          <small>
+                            {order.readySince && "Ready since " + formatTime(order.readySince)}
+                          </small>
+                          <small>
+                            {order.openToAllWaiters ? "Open to all waiters" : ""}
                           </small>
                         </div>
                       )}

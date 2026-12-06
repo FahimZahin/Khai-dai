@@ -69,7 +69,7 @@ class TableServiceRequestDispatchTests {
         when(requestRepository.countByAssignedWaiter_IdAndStatus(
                 7L, TableServiceRequestStatus.OPEN)).thenReturn(4L);
 
-        when(orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+        when(orderRepository.countByDeliveryWaiterIdAndStatus(
                 anyLong(), eq(OrderStatus.READY))).thenReturn(0L);
 
         StaffMember selected = choose(List.of(waiter1, waiter2), null);
@@ -84,9 +84,9 @@ class TableServiceRequestDispatchTests {
         when(requestRepository.countByAssignedWaiter_IdAndStatus(
                 7L, TableServiceRequestStatus.OPEN)).thenReturn(2L);
 
-        when(orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+        when(orderRepository.countByDeliveryWaiterIdAndStatus(
                 6L, OrderStatus.READY)).thenReturn(2L);
-        when(orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+        when(orderRepository.countByDeliveryWaiterIdAndStatus(
                 7L, OrderStatus.READY)).thenReturn(0L);
 
         StaffMember selected = choose(List.of(waiter1, waiter2), null);
@@ -99,7 +99,7 @@ class TableServiceRequestDispatchTests {
         when(requestRepository.countByAssignedWaiter_IdAndStatus(
                 anyLong(), eq(TableServiceRequestStatus.OPEN))).thenReturn(2L);
 
-        when(orderRepository.countByRestaurantTable_AssignedWaiter_IdAndStatus(
+        when(orderRepository.countByDeliveryWaiterIdAndStatus(
                 anyLong(), eq(OrderStatus.READY))).thenReturn(0L);
 
         StaffMember selected = choose(List.of(waiter1, waiter2), 6L);

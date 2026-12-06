@@ -26,6 +26,9 @@ public record AdminOrderResponse(
 
         Long assignedChefId,
         String assignedChefName,
+        Long deliveryWaiterId,
+        Instant readySince,
+        boolean openToAllWaiters,
 
         List<ItemResponse> items
 ) {

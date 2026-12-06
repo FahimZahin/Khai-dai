@@ -456,6 +456,10 @@ public class OrderAdminService {
                 order.getAssignedChef() != null
                         ? order.getAssignedChef().getName() : null,
 
+                order.getDeliveryWaiterId(),
+                order.getStatus() == OrderStatus.READY ? order.deliveryStart() : null,
+                order.getStatus() == OrderStatus.READY &&
+                        !order.deliveryStart().isAfter(java.time.Instant.now().minusSeconds(120)),
                 items
         );
     }
