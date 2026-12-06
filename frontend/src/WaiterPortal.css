@@ -391,3 +391,15 @@
   font-size: 12px;
   font-weight: 650;
 }
+.waiter-pickup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #ba7439;
+  background: #faf6ee;
+  color: #393a31;
+}
+.waiter-pickup span { font-size: .85rem; }

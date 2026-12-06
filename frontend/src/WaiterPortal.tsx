@@ -52,6 +52,8 @@ function waitingLabel(value: string) {
 }
 
 type Order = {
+  readySince?: string | null;
+  openToAllWaiters?: boolean;
   updatedAt: string;
   id: number;
   orderNumber: string;
@@ -68,6 +70,11 @@ type Order = {
     selectedAddons: Addon[];
   }[];
 };
+
+function pickupIsShared(order: Order) {
+  return order.status === "READY" && (order.openToAllWaiters ??
+    (Date.now() - Date.parse(order.readySince ?? order.updatedAt) >= 120000));
+}
 
 const API = `${window.location.protocol}//${window.location.hostname}:8090`;
 const TOKEN_KEY = "khaidai_waiter_token";
@@ -215,13 +222,13 @@ export default function WaiterPortal() {
       const newRequests = seenRequestIdsRef.current === null ? [] : safeRequests.filter(request => !seenRequestIdsRef.current!.has(request.id));
       const newReadyOrders = safeQueue.filter(order => order.status === "READY" &&
         (!seenReadyOrderIdsRef.current?.has(order.id) ||
-          Date.now() - Date.parse(order.updatedAt) >= 120000));
+          pickupIsShared(order)));
       seenRequestIdsRef.current = requestIds;
       seenReadyOrderIdsRef.current = readyIds;
       if (newRequests.length || newReadyOrders.length) {
         const messages = [
           ...newRequests.map(request => `New request assigned to you: Table ${request.tableNumber} — ${requestLabels[request.requestType]}`),
-          ...newReadyOrders.map(order => `Order ${order.orderNumber} is ready for Table ${order.tableNumber}`)
+          ...newReadyOrders.map(order => `Order ${order.orderNumber} is ready for Table ${order.tableNumber}: ${pickupIsShared(order) ? "any waiter can deliver" : "assigned to you"}`)
         ];
         const summary = messages.slice(0, 3).join(" • ") + (messages.length > 3 ? ` • +${messages.length - 3} more` : "");
         setNotificationMessage(summary);
@@ -519,7 +526,12 @@ export default function WaiterPortal() {
                 <span>TABLE</span>
                 <strong>{order.tableNumber}</strong>
               </div>
-              <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>
+              {order.status === "READY" ? (
+                <div className="waiter-pickup">
+                  <strong>{pickupIsShared(order) ? "Open to all waiters" : "Assigned to you"}</strong>
+                  <span>Ready since {timeLabel(order.readySince ?? order.updatedAt)}</span>
+                </div>
+              ) : <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>}
               <div className="waiter-items">
                 {order.items.map((item, index) => (
                   <div className="waiter-item" key={`${item.foodName}-${index}`}>
