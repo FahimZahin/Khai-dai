@@ -98,3 +98,31 @@ test("prep totals count servings by stage and remove ready portions on refresh",
   fireEvent.click(screen.getByRole("button", {name: /Refresh/i}));
   await screen.findByText("No dishes waiting or in preparation.");
 });
+
+
+test("dish breakdown groups equivalent extras and updates stage counts", async () => {
+  const item = (quantity, spiceLevel, names) => ({
+    foodId: 1, foodName: "Burger", quantity, spiceLevel,
+    selectedAddons: names.map(name => ({name, price: 10})), preparationTimeMinutes: 5
+  });
+  let orders = [
+    {...ticket(1,5,false,"ACCEPTED"), items:[item(2,"Hot",["Cheese","Onion"]),item(1,"Hot",[])]},
+    {...ticket(2,6,false,"PREPARING"), items:[item(3,"Hot",["Onion","Cheese"]),item(1,"Mild",[])]}
+  ];
+  serve(() => orders);
+  render(<Kitchen adminKey="test" />);
+  fireEvent.click(screen.getByText("Kitchen prep totals"));
+  fireEvent.click(await screen.findByRole("button",{name:"Burger"}));
+
+  for (const name of ["Hot / Cheese, Onion 2 3","Hot / No add-ons 1 0","Mild / No add-ons 0 1"]) {
+    expect(screen.getByRole("row",{name})).toBeTruthy();
+  }
+
+  orders = [{...orders[0],status:"READY"},orders[1]];
+  fireEvent.click(screen.getByRole("button",{name:/Refresh/i}));
+  await screen.findByRole("row",{name:"Hot / Cheese, Onion 0 3"});
+  expect(screen.queryByRole("row",{name:/Hot \/ No add-ons/})).toBeNull();
+
+  fireEvent.click(screen.getByRole("button",{name:"Burger"}));
+  expect(screen.queryByRole("row",{name:/Cheese, Onion/})).toBeNull();
+});

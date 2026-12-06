@@ -391,3 +391,8 @@
 .kds-prep-summary table { width: 100%; margin-top: 12px; border-collapse: collapse; }
 .kds-prep-summary th, .kds-prep-summary td { padding: 8px; text-align: right; border-bottom: 1px solid #eee; }
 .kds-prep-summary th:first-child { text-align: left; }
+
+
+.kds-dish-toggle { font: inherit; color: #23583d; background: transparent; border: 0; padding: 6px 0; text-decoration: underline; cursor: pointer; }
+.kds-variant { background: #f7f8f3; }
+.kds-variant th:first-child { padding-left: 20px; font-weight: 500; }
