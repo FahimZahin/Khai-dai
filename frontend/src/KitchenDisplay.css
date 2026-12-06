@@ -385,3 +385,9 @@
   font: inherit;
 }
 .kds-ticket-search input:focus-visible { outline: 2px solid #31563e; }
+
+.kds-prep-summary { margin: 16px 0; padding: 12px 16px; background: white; border: 1px solid #dfdfd7; border-radius: 10px; }
+.kds-prep-summary summary { cursor: pointer; font-weight: 700; }
+.kds-prep-summary table { width: 100%; margin-top: 12px; border-collapse: collapse; }
+.kds-prep-summary th, .kds-prep-summary td { padding: 8px; text-align: right; border-bottom: 1px solid #eee; }
+.kds-prep-summary th:first-child { text-align: left; }

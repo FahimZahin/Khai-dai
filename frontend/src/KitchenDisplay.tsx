@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./KitchenDisplay.css";
+import KitchenPrepSummary from "./KitchenPrepSummary";
 
 type KitchenOrder = {
   id: number;
@@ -404,6 +405,7 @@ export default function KitchenDisplay({
         </div>
       </div>
 
+      <KitchenPrepSummary orders={orders} />
       <div className="kds-ticket-search">
         <label htmlFor="kds-search">Find a kitchen ticket</label>
         <input id="kds-search" type="search" placeholder="Table 5 or KD order number"
