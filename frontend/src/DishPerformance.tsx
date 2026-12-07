@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { rankDishes, type DishSort, type SoldDish } from "./dishMetrics";
+import { salesLeaders, rankDishes, type DishSort, type SoldDish } from "./dishMetrics";
 import "./DishPerformance.css";
 
 const money = new Intl.NumberFormat("en-BD", {
@@ -9,6 +9,7 @@ const taka = (value: number) => `৳${money.format(value)}`;
 
 export default function DishPerformance({items}: {items: SoldDish[]}) {
   const [sort, setSort] = useState<DishSort>("sales");
+  const leaders = salesLeaders(items);
   const rows = rankDishes(items, sort);
 
   return <section className="analytics-panel dish-performance" aria-labelledby="dish-performance-title">
@@ -26,6 +27,12 @@ export default function DishPerformance({items}: {items: SoldDish[]}) {
         </select>
       </label>}
     </header>
+
+    {leaders && <div className="analytics-note">
+      <strong>Sales concentration</strong>
+      <p>{leaders.names.join(", ")} accounted for {leaders.share.toFixed(1)}% of reported dish sales.
+        Includes all dishes tied at the 80% cutoff.</p>
+    </div>}
 
     {rows.length === 0 ? <p className="analytics-empty">No paid food orders in this period.</p> :
       <div className="dish-performance-scroll" tabIndex={0} role="region" aria-label="Ranked dish sales">

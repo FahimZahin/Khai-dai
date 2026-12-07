@@ -23,3 +23,22 @@ export function rankDishes(items: SoldDish[], sort: DishSort) {
     a.foodId - b.foodId
   );
 }
+
+export function salesLeaders(items: SoldDish[]) {
+  const ranked = rankDishes(items, "sales").map(dish => ({
+    name: dish.foodName, paisa: Math.round(dish.sales * 100),
+  }));
+  const total = ranked.reduce((sum, dish) => sum + dish.paisa, 0);
+  if (total <= 0 || !Number.isSafeInteger(total) || ranked.some(d => d.paisa < 0)) return null;
+  const target = total - Math.floor(total / 5);
+  const names: string[] = [];
+  let captured = 0;
+  let previous = -1;
+  for (const dish of ranked) {
+    if (captured >= target && dish.paisa !== previous) break;
+    captured += dish.paisa;
+    previous = dish.paisa;
+    names.push(dish.name);
+  }
+  return { names, share: captured / total * 100 };
+}
