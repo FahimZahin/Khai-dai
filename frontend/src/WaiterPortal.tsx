@@ -42,6 +42,15 @@ const requestPriorityLabel: Record<ServiceRequest["requestType"], string> = {
   REQUEST_WATER: "NORMAL",
 };
 
+function completionLabel(start: string, end: string | null) {
+  const elapsed = end ? Date.parse(end) - Date.parse(start) : NaN;
+  if (!Number.isFinite(elapsed) || elapsed < 0) return "Duration unavailable";
+  const minutes = Math.floor(elapsed / 60000);
+  if (minutes === 0) return "Completed in under a minute";
+  if (minutes < 60) return "Completed in " + minutes + " min";
+  return "Completed in " + Math.floor(minutes / 60) + "h " + minutes % 60 + "m";
+}
+
 function waitingLabel(value: string) {
   const created = new Date(value).getTime();
   if (Number.isNaN(created)) return "Time unavailable";
@@ -529,13 +538,10 @@ export default function WaiterPortal() {
           </div>
         )}
       </section>
-      <section className="waiter-service-requests">
-        <div className="waiter-service-requests-heading">
-          <div>
-            <p className="waiter-eyebrow">TABLE SERVICE HISTORY</p>
-            <h2>Completed customer requests <span>{requestHistory.length}</span></h2>
-          </div>
-        </div>
+      <details className="waiter-service-requests">
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+          Completed customer requests ({requestHistory.length})
+        </summary>
         {requestHistory.length===0?(
           <p className="waiter-service-empty">No completed customer requests yet.</p>
         ):(
@@ -551,14 +557,14 @@ export default function WaiterPortal() {
                   {requestPriorityLabel[request.requestType]} PRIORITY
                 </div>
                 <p className="waiter-request-waiting">
-                  {waitingLabel(request.createdAt)}
+                  {completionLabel(request.createdAt, request.completedAt)}
                 </p>
                 <span className="waiter-status served">COMPLETED</span>
               </article>
             ))}
           </div>
         )}
-      </section>
+      </details>
 
       <p className="waiter-updated">
         Auto-refresh every 7 seconds · Last updated: {lastUpdated || "Loading"}

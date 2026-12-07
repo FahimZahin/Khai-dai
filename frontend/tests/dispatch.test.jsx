@@ -129,3 +129,26 @@ test("dish breakdown groups equivalent extras and updates stage counts", async (
   fireEvent.click(screen.getByRole("button",{name:"Burger"}));
   expect(screen.queryByRole("row",{name:/Cheese, Onion/})).toBeNull();
 });
+
+
+test("completed requests show their fixed service duration", async () => {
+  const request = {
+    id: 1, tableNumber: 6, requestType: "REQUEST_WATER", status: "COMPLETED",
+    createdAt: "2026-12-01T10:00:00Z", completedAt: "2026-12-01T10:04:00Z"
+  };
+  vi.stubGlobal("fetch", vi.fn(async url => {
+    const path = new URL(url).pathname;
+    const data = path.endsWith("/auth/me") ? {role: "WAITER", name: "Rina"} :
+      path.endsWith("/requests/history") ? [request, {...request, id: 2, completedAt: null}] : [];
+    return new Response(JSON.stringify(data));
+  }));
+
+  sessionStorage.setItem("khaidai_waiter_token", "test");
+  render(<Waiter />);
+  const toggle = await screen.findByText("Completed customer requests (2)");
+  expect(toggle.closest("details").open).toBe(false);
+  fireEvent.click(toggle);
+  expect(toggle.closest("details").open).toBe(true);
+  expect(screen.getByText("Completed in 4 min")).toBeTruthy();
+  expect(screen.getByText("Duration unavailable")).toBeTruthy();
+});
