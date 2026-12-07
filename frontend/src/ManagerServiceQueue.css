@@ -88,3 +88,6 @@
   .msq-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .msq-header { align-items:flex-start; }
 }
+
+.msq-view { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .65rem; font-weight: 600; }
+.msq-view select { max-width: 100%; padding: .55rem .8rem; border: 1px solid #b8c5ba; border-radius: .5rem; background: white; color: #203e31; font: inherit; }

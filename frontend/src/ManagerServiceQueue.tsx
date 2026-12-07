@@ -59,6 +59,7 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [view, setView] = useState("all");
   const [now, setNow] = useState(Date.now());
 
   const load = useCallback(async () => {
@@ -102,6 +103,9 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
   }).length;
   const unassigned = requests.filter(r => !r.assigned).length;
 
+  const visible = sorted.filter(r => view === "all" ||
+    (view === "unassigned" ? !r.assigned : (elapsed(r.createdAt, now) ?? 0) >= 10));
+
   return (
     <main className="manager-service-queue">
       <header className="msq-header">
@@ -124,6 +128,15 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
         <article><span>Waiting 10+ min</span><strong>{critical}</strong></article>
       </section>
 
+      <label className="msq-view">
+        Show requests
+        <select value={view} onChange={event => setView(event.target.value)}>
+          <option value="all">All open requests</option>
+          <option value="unassigned">Waiting for a waiter</option>
+          <option value="critical">Waiting 10+ minutes</option>
+        </select>
+      </label>
+
       <div className="msq-updated">
         Auto-refresh every 5 seconds · Last updated: {lastUpdated || "Waiting"}
       </div>
@@ -132,9 +145,11 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
         <p className="msq-empty">Loading service requests...</p>
       ) : sorted.length === 0 ? (
         <p className="msq-empty">No open customer requests. The queue is clear.</p>
+      ) : visible.length === 0 ? (
+        <p className="msq-empty">No open requests match this view.</p>
       ) : (
         <section className="msq-grid">
-          {sorted.map(request => {
+          {visible.map(request => {
             const age = elapsed(request.createdAt, now);
             const level = age !== null && age >= 10
               ? "critical"
