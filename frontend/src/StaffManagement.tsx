@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import "./StaffManagement.css";
+import ChefWorkload from "./ChefWorkload";
 import TableWaiterAssignments from "./TableWaiterAssignments";
 
 type StaffRole = "CHEF" | "WAITER";
@@ -275,6 +276,8 @@ export default function StaffManagement({
 
       {error && <div className="staff-alert staff-alert-error">{error}</div>}
       {success && <div className="staff-alert staff-alert-success">{success}</div>}
+
+      {!loading && !error && <ChefWorkload staff={staff} />}
 
       <div className="staff-layout">
         <form className="staff-form" onSubmit={submitStaff}>
