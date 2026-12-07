@@ -1,3 +1,4 @@
+import { orderStockHistory } from "./orderStockHistory";
 import {
   useCallback,
   useEffect,
@@ -94,6 +95,10 @@ export default function InventoryManagement({
     useState<InventoryData | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [ordersOnly, setOrdersOnly] = useState(false);
+  const [orderQuery, setOrderQuery] = useState("");
+  const movements = inventory?.recentMovements ?? [];
+  const history = ordersOnly ? orderStockHistory(movements, orderQuery) : movements;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -996,10 +1001,15 @@ export default function InventoryManagement({
           </div>
         </div>
 
-        {(inventory?.recentMovements ?? []).length === 0 ? (
+        <label><input type="checkbox" checked={ordersOnly}
+          onChange={e => setOrdersOnly(e.target.checked)} /> Order deductions and restorations only</label>
+        {ordersOnly && <label> Order number <input type="search" value={orderQuery}
+          placeholder="KD-..." onChange={e => setOrderQuery(e.target.value)} /></label>}
+
+        {history.length === 0 ? (
 
           <div className="inventory-empty">
-            No stock movements recorded yet.
+            {ordersOnly ? "No matching order movements in recent history." : "No stock movements recorded yet."}
           </div>
 
         ) : (
@@ -1021,7 +1031,7 @@ export default function InventoryManagement({
 
               <tbody>
 
-                {inventory!.recentMovements.map((movement) => (
+                {history.map((movement) => (
 
                   <tr key={movement.id}>
 
