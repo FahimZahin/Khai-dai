@@ -97,6 +97,7 @@ public class OrderAdminService {
 
         if (newStatus == OrderStatus.ACCEPTED) {
             orderInventoryService.validateAvailability(order);
+            autoAssignLeastBusyChef(order);
         } else if (newStatus == OrderStatus.PREPARING) {
             if (order.getAssignedChef() == null ||
                     !order.getAssignedChef().isActive() ||
@@ -318,6 +319,55 @@ public class OrderAdminService {
         order.setStatus(newStatus);
 
         return toResponse(orderRepository.save(order));
+    }
+
+    // ==========================================
+    // AUTOMATIC LEAST-BUSY CHEF ASSIGNMENT
+    // ==========================================
+
+    private void autoAssignLeastBusyChef(RestaurantOrder order) {
+
+        StaffMember currentChef = order.getAssignedChef();
+
+        // Preserve an existing valid manual assignment.
+        if (currentChef != null &&
+                currentChef.isActive() &&
+                currentChef.getRole() == StaffRole.CHEF) {
+            return;
+        }
+
+        List<StaffMember> availableChefs =
+                staffRepository.findAllByRoleAndActiveTrueOrderByNameAsc(
+                        StaffRole.CHEF
+                );
+
+        if (availableChefs.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No active chef is available to accept this order."
+            );
+        }
+
+        List<OrderStatus> activeStatuses = List.of(
+                OrderStatus.ACCEPTED,
+                OrderStatus.PREPARING
+        );
+
+        StaffMember selectedChef = availableChefs.stream()
+                .min(java.util.Comparator
+                        .comparingLong((StaffMember chef) ->
+                                orderRepository.countByAssignedChef_IdAndStatusIn(
+                                        chef.getId(),
+                                        activeStatuses
+                                ))
+                        .thenComparing(StaffMember::getName)
+                        .thenComparing(StaffMember::getId))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Unable to find an available chef."
+                ));
+
+        order.setAssignedChef(selectedChef);
     }
 
     private RestaurantOrder findOrder(String orderNumber) {
