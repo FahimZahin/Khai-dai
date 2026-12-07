@@ -30,7 +30,7 @@ type Reservation = {
   createdAt: string;
 };
 
-type Filter = "ALL" | "AWAITING_ARRIVAL" | Status;
+type Filter = "ALL" | "AWAITING_ARRIVAL" | "SEATED" | Status;
 
 type EditForm = {
   tableNumber: string;
@@ -297,7 +297,9 @@ export default function ManagerReservations({
   const datedReservations = reservationsOnDate(reservations, selectedDate);
   const loyaltyLabel = visitLoyalty(reservations);
   const visible = datedReservations.filter(item => {
-    const matchesFilter = filter === "AWAITING_ARRIVAL"
+    const matchesFilter = filter === "SEATED"
+      ? item.status === "CONFIRMED" && Boolean(item.checkedInAt)
+      : filter === "AWAITING_ARRIVAL"
       ? item.status === "CONFIRMED" && !item.checkedInAt
       : filter === "ALL" || item.status === filter;
 
@@ -318,6 +320,8 @@ export default function ManagerReservations({
   if (filter === "AWAITING_ARRIVAL") {
     visible.sort((a, b) => a.reservationStart.localeCompare(b.reservationStart) || a.id - b.id);
   }
+
+  if (filter === "SEATED") visible.sort((a, b) => a.tableNumber - b.tableNumber || a.id - b.id);
 
   const pending = datedReservations.filter(
     item => item.status === "PENDING"
@@ -404,7 +408,7 @@ export default function ManagerReservations({
       <div className="mr-filters">
         {(
           ["ALL", "PENDING", "CONFIRMED", "CANCELLED",
-           "COMPLETED", "NO_SHOW", "AWAITING_ARRIVAL"] as Filter[]
+           "COMPLETED", "NO_SHOW", "AWAITING_ARRIVAL", "SEATED"] as Filter[]
         ).map(value => (
           <button
             key={value}
@@ -412,16 +416,21 @@ export default function ManagerReservations({
             className={filter === value ? "active" : ""}
             onClick={() => {
               setFilter(value);
+              if (value === "SEATED") setDateMode("all");
               if (value === "AWAITING_ARRIVAL") {
                 setToday(restaurantDate());
                 setDateMode("today");
               }
             }}
           >
-            {value === "AWAITING_ARRIVAL" ? "Awaiting arrival" : value === "ALL" ? "All" : value.replace("_", " ")}
+            {value === "SEATED" ? "Seated" : value === "AWAITING_ARRIVAL" ? "Awaiting arrival" : value === "ALL" ? "All" : value.replace("_", " ")}
           </button>
         ))}
       </div>
+
+      {filter === "SEATED" && !loading && !error && (
+        <p className="mr-seated-summary">Matching tables: <strong>{new Set(visible.map(r => r.tableNumber)).size}</strong> · Guests: <strong>{visible.reduce((sum, r) => sum + r.partySize, 0)}</strong></p>
+      )}
 
       {loading ? (
         <p className="mr-empty">Loading reservations...</p>
