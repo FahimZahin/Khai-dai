@@ -37,7 +37,7 @@ export default function SalesForecast({ rows }: { rows: Day[] }) {
     year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const today = ["year", "month", "day"].map(k => parts.find(p => p.type === k)?.value).join("-");
   const result = forecast(rows, today);
-  return <section className="analytics-panel">
+  return <section className="analytics-panel forecast-panel">
     <h2>Seven-day sales forecast</h2>
     {!result ? <p>Select at least three consecutive completed days with revenue data.</p> : <>
       <p>{result.week[0].date} to {result.week[6].date} · Estimated revenue: <strong>
@@ -46,7 +46,7 @@ export default function SalesForecast({ rows }: { rows: Day[] }) {
         {" "}{result.error === null ? "Select 14 completed days to compare methods." :
         "Last test week: average daily error " + money(result.error) + "."}</p>
       <details><summary>Daily estimates</summary><ul>{result.week.map(d =>
-        <li key={d.date}>{d.date} · {money(d.value)}</li>)}</ul></details>
+        <li key={d.date}><time dateTime={d.date}>{d.date}</time><strong>{money(d.value)}</strong></li>)}</ul></details>
     </>}
   </section>;
 }

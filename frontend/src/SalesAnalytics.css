@@ -430,3 +430,114 @@
     flex: 1;
   }
 }
+
+/* Forecast and cash reconciliation cards */
+.forecast-panel,
+.analytics-panel[aria-label="Cash sales check"] {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.forecast-panel h2,
+.analytics-panel[aria-label="Cash sales check"] h2 {
+  margin: 0;
+  color: #203e30;
+  font: 700 24px/1.2 Georgia, serif;
+}
+
+.forecast-panel p,
+.analytics-panel[aria-label="Cash sales check"] p {
+  margin: 0;
+  max-width: 80ch;
+  color: #516358;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.forecast-panel strong,
+.analytics-panel[aria-label="Cash sales check"] strong {
+  color: #203e30;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-panel details {
+  border-top: 1px solid #eae8e0;
+  padding-top: 10px;
+}
+
+.forecast-panel summary {
+  width: fit-content;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #edf2eb;
+  color: #234634;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.forecast-panel ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.forecast-panel li {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  background: #f7f7f2;
+  border-radius: 8px;
+}
+
+.forecast-panel time {
+  color: #53655a;
+  font-size: 13px;
+}
+
+.analytics-panel[aria-label="Cash sales check"] label {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 20rem);
+  color: #314d3d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.analytics-panel[aria-label="Cash sales check"] input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #b7c4b8;
+  border-radius: 8px;
+  background: white;
+  color: #203e30;
+  font-weight: 400;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.forecast-panel summary:focus-visible,
+.analytics-panel[aria-label="Cash sales check"] input:focus-visible {
+  outline: 2px solid #326749;
+  outline-offset: 3px;
+}
+
+.analytics-panel[aria-label="Cash sales check"] [role="status"]:not(:empty) {
+  width: fit-content;
+  padding: 7px 12px;
+  border-left: 3px solid #85967c;
+  border-radius: 4px;
+  background: #f3f5ef;
+  color: #294634;
+}
+
+.analytics-panel[aria-label="Cash sales check"] [role="status"]:empty {
+  margin-top: -12px;
+}
