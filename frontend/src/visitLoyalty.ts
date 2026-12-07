@@ -1,4 +1,4 @@
-type Booking = { id: number; customerPhone: string; status: string };
+type Booking = { id: number; customerPhone: string; status: string; checkedInAt?: string | null };
 
 function phoneKey(phone: string) {
   const compact = (phone ?? "").trim().replace(/[\s()-]/g, "");
@@ -10,7 +10,9 @@ export function visitLoyalty(bookings: Booking[]) {
   const visits = new Map<string, Set<number>>();
   for (const booking of bookings) {
     const key = phoneKey(booking.customerPhone);
-    if (!key || booking.status !== "COMPLETED") continue;
+    const attended = booking.status === "COMPLETED" ||
+      (booking.status === "CONFIRMED" && Boolean(booking.checkedInAt));
+    if (!key || !attended) continue;
     const ids = visits.get(key) ?? new Set<number>();
     ids.add(booking.id);
     visits.set(key, ids);
@@ -18,7 +20,8 @@ export function visitLoyalty(bookings: Booking[]) {
   return (phone: string) => {
     const count = visits.get(phoneKey(phone))?.size ?? 0;
     if (!count) return "";
-    const tier = count >= 5 ? "Regular guest" : count >= 2 ? "Returning guest" : "Guest loyalty";
-    return tier + " · " + count + (count === 1 ? " completed visit" : " completed visits");
+    const tier = count >= 5 ? "Regular guest" : count >= 2 ? "Returning guest" : "First recorded visit";
+    if (count === 1) return tier;
+    return tier + " · " + count + " recorded visits";
   };
 }
