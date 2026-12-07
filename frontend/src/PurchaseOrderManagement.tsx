@@ -86,6 +86,20 @@ function formatMoney(value: number | string): string {
   return `৳${Number(value).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function receiptPreview(remaining: number | string, draft: string | undefined, unit: string) {
+  if (!draft?.trim()) return "";
+  const received = Number(draft);
+  const due = Number(remaining);
+  if (!Number.isFinite(received) || received < 0 || received > due) {
+    return "Enter a quantity between 0 and " + formatQuantity(due) + " " + unit + ".";
+  }
+  const scaled = received * 1000;
+  if (Math.abs(scaled - Math.round(scaled)) > 0.000001) return "Use up to three decimal places.";
+  const balance = (Math.round(due * 1000) - Math.round(scaled)) / 1000;
+  return balance === 0 ? "This line will be fully received." :
+    formatQuantity(balance) + " " + unit + " still due after this receipt.";
+}
+
 function formatQuantity(value: number | string): string {
   return Number(value).toLocaleString("en-BD", { maximumFractionDigits: 3 });
 }
@@ -421,7 +435,7 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
                   {isReceiving && canReceive && (
                     <form className="purchasing-receive-form" onSubmit={(event) => void handleReceive(event, order)}>
                       <strong>Record delivery quantities</strong>
-                      <div className="purchasing-receive-lines">{order.items.filter((item) => Number(item.remainingQuantity) > 0).map((item) => <label key={item.id}>{item.ingredientName}<small>{formatQuantity(item.remainingQuantity)} {item.unit} remaining</small><input type="number" min="0" max={Number(item.remainingQuantity)} step="0.001" value={receiveDrafts[item.id] ?? ""} onChange={(event) => setReceiveDrafts((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="Quantity received" /></label>)}</div>
+                      <div className="purchasing-receive-lines">{order.items.filter((item) => Number(item.remainingQuantity) > 0).map((item) => <label key={item.id}>{item.ingredientName}<small>{formatQuantity(item.remainingQuantity)} {item.unit} remaining</small><input type="number" min="0" max={Number(item.remainingQuantity)} step="0.001" value={receiveDrafts[item.id] ?? ""} onChange={(event) => setReceiveDrafts((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="Quantity received" /><small aria-live="polite">{receiptPreview(item.remainingQuantity, receiveDrafts[item.id], item.unit)}</small></label>)}</div>
                       <label className="purchasing-receive-note">Delivery note<input value={receiveNote} onChange={(event) => setReceiveNote(event.target.value)} maxLength={150} placeholder="Optional delivery note" /></label>
                       <button type="submit" className="manager-primary-button" disabled={saving}>{saving ? "Recording..." : "Confirm receipt & update stock"}</button>
                     </form>
