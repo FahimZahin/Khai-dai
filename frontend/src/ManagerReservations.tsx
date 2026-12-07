@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import "./ManagerReservations.css";
+import { visitLoyalty } from "./visitLoyalty";
 import "./ReservationDateFilter.css";
 import { restaurantDate, reservationsOnDate } from "./reservationDates";
 
@@ -293,6 +294,7 @@ export default function ManagerReservations({
 
   const selectedDate = dateMode === "today" ? today : dateMode === "custom" ? customDate : null;
   const datedReservations = reservationsOnDate(reservations, selectedDate);
+  const loyaltyLabel = visitLoyalty(reservations);
   const visible = datedReservations.filter(item => {
     const matchesFilter = filter === "ALL" || item.status === filter;
 
@@ -441,6 +443,7 @@ export default function ManagerReservations({
                     )}
                   </div>
                   <h3>{item.customerName}</h3>
+                  {loyaltyLabel(item.customerPhone) && <small className="mr-loyalty">{loyaltyLabel(item.customerPhone)}</small>}
                   <span className={`mr-status mr-${item.status.toLowerCase()}`}>
                     {item.status.replace("_", " ")}
                     {item.depositState && ` · Deposit ${item.depositState}`}
