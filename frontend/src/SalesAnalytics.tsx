@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import "./SalesAnalytics.css";
+import SalesForecast from "./SalesForecast";
 import CashSalesCheck from "./CashSalesCheck";
 import ArrivalHours, { type HourlyArrival } from "./ArrivalHours";
 import DishPerformance from "./DishPerformance";
@@ -568,6 +569,7 @@ export default function SalesAnalytics({ adminKey }: Props) {
           </section>
 
           {/* PAYMENT AND ORDER STATUS */}
+          <SalesForecast rows={analytics.dailyRevenue} />
           <CashSalesCheck key={analytics.fromDate + "/" + analytics.toDate} expected={analytics.cashRevenue} />
 
           <div className="analytics-two-column">
