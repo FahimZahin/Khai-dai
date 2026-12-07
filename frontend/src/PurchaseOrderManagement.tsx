@@ -435,6 +435,12 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
                   {isReceiving && canReceive && (
                     <form className="purchasing-receive-form" onSubmit={(event) => void handleReceive(event, order)}>
                       <strong>Record delivery quantities</strong>
+                      <button type="button" className="purchasing-receive-button" disabled={saving}
+                        onClick={() => setReceiveDrafts(Object.fromEntries(order.items
+                          .filter(item => Number(item.remainingQuantity) > 0)
+                          .map(item => [item.id, String(item.remainingQuantity)])))}>
+                        Fill remaining quantities
+                      </button>
                       <div className="purchasing-receive-lines">{order.items.filter((item) => Number(item.remainingQuantity) > 0).map((item) => <label key={item.id}>{item.ingredientName}<small>{formatQuantity(item.remainingQuantity)} {item.unit} remaining</small><input type="number" min="0" max={Number(item.remainingQuantity)} step="0.001" value={receiveDrafts[item.id] ?? ""} onChange={(event) => setReceiveDrafts((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="Quantity received" /><small aria-live="polite">{receiptPreview(item.remainingQuantity, receiveDrafts[item.id], item.unit)}</small></label>)}</div>
                       <label className="purchasing-receive-note">Delivery note<input value={receiveNote} onChange={(event) => setReceiveNote(event.target.value)} maxLength={150} placeholder="Optional delivery note" /></label>
                       <button type="submit" className="manager-primary-button" disabled={saving}>{saving ? "Recording..." : "Confirm receipt & update stock"}</button>
