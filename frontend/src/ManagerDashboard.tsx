@@ -15,6 +15,7 @@ import MenuAvailability from "./MenuAvailability";
 import PurchaseOrderManagement from "./PurchaseOrderManagement";
 import KitchenDisplay from "./KitchenDisplay";
 import StaffManagement from "./StaffManagement";
+import { pendingQueue } from "./pendingQueue";
 import ManagerServiceQueue from "./ManagerServiceQueue";
 import ManagerReservations from "./ManagerReservations";
 
@@ -549,9 +550,9 @@ const enableNotifications = async () => {
   // DASHBOARD STATISTICS
   // ==========================================
 
-  const pendingCount = orders.filter(
-    (order) => order.status === "PENDING"
-  ).length;
+  const waiting = useMemo(() => pendingQueue(orders), [orders]);
+  const pendingCount = waiting.length;
+  const oldest = waiting[0];
 
   const preparingCount = orders.filter(
     (order) => order.status === "PREPARING"
@@ -581,6 +582,7 @@ const enableNotifications = async () => {
   // ==========================================
 
   const filteredOrders = useMemo(() => {
+    if (filter === "PENDING") return waiting;
     if (filter === "ALL") {
       return orders;
     }
@@ -588,7 +590,7 @@ const enableNotifications = async () => {
     return orders.filter(
       (order) => order.status === filter
     );
-  }, [orders, filter]);
+  }, [orders, filter, waiting]);
 
   // ==========================================
   // LOGIN SCREEN
@@ -793,6 +795,10 @@ const enableNotifications = async () => {
           <section className="manager-stats" aria-label="Live operations queues">
             <article className="manager-stat-card pending-stat">
               <span>Orders awaiting acceptance</span><strong>{pendingCount}</strong>
+              {oldest && <small>First in queue: Table {oldest.tableNumber}
+                {Number.isFinite(Date.parse(oldest.createdAt)) && lastUpdated &&
+                  " · " + Math.max(0, Math.floor((lastUpdated.getTime() - Date.parse(oldest.createdAt)) / 60000)) + " min since order"}
+              </small>}
               <button className="manager-link-button" onClick={() => { setFilter("PENDING"); setActiveView("ORDERS"); }}>View pending orders</button>
             </article>
             <article className="manager-stat-card preparing-stat">
