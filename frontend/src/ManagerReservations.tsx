@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import "./ManagerReservations.css";
+import TurnoverNotice from "./TurnoverNotice";
 import { visitLoyalty } from "./visitLoyalty";
 import "./ReservationDateFilter.css";
 import { restaurantDate, reservationsOnDate } from "./reservationDates";
@@ -83,11 +84,12 @@ export default function ManagerReservations({
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [dateMode, setDateMode] = useState<"all" | "today" | "custom">("all");
+  const [clock, setClock] = useState(Date.now);
   const [today, setToday] = useState(() => restaurantDate());
   const [customDate, setCustomDate] = useState(() => restaurantDate());
 
   useEffect(() => {
-    const updateDay = () => setToday(restaurantDate());
+    const updateDay = () => { setClock(Date.now()); setToday(restaurantDate()); };
     const timer = window.setInterval(updateDay, 30000);
     window.addEventListener("focus", updateDay);
     return () => {
@@ -416,7 +418,7 @@ export default function ManagerReservations({
             className={filter === value ? "active" : ""}
             onClick={() => {
               setFilter(value);
-              if (value === "SEATED") setDateMode("all");
+              if (value === "SEATED") { setClock(Date.now()); setDateMode("all"); }
               if (value === "AWAITING_ARRIVAL") {
                 setToday(restaurantDate());
                 setDateMode("today");
@@ -466,6 +468,7 @@ export default function ManagerReservations({
                     )}
                   </div>
                   <h3>{item.customerName}</h3>
+                  {filter === "SEATED" && <TurnoverNotice end={item.reservationEnd} now={clock} />}
                   {loyaltyLabel(item.customerPhone) && <small className="mr-loyalty">{loyaltyLabel(item.customerPhone)}</small>}
                   <span className={`mr-status mr-${item.status.toLowerCase()}`}>
                     {item.status.replace("_", " ")}
