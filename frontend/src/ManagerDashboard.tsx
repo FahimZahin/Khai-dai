@@ -142,7 +142,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS">("ORDERS");
+  const [activeView, setActiveView] = useState<"ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
   const [reservations, setReservations] = useState<ReservationSummary[]>([]);
@@ -811,13 +811,13 @@ const enableNotifications = async () => {
             </article>
             <article className="manager-stat-card">
               <span>Reservations awaiting confirmation</span><strong>{reservationPendingCount}</strong>
-              <button className="manager-link-button" onClick={() => setActiveView("RESERVATIONS")}>Open reservations</button>
+              <button className="manager-link-button" onClick={() => setActiveView("PENDING_RESERVATIONS")}>Review pending reservations</button>
             </article>
           </section>
           <ManagerServiceQueue adminKey={adminKey} />
         </>
-      ) : activeView === "RESERVATIONS" ? (
-        <ManagerReservations adminKey={adminKey} />
+      ) : activeView === "RESERVATIONS" || activeView === "PENDING_RESERVATIONS" ? (
+        <ManagerReservations key={activeView} adminKey={adminKey} initialFilter={activeView === "PENDING_RESERVATIONS" ? "PENDING" : "ALL"} />
       ) : activeView === "SERVICE_QUEUE" ? (
         <ManagerServiceQueue adminKey={adminKey} />
       ) : activeView === "STAFF" ? (
@@ -907,7 +907,7 @@ const enableNotifications = async () => {
         {reservationPendingCount > 0 && (
           <button
             className="reservation-alert-banner"
-            onClick={() => setActiveView("RESERVATIONS")}
+            onClick={() => setActiveView("PENDING_RESERVATIONS")}
           >
             {reservationPendingCount} reservation(s) waiting for confirmation. Review now →
           </button>

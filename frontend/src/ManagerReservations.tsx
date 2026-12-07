@@ -75,12 +75,13 @@ function editValues(item: Reservation): EditForm {
 import TableCapacity from "./TableCapacity";
 
 export default function ManagerReservations({
-  adminKey
+  adminKey, initialFilter = "ALL"
 }: {
+  initialFilter?: "ALL" | "PENDING";
   adminKey: string;
 }) {
   const [reservations, setReservations] = useState<Reservation[]>([]);
-  const [filter, setFilter] = useState<Filter>("ALL");
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [dateMode, setDateMode] = useState<"all" | "today" | "custom">("all");
   const [today, setToday] = useState(() => restaurantDate());
   const [customDate, setCustomDate] = useState(() => restaurantDate());
@@ -401,6 +402,7 @@ export default function ManagerReservations({
         ).map(value => (
           <button
             key={value}
+            aria-pressed={filter === value}
             className={filter === value ? "active" : ""}
             onClick={() => setFilter(value)}
           >
