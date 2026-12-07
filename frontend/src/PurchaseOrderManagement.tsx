@@ -120,6 +120,7 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
     { ingredientId: "", quantity: "", unitCost: "" },
   ]);
 
+  const [awaitingOnly, setAwaitingOnly] = useState(false);
   const [receivingOrderId, setReceivingOrderId] = useState<number | null>(null);
   const [receiveDrafts, setReceiveDrafts] = useState<Record<number, string>>({});
   const [receiveNote, setReceiveNote] = useState("");
@@ -148,6 +149,7 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
   const activeSuppliers = suppliers.filter((supplier) => supplier.active);
   const orders = overview?.purchaseOrders ?? [];
   const pendingOrders = orders.filter((order) => order.status === "ORDERED" || order.status === "PARTIALLY_RECEIVED");
+  const visibleOrders = awaitingOnly ? pendingOrders : orders;
   const receivedOrders = orders.filter((order) => order.status === "RECEIVED");
 
   const clearMessages = () => { setError(""); setSuccess(""); };
@@ -394,10 +396,11 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
       </section>
 
       <section className="purchasing-panel">
-        <div className="purchasing-panel-heading"><div><span className="manager-eyebrow">PURCHASE HISTORY</span><h3>Purchase orders</h3><p>Track order values, partial deliveries and stock receipts.</p></div><span className="purchasing-count">{orders.length} orders</span></div>
-        {orders.length === 0 ? <div className="purchasing-empty">Purchase orders will appear here after you create one.</div> : (
+        <div className="purchasing-panel-heading"><div><span className="manager-eyebrow">PURCHASE HISTORY</span><h3>Purchase orders</h3><p>Track order values, partial deliveries and stock receipts.</p></div><span className="purchasing-count">{visibleOrders.length} orders</span></div>
+        <label><input type="checkbox" checked={awaitingOnly} onChange={e => setAwaitingOnly(e.target.checked)} /> Awaiting delivery only</label>
+        {visibleOrders.length === 0 ? <div className="purchasing-empty">{loading ? "Loading purchase orders..." : error ? "Purchase history unavailable." : awaitingOnly ? "No purchase orders awaiting delivery." : "Purchase orders will appear here after you create one."}</div> : (
           <div className="purchasing-order-list">
-            {orders.map((order) => {
+            {visibleOrders.map((order) => {
               const canReceive = order.status === "ORDERED" || order.status === "PARTIALLY_RECEIVED";
               const isReceiving = receivingOrderId === order.id;
               return (
