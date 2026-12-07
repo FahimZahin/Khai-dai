@@ -116,6 +116,11 @@ export default function InventoryManagement({
   const [reorderDrafts, setReorderDrafts] =
     useState<Record<number, string>>({});
 
+  const quantityInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (movementAction) quantityInput.current?.focus();
+  }, [movementAction]);
+
   const knownAlertIds = useRef<Set<number> | null>(null);
 
   const loadInventory = useCallback(async () => {
@@ -943,6 +948,7 @@ export default function InventoryManagement({
               </label>
 
               <input
+                ref={quantityInput}
                 id="movement-quantity"
                 type="number"
                 min="0"
