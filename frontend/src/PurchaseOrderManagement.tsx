@@ -1,3 +1,4 @@
+import ReceivingChecklist from "./ReceivingChecklist";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import "./PurchaseOrderManagement.css";
 
@@ -396,6 +397,7 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
       </section>
 
       <section className="purchasing-panel">
+        <ReceivingChecklist orders={pendingOrders} />
         <div className="purchasing-panel-heading"><div><span className="manager-eyebrow">PURCHASE HISTORY</span><h3>Purchase orders</h3><p>Track order values, partial deliveries and stock receipts.</p></div><span className="purchasing-count">{visibleOrders.length} orders</span></div>
         <label><input type="checkbox" checked={awaitingOnly} onChange={e => setAwaitingOnly(e.target.checked)} /> Awaiting delivery only</label>
         {visibleOrders.length === 0 ? <div className="purchasing-empty">{loading ? "Loading purchase orders..." : error ? "Purchase history unavailable." : awaitingOnly ? "No purchase orders awaiting delivery." : "Purchase orders will appear here after you create one."}</div> : (
