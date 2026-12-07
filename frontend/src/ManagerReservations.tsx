@@ -30,7 +30,7 @@ type Reservation = {
   createdAt: string;
 };
 
-type Filter = "ALL" | Status;
+type Filter = "ALL" | "AWAITING_ARRIVAL" | Status;
 
 type EditForm = {
   tableNumber: string;
@@ -297,7 +297,9 @@ export default function ManagerReservations({
   const datedReservations = reservationsOnDate(reservations, selectedDate);
   const loyaltyLabel = visitLoyalty(reservations);
   const visible = datedReservations.filter(item => {
-    const matchesFilter = filter === "ALL" || item.status === filter;
+    const matchesFilter = filter === "AWAITING_ARRIVAL"
+      ? item.status === "CONFIRMED" && !item.checkedInAt
+      : filter === "ALL" || item.status === filter;
 
     const term = search.trim().toLowerCase();
 
@@ -312,6 +314,10 @@ export default function ManagerReservations({
 
     return matchesFilter && matchesSearch;
   });
+
+  if (filter === "AWAITING_ARRIVAL") {
+    visible.sort((a, b) => a.reservationStart.localeCompare(b.reservationStart) || a.id - b.id);
+  }
 
   const pending = datedReservations.filter(
     item => item.status === "PENDING"
@@ -398,15 +404,21 @@ export default function ManagerReservations({
       <div className="mr-filters">
         {(
           ["ALL", "PENDING", "CONFIRMED", "CANCELLED",
-           "COMPLETED", "NO_SHOW"] as Filter[]
+           "COMPLETED", "NO_SHOW", "AWAITING_ARRIVAL"] as Filter[]
         ).map(value => (
           <button
             key={value}
             aria-pressed={filter === value}
             className={filter === value ? "active" : ""}
-            onClick={() => setFilter(value)}
+            onClick={() => {
+              setFilter(value);
+              if (value === "AWAITING_ARRIVAL") {
+                setToday(restaurantDate());
+                setDateMode("today");
+              }
+            }}
           >
-            {value === "ALL" ? "All" : value.replace("_", " ")}
+            {value === "AWAITING_ARRIVAL" ? "Awaiting arrival" : value === "ALL" ? "All" : value.replace("_", " ")}
           </button>
         ))}
       </div>
