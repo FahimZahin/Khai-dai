@@ -141,7 +141,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"ORDERS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS">("ORDERS");
+  const [activeView, setActiveView] = useState<"ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
   const [reservations, setReservations] = useState<ReservationSummary[]>([]);
@@ -677,11 +677,11 @@ const enableNotifications = async () => {
           </span>
 
           <h1>
-            {activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
+            {activeView === "OPERATIONS" ? "Live Operations" : activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
           </h1>
 
           <p>
-            {activeView === "KITCHEN" ? "Monitor live kitchen tickets and preparation." : activeView === "ANALYTICS" ? "Review revenue, payments and restaurant performance." : activeView === "INVENTORY" ? "Manage ingredients, stock and reorder levels." : activeView === "RECIPES" ? "Manage menu recipes and ingredient quantities." : activeView === "PURCHASING" ? "Manage suppliers, purchase orders and stock receipts." : "Manage customer orders and kitchen preparation."}
+            {activeView === "OPERATIONS" ? "Monitor orders, reservation requests and waiter calls." : activeView === "KITCHEN" ? "Monitor live kitchen tickets and preparation." : activeView === "ANALYTICS" ? "Review revenue, payments and restaurant performance." : activeView === "INVENTORY" ? "Manage ingredients, stock and reorder levels." : activeView === "RECIPES" ? "Manage menu recipes and ingredient quantities." : activeView === "PURCHASING" ? "Manage suppliers, purchase orders and stock receipts." : "Manage customer orders and kitchen preparation."}
           </p>
         </div>
 
@@ -702,6 +702,9 @@ const enableNotifications = async () => {
           >
             {refreshing ? "Refreshing..." : "Refresh"}
           </button>
+
+          <button type="button" className="manager-link-button" aria-pressed={activeView === "OPERATIONS"}
+            onClick={() => setActiveView("OPERATIONS")}>Live Operations</button>
 
           <button
             onClick={() => setActiveView("ORDERS")}
@@ -785,7 +788,29 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "RESERVATIONS" ? (
+      {activeView === "OPERATIONS" ? (
+        <>
+          <section className="manager-stats" aria-label="Live operations queues">
+            <article className="manager-stat-card pending-stat">
+              <span>Orders awaiting acceptance</span><strong>{pendingCount}</strong>
+              <button className="manager-link-button" onClick={() => { setFilter("PENDING"); setActiveView("ORDERS"); }}>View pending orders</button>
+            </article>
+            <article className="manager-stat-card preparing-stat">
+              <span>In preparation</span><strong>{preparingCount}</strong>
+              <button className="manager-link-button" onClick={() => setActiveView("KITCHEN")}>Open kitchen</button>
+            </article>
+            <article className="manager-stat-card ready-stat">
+              <span>Ready to serve</span><strong>{readyCount}</strong>
+              <button className="manager-link-button" onClick={() => { setFilter("READY"); setActiveView("ORDERS"); }}>View ready orders</button>
+            </article>
+            <article className="manager-stat-card">
+              <span>Reservations awaiting confirmation</span><strong>{reservationPendingCount}</strong>
+              <button className="manager-link-button" onClick={() => setActiveView("RESERVATIONS")}>Open reservations</button>
+            </article>
+          </section>
+          <ManagerServiceQueue adminKey={adminKey} />
+        </>
+      ) : activeView === "RESERVATIONS" ? (
         <ManagerReservations adminKey={adminKey} />
       ) : activeView === "SERVICE_QUEUE" ? (
         <ManagerServiceQueue adminKey={adminKey} />
