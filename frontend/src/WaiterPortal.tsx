@@ -434,6 +434,67 @@ export default function WaiterPortal() {
           {loading ? "Refreshing..." : "↻ Refresh"}
         </button>
       </nav>
+      {visibleOrders.length === 0 ? (
+        <section className="waiter-empty">
+          <div>{tab === "queue" ? "✓" : "▤"}</div>
+          <h2>{tab === "queue" ? "All caught up!" : "No served orders yet"}</h2>
+          <p>{tab === "queue"
+            ? "New ready orders will appear here automatically."
+            : "Completed table deliveries will appear here."}</p>
+        </section>
+      ) : (
+        <section className="waiter-order-grid">
+          {visibleOrders.map(order => (
+            <article className="waiter-order-card" key={order.id}>
+              <div className="waiter-order-top">
+                <div>
+                  <span className="waiter-eyebrow">ORDER</span>
+                  <h2>{order.orderNumber}</h2>
+                </div>
+                <span className={order.status === "READY" ? "waiter-status ready" : "waiter-status served"}>
+                  {order.status}
+                </span>
+              </div>
+              <div className="waiter-table">
+                <span>TABLE</span>
+                <strong>{order.tableNumber}</strong>
+              </div>
+              {order.status === "READY" ? (
+                <div className="waiter-pickup">
+                  <strong>{pickupIsShared(order) ? "Open to all waiters" : "Assigned to you"}</strong>
+                  <span>Ready since {timeLabel(order.readySince ?? order.updatedAt)}</span>
+                </div>
+              ) : <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>}
+              <div className="waiter-items">
+                {order.items.map((item, index) => (
+                  <div className="waiter-item" key={`${item.foodName}-${index}`}>
+                    <div>
+                      <strong>{item.quantity} × {item.foodName}</strong>
+                      <small>{item.spiceLevel}</small>
+                      {item.selectedAddons?.length > 0 &&
+                        <small>Extras: {item.selectedAddons.map(a => a.name).join(", ")}</small>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {order.customerNote && (
+                <div className="waiter-note">
+                  <strong>Customer note</strong>
+                  <p>{order.customerNote}</p>
+                </div>
+              )}
+              {tab === "queue" && (
+                <button className="waiter-primary waiter-served-button"
+                  disabled={busy === order.orderNumber}
+                  onClick={() => void markServed(order)}>
+                  {busy === order.orderNumber ? "Updating..." : "✓ Mark as Served"}
+                </button>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+
       <section className="waiter-service-requests">
         <div className="waiter-service-requests-heading">
           <div>
@@ -497,70 +558,11 @@ export default function WaiterPortal() {
             ))}
           </div>
         )}
-      </section>      <p className="waiter-updated">
+      </section>
+
+      <p className="waiter-updated">
         Auto-refresh every 7 seconds · Last updated: {lastUpdated || "Loading"}
       </p>
-
-      {visibleOrders.length === 0 ? (
-        <section className="waiter-empty">
-          <div>{tab === "queue" ? "✓" : "▤"}</div>
-          <h2>{tab === "queue" ? "All caught up!" : "No served orders yet"}</h2>
-          <p>{tab === "queue"
-            ? "New ready orders will appear here automatically."
-            : "Completed table deliveries will appear here."}</p>
-        </section>
-      ) : (
-        <section className="waiter-order-grid">
-          {visibleOrders.map(order => (
-            <article className="waiter-order-card" key={order.id}>
-              <div className="waiter-order-top">
-                <div>
-                  <span className="waiter-eyebrow">ORDER</span>
-                  <h2>{order.orderNumber}</h2>
-                </div>
-                <span className={order.status === "READY" ? "waiter-status ready" : "waiter-status served"}>
-                  {order.status}
-                </span>
-              </div>
-              <div className="waiter-table">
-                <span>TABLE</span>
-                <strong>{order.tableNumber}</strong>
-              </div>
-              {order.status === "READY" ? (
-                <div className="waiter-pickup">
-                  <strong>{pickupIsShared(order) ? "Open to all waiters" : "Assigned to you"}</strong>
-                  <span>Ready since {timeLabel(order.readySince ?? order.updatedAt)}</span>
-                </div>
-              ) : <p className="waiter-order-time">Placed at {timeLabel(order.createdAt)}</p>}
-              <div className="waiter-items">
-                {order.items.map((item, index) => (
-                  <div className="waiter-item" key={`${item.foodName}-${index}`}>
-                    <div>
-                      <strong>{item.quantity} × {item.foodName}</strong>
-                      <small>{item.spiceLevel}</small>
-                      {item.selectedAddons?.length > 0 &&
-                        <small>Extras: {item.selectedAddons.map(a => a.name).join(", ")}</small>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {order.customerNote && (
-                <div className="waiter-note">
-                  <strong>Customer note</strong>
-                  <p>{order.customerNote}</p>
-                </div>
-              )}
-              {tab === "queue" && (
-                <button className="waiter-primary waiter-served-button"
-                  disabled={busy === order.orderNumber}
-                  onClick={() => void markServed(order)}>
-                  {busy === order.orderNumber ? "Updating..." : "✓ Mark as Served"}
-                </button>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
     </main>
   );
 }

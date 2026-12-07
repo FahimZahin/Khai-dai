@@ -59,6 +59,9 @@ test("waiter respects server eligibility, repeats shared alerts, and clears serv
   render(<Waiter />);
 
   await screen.findByText("Assigned to you", {exact: true});
+  const serveButton = screen.getByRole("button", {name: /Mark as Served/i});
+  const requests = screen.getByRole("heading", {name: /^Customer requests/i});
+  expect(serveButton.compareDocumentPosition(requests) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(screen.getByRole("button", {name: "Dismiss notification"}));
 
   const refresh = () => fireEvent.click(screen.getByRole("button", {name: /↻ Refresh/i}));
