@@ -19,6 +19,7 @@ public interface OrderRepository
     @Query("""
         select o from RestaurantOrder o
         where o.status = com.khaidai.backend.entity.OrderStatus.READY
+          and not exists (select i.id from OrderItem i where i.order=o and i.station is not null)
           and (o.deliveryWaiterId = :id or coalesce(o.readySince,o.updatedAt) <= :cutoff)
         order by coalesce(o.readySince,o.updatedAt),o.id
         """)
@@ -31,6 +32,14 @@ public interface OrderRepository
         order by o.updatedAt desc
         """)
     List<RestaurantOrder> deliveryHistory(@Param("id") Long id);
+
+    @Query("select count(distinct i.order.id) from OrderItem i where i.taskChef=:id " +
+           "and i.taskState in ('QUEUED','COOKING') and i.order.status in :active")
+    long stationChefLoad(@Param("id") Long id, @Param("active") List<OrderStatus> active);
+
+    @Query("select count(i) from OrderItem i where i.taskWaiter=:id and i.taskState='READY' " +
+           "and i.order.status in :active")
+    long stationPickups(@Param("id") Long id, @Param("active") List<OrderStatus> active);
 
     long countByDeliveryWaiterIdAndStatus(Long id, OrderStatus status);
 

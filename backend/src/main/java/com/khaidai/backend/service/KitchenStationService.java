@@ -72,7 +72,7 @@ public class KitchenStationService {
             .ifPresent(repository::delete);
     }
 
-    private void validate(String provided) {
+    public void validate(String provided) {
         if (configuredAdminKey == null ||
                 configuredAdminKey.isBlank())
             throw new ResponseStatusException(

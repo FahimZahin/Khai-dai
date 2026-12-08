@@ -233,7 +233,7 @@ public class StaffService {
         long activeOrders = staff.getRole() == StaffRole.CHEF
                 ? orderRepository.countByAssignedChef_IdAndStatusIn(
                         staff.getId(), ACTIVE_ORDER_STATUSES
-                )
+                ) + orderRepository.stationChefLoad(staff.getId(), ACTIVE_ORDER_STATUSES)
                 : 0;
 
         return new StaffResponse(

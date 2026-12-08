@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import "./OrderReceipt.css";
 
 type TrackedOrderItem = {
+  kitchenState?: string | null;
   foodId: number;
   foodName: string;
   quantity: number;
@@ -382,7 +383,7 @@ export default function OrderTracking({
                 <div className="order-tracking-item-main">
 
                   <strong>
-                    {item.foodName} × {item.quantity}
+                    {item.foodName} × {item.quantity}{item.kitchenState && " · " + item.kitchenState.toLowerCase()}
                   </strong>
 
                   <span>

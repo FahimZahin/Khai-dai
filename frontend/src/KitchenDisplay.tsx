@@ -1,3 +1,4 @@
+import StationBoard from "./StationBoard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./KitchenDisplay.css";
 import KitchenPrepSummary from "./KitchenPrepSummary";
@@ -16,6 +17,7 @@ type KitchenOrder = {
   customerNote: string | null;
   totalPreparationWorkMinutes: number;
   items: {
+    kitchenState?: string | null;
     foodId: number;
     foodName: string;
     quantity: number;
@@ -150,7 +152,7 @@ export default function KitchenDisplay({
 
       setOrders(
         data.filter((order) =>
-          ["ACCEPTED", "PREPARING", "READY"].includes(order.status)
+          ["ACCEPTED", "PREPARING", "READY"].includes(order.status) && !order.items.some(i => i.kitchenState)
         )
       );
 
@@ -379,6 +381,7 @@ export default function KitchenDisplay({
           ↻ Refresh
         </button>
       </header>
+      <StationBoard role="admin" credential={adminKey} />
 
       {error && (
         <div className="kds-error" role="alert">

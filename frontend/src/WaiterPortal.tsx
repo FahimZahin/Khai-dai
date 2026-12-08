@@ -1,3 +1,4 @@
+import StationBoard from "./StationBoard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./WaiterPortal.css";
 
@@ -407,6 +408,7 @@ export default function WaiterPortal() {
           <button onClick={() => void logout()}>Log out</button>
         </div>
       </header>
+      <StationBoard role="waiter" credential={token} alertPickup={playNotificationSound} />
 
       <section className="waiter-welcome">
         <div>

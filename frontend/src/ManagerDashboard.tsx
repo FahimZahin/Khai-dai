@@ -47,6 +47,7 @@ type ManagerOrder = {
   paymentCurrency: string | null;
   paidAt: string | null;
   items: {
+    kitchenState?: string | null;
     foodId: number;
     foodName: string;
     quantity: number;
@@ -995,7 +996,8 @@ const enableNotifications = async () => {
 
               const nextAction = getNextAction(order.status);
 
-              const needsChef = order.status === "ACCEPTED" && order.assignedChefId == null;
+              const stationManaged = order.items.some(i => i.kitchenState);
+              const needsChef = stationManaged || (order.status === "ACCEPTED" && order.assignedChefId == null);
               const isUpdating =
                 updatingOrder === order.orderNumber;
 
@@ -1238,7 +1240,7 @@ const enableNotifications = async () => {
                       >
                         {isUpdating
                           ? "Updating..."
-                          : needsChef ? "Assign chef in Kitchen Display" : nextAction.label}
+                          : stationManaged ? "View station tickets" : needsChef ? "Assign chef in Kitchen Display" : nextAction.label}
                       </button>
 
                     </div>

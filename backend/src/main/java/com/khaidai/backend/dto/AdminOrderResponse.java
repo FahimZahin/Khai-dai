@@ -34,6 +34,7 @@ public record AdminOrderResponse(
 ) {
 
     public record ItemResponse(
+            String kitchenState,
             Integer foodId,
             String foodName,
             Integer quantity,

@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type Ticket = {id:number; orderNumber:string; tableNumber:number; station:string; dish:string; quantity:number;
+  extras:string[]; spice:string; note:string|null; state:string; chef:number|null; waiter:number|null; shared:boolean};
+type Coverage = {id:number; name:string; station:string|null};
+type Props = {role:"admin"|"chef"|"waiter"; credential:string; alertPickup?:()=>void};
+const stations = ["HOT_KITCHEN","COLD_KITCHEN","BEVERAGE","DESSERT"];
+const label = (s:string) => s.replaceAll("_"," ").toLowerCase();
+
+export default function StationBoard({role,credential,alertPickup}:Props) {
+  const [tickets,setTickets] = useState<Ticket[]>([]);
+  const [chefs,setChefs] = useState<Coverage[]>([]);
+  const [filter,setFilter] = useState("");
+  const [error,setError] = useState("");
+  const [actionError,setActionError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [loaded,setLoaded] = useState(false);
+  const seen = useRef(new Map<number,number>());
+  const sequence = useRef(0);
+  const url = window.location.protocol+"//"+window.location.hostname+":8090/api/"+role+"/station-tasks";
+  const headers = useCallback((): Record<string,string> => role==="admin" ?
+    {"X-Admin-Key":credential} : {Authorization:"Bearer "+credential},[role,credential]);
+  const load = useCallback(async () => {
+    const seq = ++sequence.current;
+    try {
+      const r = await fetch(url,{headers:headers(),cache:"no-store"});
+      if (!r.ok) throw Error("Station board unavailable (HTTP "+r.status+").");
+      const data = await r.json();
+      if (!Array.isArray(data.tickets) || !Array.isArray(data.chefs)) throw Error("Invalid station board response.");
+      if (seq !== sequence.current) return;
+      const rows:Ticket[] = data.tickets;
+      const now = Date.now();
+      const shouldAlert = (t:Ticket) => !seen.current.has(t.id) ||
+        (t.shared && now - (seen.current.get(t.id) ?? 0) >= 120000);
+      const alertIds = new Set(rows.filter(shouldAlert).map(t=>t.id));
+      if (role==="waiter" && alertIds.size > 0) {
+        alertPickup?.();
+        if (typeof navigator.vibrate==="function") navigator.vibrate(180);
+        if (document.hidden && "Notification" in window && Notification.permission==="granted") {
+          new Notification("Station pickup ready",{body:"Open the waiter board for dishes and tables.",tag:"station-pickup"});
+        }
+      }
+      seen.current = new Map(rows.map(t=>[t.id,alertIds.has(t.id) ? now : seen.current.get(t.id) ?? now]));
+      setTickets(rows); setChefs(data.chefs); setLoaded(true); setError("");
+    } catch (e) { if (seq===sequence.current) setError(e instanceof Error ? e.message : "Station refresh failed."); }
+  },[url,headers,role,alertPickup]);
+  useEffect(()=>{
+    void load();
+    const timer=window.setInterval(()=>void load(),5000);
+    return ()=>{window.clearInterval(timer); sequence.current++;};
+  },[load]);
+  async function change(path:string,method:string,body:object) {
+    setBusy(true); setActionError("");
+    try {
+      const r=await fetch(url+path,{method,headers:{...headers(),"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if (!r.ok) {
+        const data=await r.json().catch(()=>({}));
+        throw Error(data.detail || data.message || "Update rejected (HTTP "+r.status+").");
+      }
+    } catch(e) {setActionError(e instanceof Error ? e.message : "Station update failed.");}
+    finally {await load(); setBusy(false);}
+  }
+  const shown=tickets.filter(t=>!filter || t.station===filter);
+  return <section className="analytics-panel" aria-label="Station tickets">
+    <h2>{role==="waiter" ? "Dish pickups" : "Station tickets"}</h2>
+    {(actionError || error) && <p role="alert">{actionError || error}</p>}
+    {role==="admin" && <details><summary>Chef station coverage</summary>
+      {chefs.map(c=><label key={c.id}>{c.name} <select disabled={busy} value={c.station??""}
+        onChange={e=>void change("/coverage/"+c.id,"PUT",{station:e.target.value||null})}>
+        <option value="">All stations</option>{stations.map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>)}
+    </details>}
+    <label>Station <select value={filter} onChange={e=>setFilter(e.target.value)}>
+      <option value="">All stations</option>{stations.map(s=><option key={s} value={s}>{label(s)}</option>)}
+    </select></label>
+    {!error && shown.length===0 && <p>{loaded ? "No station tickets in this view." : "Loading station tickets..."}</p>}
+    <div className="manager-stats">{shown.map(t=>{
+      const next=role==="chef" ? ({QUEUED:"COOKING",COOKING:"READY"} as Record<string,string>)[t.state] :
+        role==="waiter" && t.state==="READY" ? "SERVED" : undefined;
+      return <article key={t.id} className="manager-stat-card">
+        <span>Table {t.tableNumber} · {label(t.station)}</span>
+        <strong>{t.quantity} × {t.dish}</strong><small>{t.orderNumber}</small>
+        <p>{[t.spice,...t.extras,t.note].filter(Boolean).join(" · ")}</p>
+        <p>{label(t.state)}{role==="admin" && t.chef ? " · "+(chefs.find(c=>c.id===t.chef)?.name??"Chef #"+t.chef) : ""}
+          {t.shared ? " · open to all waiters" : ""}</p>
+        {next && <button className="manager-link-button" disabled={busy} onClick={()=>void change(
+          "/"+encodeURIComponent(t.orderNumber)+"/"+t.id,"PATCH",{state:next})}>
+          {next==="COOKING" ? "Start dish" : next==="READY" ? "Ready for pickup" : "Mark dish served"}</button>}
+      </article>;
+    })}</div>
+  </section>;
+}

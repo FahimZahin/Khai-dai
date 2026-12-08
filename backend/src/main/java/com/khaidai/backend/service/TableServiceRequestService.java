@@ -283,7 +283,8 @@ public class TableServiceRequestService {
                             OrderStatus.READY
                     );
 
-            long workload = activeRequests + readyOrders;
+            long workload = activeRequests + readyOrders + orderRepository.stationPickups(waiter.getId(),
+                    List.of(OrderStatus.PREPARING, OrderStatus.READY));
 
             if (workload < lowestWorkload) {
                 lowestWorkload = workload;

@@ -131,6 +131,10 @@ public class RestaurantOrder {
         this.status = status;
     }
 
+    public boolean usesStations() {
+        return items.stream().anyMatch(i -> i.getStation() != null);
+    }
+
     public boolean isInventoryDeducted() {
         return inventoryDeducted;
     }

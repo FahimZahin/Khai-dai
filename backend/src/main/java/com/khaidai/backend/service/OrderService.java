@@ -374,6 +374,7 @@ public class OrderService {
                 order.getItems().stream()
 
                         .map(item -> new OrderResponse.ItemResponse(
+                                order.getStatus() == OrderStatus.CANCELLED ? null : item.getTaskState(),
 
                                 item.getFoodId(),
 

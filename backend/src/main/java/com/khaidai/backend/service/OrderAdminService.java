@@ -1,4 +1,5 @@
 package com.khaidai.backend.service;
+import com.khaidai.backend.entity.KitchenStation;
 
 import com.khaidai.backend.dto.AdminOrderResponse;
 import com.khaidai.backend.entity.OrderStatus;
@@ -33,6 +34,8 @@ public class OrderAdminService {
     private final StaffRepository staffRepository;
     private final ChefAuthService chefAuthService;
 
+    private final com.khaidai.backend.repository.FoodStationAssignmentRepository routes;
+
     @Value("${khaidai.admin.api-key:}")
     private String configuredAdminKey;
 
@@ -41,12 +44,14 @@ public class OrderAdminService {
             PaymentRepository paymentRepository,
             OrderInventoryService orderInventoryService,
             StaffRepository staffRepository,
-            ChefAuthService chefAuthService
+            ChefAuthService chefAuthService,
+            com.khaidai.backend.repository.FoodStationAssignmentRepository routes
     ) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
         this.orderInventoryService = orderInventoryService;
         this.staffRepository = staffRepository;
+        this.routes = routes;
         this.chefAuthService = chefAuthService;
     }
 
@@ -87,6 +92,9 @@ public class OrderAdminService {
 
         RestaurantOrder order = findOrder(orderNumber);
 
+        if (order.usesStations() && newStatus != OrderStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Use station tasks for this order.");
+        }
         if (!isValidTransition(order.getStatus(), newStatus)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -97,7 +105,12 @@ public class OrderAdminService {
 
         if (newStatus == OrderStatus.ACCEPTED) {
             orderInventoryService.validateAvailability(order);
-            autoAssignLeastBusyChef(order);
+            var stations = routes.findAll().stream().collect(java.util.stream.Collectors.toMap(
+                r -> r.getFoodId(), r -> r.getStation()));
+            for (var item : order.getItems()) {
+                item.route(stations.getOrDefault(item.getFoodId(), KitchenStation.HOT_KITCHEN));
+            }
+            order.setAssignedChef(null);
         } else if (newStatus == OrderStatus.PREPARING) {
             if (order.getAssignedChef() == null ||
                     !order.getAssignedChef().isActive() ||
@@ -110,6 +123,9 @@ public class OrderAdminService {
 
             orderInventoryService.deductForOrder(order);
         } else if (newStatus == OrderStatus.CANCELLED) {
+            if (order.getItems().stream().anyMatch(i -> "SERVED".equals(i.getTaskState()))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Some dishes have already been served.");
+            }
             orderInventoryService.restoreForOrder(order);
         }
 
@@ -130,6 +146,7 @@ public class OrderAdminService {
 
         RestaurantOrder order = findOrder(orderNumber);
 
+        if (order.usesStations()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Use station dispatch.");
         if (order.getStatus() != OrderStatus.ACCEPTED &&
                 order.getStatus() != OrderStatus.PREPARING) {
             throw new ResponseStatusException(
@@ -296,6 +313,9 @@ public class OrderAdminService {
             );
         }
 
+        if (order.usesStations() && newStatus != OrderStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Use station tasks for this order.");
+        }
         if (!isValidTransition(order.getStatus(), newStatus)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -322,54 +342,6 @@ public class OrderAdminService {
     }
 
     // ==========================================
-    // AUTOMATIC LEAST-BUSY CHEF ASSIGNMENT
-    // ==========================================
-
-    private void autoAssignLeastBusyChef(RestaurantOrder order) {
-
-        StaffMember currentChef = order.getAssignedChef();
-
-        // Preserve an existing valid manual assignment.
-        if (currentChef != null &&
-                currentChef.isActive() &&
-                currentChef.getRole() == StaffRole.CHEF) {
-            return;
-        }
-
-        List<StaffMember> availableChefs =
-                staffRepository.findAllByRoleAndActiveTrueOrderByNameAsc(
-                        StaffRole.CHEF
-                );
-
-        if (availableChefs.isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "No active chef is available to accept this order."
-            );
-        }
-
-        List<OrderStatus> activeStatuses = List.of(
-                OrderStatus.ACCEPTED,
-                OrderStatus.PREPARING
-        );
-
-        StaffMember selectedChef = availableChefs.stream()
-                .min(java.util.Comparator
-                        .comparingLong((StaffMember chef) ->
-                                orderRepository.countByAssignedChef_IdAndStatusIn(
-                                        chef.getId(),
-                                        activeStatuses
-                                ))
-                        .thenComparing(StaffMember::getName)
-                        .thenComparing(StaffMember::getId))
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Unable to find an available chef."
-                ));
-
-        order.setAssignedChef(selectedChef);
-    }
-
     private RestaurantOrder findOrder(String orderNumber) {
 
         return orderRepository
@@ -463,6 +435,7 @@ public class OrderAdminService {
                         .stream()
                         .map(item ->
                                 new AdminOrderResponse.ItemResponse(
+                                order.getStatus() == OrderStatus.CANCELLED ? null : item.getTaskState(),
                                         item.getFoodId(),
                                         item.getFoodName(),
                                         item.getQuantity(),

@@ -1,3 +1,4 @@
+import StationBoard from "./StationBoard";
 import { useCallback, useEffect, useState } from "react";
 import "./ChefPortal.css";
 
@@ -251,6 +252,7 @@ export default function ChefPortal() {
           <button className="chef-logout" onClick={() => void logout()}>Sign Out</button>
         </div>
       </header>
+      <StationBoard role="chef" credential={token} />
 
       {error && <div className="chef-alert" role="alert">{error}</div>}
 

@@ -44,6 +44,23 @@ public class OrderItem {
     )
     private List<OrderItemAddon> selectedAddons = new ArrayList<>();
 
+    @Enumerated(EnumType.STRING)
+    private KitchenStation station;
+    private String taskState;
+    private Long taskChef;
+    private Long taskWaiter;
+    private java.time.Instant pickupSince;
+
+    public KitchenStation getStation() { return station; }
+    public String getTaskState() { return taskState; }
+    public Long getTaskChef() { return taskChef; }
+    public Long getTaskWaiter() { return taskWaiter; }
+    public java.time.Instant getPickupSince() { return pickupSince; }
+    public void route(KitchenStation target) { station = target; taskState = "QUEUED"; }
+    public void startTask() { taskState = "COOKING"; }
+    public void finishTask(java.time.Instant now) { taskState = "READY"; pickupSince = now; }
+    public void serveTask(long waiter) { taskState = "SERVED"; taskWaiter = waiter; }
+
     public OrderItem() {
     }
 

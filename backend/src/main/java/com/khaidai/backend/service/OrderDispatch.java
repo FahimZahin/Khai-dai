@@ -17,7 +17,7 @@ public class OrderDispatch {
     @Transactional
     public void assignWaitingOrders() {
         var staff = db.queryForList("""
-            select s.id, s.role from staff_members s
+            select s.id, s.role, s.kitchen_station from staff_members s
             where s.active and s.role in ('CHEF','WAITER')
               and exists (select 1 from chef_sessions x
                           where x.staff_id=s.id and x.expires_at>current_timestamp)
@@ -26,11 +26,14 @@ public class OrderDispatch {
 
         for (var person : staff) {
             long id = ((Number) person.get("id")).longValue();
-            if ("CHEF".equals(person.get("role"))) {
+            boolean chef = "CHEF".equals(person.get("role"));
+            if (assignStationWork(id, chef, (String)person.get("kitchen_station"))) continue;
+            if (chef) {
                 db.update("""
                     update restaurant_orders set assigned_chef_id=?
                     where id=(select id from restaurant_orders
                         where status='ACCEPTED' and assigned_chef_id is null
+                        and not exists (select 1 from order_items i where i.order_id=restaurant_orders.id and i.station is not null)
                         order by created_at,id limit 1 for update skip locked)
                     and not exists (select 1 from restaurant_orders
                         where assigned_chef_id=? and status in ('ACCEPTED','PREPARING'))
@@ -40,6 +43,7 @@ public class OrderDispatch {
                     update restaurant_orders set delivery_waiter_id=?
                     where id=(select id from restaurant_orders
                         where status='READY' and delivery_waiter_id is null
+                        and not exists (select 1 from order_items i where i.order_id=restaurant_orders.id and i.station is not null)
                         order by coalesce(ready_since,updated_at),id limit 1 for update skip locked)
                     and not exists (select 1 from restaurant_orders
                         where delivery_waiter_id=? and status='READY')
@@ -48,5 +52,49 @@ public class OrderDispatch {
                     """, id, id, id);
             }
         }
+    }
+
+    // Staff rows are locked above. Lock the parent before changing any of its lines,
+    // in the same order used by preparation, cancellation and pickup.
+    private boolean assignStationWork(long id, boolean chef, String station) {
+        String owner = chef ? "task_chef" : "task_waiter";
+        String states = chef ? "('QUEUED','COOKING')" : "('READY')";
+        String legacy = chef ? "assigned_chef_id=? and status in ('ACCEPTED','PREPARING')" :
+            "delivery_waiter_id=? and status='READY'";
+        String active = "o.status in ('ACCEPTED','PREPARING','READY')";
+        int busy = db.queryForObject("select count(*) from restaurant_orders o where " + legacy +
+            " or (" + active + " and exists (select 1 from order_items i where i.order_id=o.id and i." +
+            owner + "=? and i.task_state in " + states + "))", Integer.class, id, id);
+        if (busy > 0) return true;
+        if (!chef && db.queryForObject("select count(*) from table_service_requests where assigned_waiter_id=? and status='OPEN'",
+                Integer.class, id) > 0) return true;
+
+        String eligible = "i.task_state in " + states + " and (i." + owner + " is null or not exists " +
+            "(select 1 from staff_members s join chef_sessions x on x.staff_id=s.id where s.id=i." +
+            owner + " and s.active and x.expires_at>current_timestamp))";
+        Object[] args = new Object[0];
+        if (chef && station != null) {
+            eligible += " and i.station=?";
+            args = new Object[]{station};
+        }
+        var parents = db.queryForList("select o.id from restaurant_orders o where " + active +
+            " and exists (select 1 from order_items i where i.order_id=o.id and " + eligible +
+            ") order by o.created_at,o.id limit 1 for update skip locked", Long.class, args);
+        if (parents.isEmpty()) return false;
+        long order = parents.get(0);
+        var params = new java.util.ArrayList<Object>();
+        params.add(order);
+        java.util.Collections.addAll(params, args);
+        var candidates = db.queryForList("select i.id,i.station from order_items i where i.order_id=? and " +
+            eligible + " order by " + (chef ? "i.id" : "i.pickup_since,i.id"), params.toArray());
+        if (candidates.isEmpty()) return false;
+        var first = candidates.get(0);
+        for (var line : candidates) {
+            if (!chef || line.get("station").equals(first.get("station"))) {
+                db.update("update order_items set " + owner + "=? where id=?", id, line.get("id"));
+                if (!chef) break;
+            }
+        }
+        return true;
     }
 }

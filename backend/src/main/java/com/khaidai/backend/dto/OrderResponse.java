@@ -21,6 +21,7 @@ public record OrderResponse(
 ) {
 
     public record ItemResponse(
+            String kitchenState,
             Integer foodId,
             String foodName,
             Integer quantity,

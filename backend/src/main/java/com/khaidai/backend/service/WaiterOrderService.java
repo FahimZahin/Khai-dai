@@ -60,6 +60,7 @@ public class WaiterOrderService {
                         "Order not found."
                 ));
 
+        if (order.usesStations()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Serve station tasks separately.");
         if (order.getStatus() == OrderStatus.READY &&
                 !waiter.chefId().equals(order.getDeliveryWaiterId()) &&
                 order.deliveryStart().isAfter(java.time.Instant.now().minusSeconds(120))) {
@@ -86,6 +87,7 @@ public class WaiterOrderService {
         List<AdminOrderResponse.ItemResponse> items =
                 order.getItems().stream()
                 .map(item -> new AdminOrderResponse.ItemResponse(
+                                order.getStatus() == OrderStatus.CANCELLED ? null : item.getTaskState(),
                         item.getFoodId(),
                         item.getFoodName(),
                         item.getQuantity(),
