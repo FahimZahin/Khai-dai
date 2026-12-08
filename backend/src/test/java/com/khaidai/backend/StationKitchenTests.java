@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties={"khaidai.admin.api-key=station-test","sslcommerz.store-id=test","sslcommerz.store-password=test"})
 @Transactional
 class StationKitchenTests {
+    @Autowired com.khaidai.backend.controller.StationTaskController board;
     @Autowired JdbcTemplate db;
     @Autowired EntityManager em;
     @Autowired OrderAdminService manager;
@@ -63,6 +64,11 @@ class StationKitchenTests {
         tasks.progress(number,drinkId,"chef",drink.getId(),"READY");
         em.flush(); dispatch.assignWaitingOrders(); em.clear();
         assertTrue(tasks.board("waiter",waiter.getId()).stream().anyMatch(t->t.id()==drinkId));
+        var coverage = board.liveCoverage("station-test");
+        var busyWaiter = coverage.stream().filter(m -> m.id()==waiter.getId()).findFirst().orElseThrow();
+        assertTrue(busyWaiter.online());
+        assertEquals(1,busyWaiter.dishes());
+        assertEquals(0,busyWaiter.orders());
         tasks.progress(number,drinkId,"waiter",waiter.getId(),"SERVED");
         var partial=customer.getOrder(number);
         assertEquals(OrderStatus.PREPARING,partial.status());

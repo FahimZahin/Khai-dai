@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import "./StaffManagement.css";
+import LiveStaffCoverage from "./LiveStaffCoverage";
 import ChefWorkload from "./ChefWorkload";
 import TableWaiterAssignments from "./TableWaiterAssignments";
 
@@ -277,6 +278,7 @@ export default function StaffManagement({
       {error && <div className="staff-alert staff-alert-error">{error}</div>}
       {success && <div className="staff-alert staff-alert-success">{success}</div>}
 
+      <LiveStaffCoverage adminKey={adminKey} />
       {!loading && !error && <ChefWorkload staff={staff} />}
 
       <div className="staff-layout">

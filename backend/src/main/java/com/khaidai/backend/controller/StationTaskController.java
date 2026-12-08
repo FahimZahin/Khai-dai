@@ -23,6 +23,27 @@ public class StationTaskController {
         this.tasks=tasks; this.manager=manager; this.chefs=chefs; this.waiters=waiters; this.db=db;
     }
 
+    public record StaffLoad(long id, String name, String role, String station, boolean online,
+                            long dishes, long orders, long calls) {}
+
+    @GetMapping("/admin/staff/live-coverage")
+    public List<StaffLoad> liveCoverage(@RequestHeader("X-Admin-Key") String key) {
+        manager.validate(key);
+        return db.query("""
+            select s.id,s.name,s.role,s.kitchen_station,
+              exists(select 1 from chef_sessions x where x.staff_id=s.id and x.expires_at>current_timestamp),
+              (select count(*) from order_items i join restaurant_orders o on o.id=i.order_id
+               where o.status in ('ACCEPTED','PREPARING','READY') and
+                 ((i.task_chef=s.id and i.task_state in ('QUEUED','COOKING')) or
+                  (i.task_waiter=s.id and i.task_state='READY'))),
+              (select count(*) from restaurant_orders o where
+                (o.assigned_chef_id=s.id and o.status in ('ACCEPTED','PREPARING')) or
+                (o.delivery_waiter_id=s.id and o.status='READY')),
+              (select count(*) from table_service_requests q where q.assigned_waiter_id=s.id and q.status='OPEN')
+            from staff_members s where s.active order by s.role,s.name,s.id
+            """, (r,n) -> new StaffLoad(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
+                    r.getBoolean(5),r.getLong(6),r.getLong(7),r.getLong(8)));
+    }
     public record Coverage(long id, String name, String station) {}
     public record Board(List<StationTasks.Ticket> tickets, List<Coverage> chefs) {}
     public record Change(String state) {}
