@@ -374,3 +374,51 @@
   opacity: .6;
   cursor: wait;
 }
+
+/* Chef workload */
+.staff-page .staff-form[aria-label="Chef workload"] {
+  --workload-green: #244a39;
+  display: grid;
+  gap: .7rem;
+  padding: clamp(1rem, 2vw, 1.6rem);
+  border-top: 3px solid var(--workload-green);
+}
+
+.staff-page [aria-label="Chef workload"] > h3 {
+  margin: 0;
+  color: var(--workload-green);
+  font-size: 1.2rem;
+}
+
+.staff-page [aria-label="Chef workload"] > p {
+  margin: 0;
+  color: #536156;
+  line-height: 1.5;
+}
+
+.staff-page [aria-label="Chef workload"] ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .65rem;
+  list-style: none;
+  margin: .25rem 0 0;
+  padding: 0;
+}
+
+.staff-page [aria-label="Chef workload"] li {
+  min-width: 0;
+  padding: .8rem 1rem;
+  border: 1px solid #dce4da;
+  border-radius: .65rem;
+  background: #f5f8f3;
+  color: #48594c;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.staff-page [aria-label="Chef workload"] li strong {
+  color: var(--workload-green);
+  font-weight: 700;
+}
