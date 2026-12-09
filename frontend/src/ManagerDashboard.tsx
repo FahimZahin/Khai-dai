@@ -1,3 +1,4 @@
+import StationAttention from "./StationAttention";
 import {
   useCallback,
   useEffect,
@@ -815,6 +816,7 @@ const enableNotifications = async () => {
               <button className="manager-link-button" onClick={() => setActiveView("PENDING_RESERVATIONS")}>Review pending reservations</button>
             </article>
           </section>
+          <StationAttention adminKey={adminKey} openKitchen={() => setActiveView("KITCHEN")} />
           <ManagerServiceQueue adminKey={adminKey} />
         </>
       ) : activeView === "RESERVATIONS" || activeView === "PENDING_RESERVATIONS" ? (
