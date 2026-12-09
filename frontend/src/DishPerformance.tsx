@@ -1,3 +1,4 @@
+import { dishMix } from "./dishMix";
 import { useState } from "react";
 import { salesLeaders, rankDishes, type DishSort, type SoldDish } from "./dishMetrics";
 import "./DishPerformance.css";
@@ -9,6 +10,7 @@ const taka = (value: number) => `৳${money.format(value)}`;
 
 export default function DishPerformance({items}: {items: SoldDish[]}) {
   const [sort, setSort] = useState<DishSort>("sales");
+  const mix = dishMix(items);
   const leaders = salesLeaders(items);
   const rows = rankDishes(items, sort);
 
@@ -28,6 +30,13 @@ export default function DishPerformance({items}: {items: SoldDish[]}) {
       </label>}
     </header>
 
+    {mix && <details className="analytics-note">
+      <summary>Compare dish volume and spend per serving</summary>
+      <p>Higher volume starts at {mix.median} servings (median per reported dish).
+        Higher spend starts at the overall average of {taka(mix.average)} per serving, including add-ons.</p>
+      <dl>{mix.groups.map(g => <div key={g.label}><dt><strong>{g.label}</strong></dt>
+        <dd>{g.names.join(", ") || "No dishes"}</dd></div>)}</dl>
+    </details>}
     {leaders && <div className="analytics-note">
       <strong>Sales concentration</strong>
       <p>{leaders.names.join(", ")} accounted for {leaders.share.toFixed(1)}% of reported dish sales.
