@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,9 +36,12 @@ class StationKitchenTests {
         return staff;
     }
 
-    @Test void mixedStationsCanCookAndDeliverIndependently() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void mixedStationsCanCookAndDeliverIndependently(boolean beverageSpecialistAvailable) {
+        var generalist = online(StaffRole.CHEF,null);
         var hot = online(StaffRole.CHEF,"HOT_KITCHEN");
-        var drink = online(StaffRole.CHEF,"BEVERAGE");
+        var drink = beverageSpecialistAvailable ? online(StaffRole.CHEF,"BEVERAGE") : generalist;
         var waiter = online(StaffRole.WAITER,null);
         var table = new RestaurantTable(219,"station-"+UUID.randomUUID());
         em.persist(table);

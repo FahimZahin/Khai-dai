@@ -21,7 +21,8 @@ public class OrderDispatch {
             where s.active and s.role in ('CHEF','WAITER')
               and exists (select 1 from chef_sessions x
                           where x.staff_id=s.id and x.expires_at>current_timestamp)
-            order by s.id for update of s skip locked
+            order by case when s.role='CHEF' and s.kitchen_station is not null then 0 else 1 end,
+                     s.id for update of s skip locked
             """);
 
         for (var person : staff) {
