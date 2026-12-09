@@ -6,7 +6,7 @@ function phoneKey(phone: string) {
   return bd ? "0" + bd[1] : "";
 }
 
-export function visitLoyalty(bookings: Booking[]) {
+export function visitIndex(bookings: Booking[]) {
   const visits = new Map<string, Set<number>>();
   for (const booking of bookings) {
     const key = phoneKey(booking.customerPhone);
@@ -17,6 +17,11 @@ export function visitLoyalty(bookings: Booking[]) {
     ids.add(booking.id);
     visits.set(key, ids);
   }
+  return visits;
+}
+
+export function visitLoyalty(bookings: Booking[]) {
+  const visits = visitIndex(bookings);
   return (phone: string) => {
     const count = visits.get(phoneKey(phone))?.size ?? 0;
     if (!count) return "";

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./ManagerReservations.css";
 import TurnoverNotice from "./TurnoverNotice";
+import LoyaltyOverview from "./LoyaltyOverview";
 import { visitLoyalty } from "./visitLoyalty";
 import "./ReservationDateFilter.css";
 import { restaurantDate, reservationsOnDate } from "./reservationDates";
@@ -358,6 +359,7 @@ export default function ManagerReservations({
       </div>
 
       <TableCapacity adminKey={adminKey} />
+      {!loading && !error && <LoyaltyOverview bookings={reservations} />}
       <div className="mr-date-toolbar" role="group" aria-label="Filter by arrival date">
         <span className="mr-date-label">Arrival date</span>
         <div className="mr-date-options">
