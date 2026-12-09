@@ -26,6 +26,11 @@ public class TableServiceRequestController {
         return service.create(request);
     }
 
+    @GetMapping("/api/table-requests/open")
+    public List<TableServiceRequestResponse> openAtTable(@RequestHeader("X-Table-Token") String token) {
+        return service.openAtTable(token);
+    }
+
     @GetMapping("/api/admin/table-requests")
     public List<TableServiceRequestResponse> getAllForAdmin(
             @RequestHeader(value = "X-Admin-Key", required = false) String adminKey) {

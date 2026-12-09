@@ -97,6 +97,14 @@ public class TableServiceRequestService {
     }
 
     @Transactional(readOnly = true)
+    public List<TableServiceRequestResponse> openAtTable(String token) {
+        var table = tableRepository.resolveCustomerTable(token.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Table unavailable."));
+        return requestRepository.findAllByTable_IdAndStatusOrderByCreatedAtAsc(
+                table.getId(), TableServiceRequestStatus.OPEN).stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<TableServiceRequestResponse> getAllForAdmin(String adminKey) {
         validateAdminKey(adminKey);
 
