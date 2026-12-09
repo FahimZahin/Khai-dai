@@ -1,3 +1,4 @@
+import OrderUsage from "./OrderUsage";
 import { orderStockHistory } from "./orderStockHistory";
 import {
   useCallback,
@@ -1011,6 +1012,8 @@ export default function InventoryManagement({
           onChange={e => setOrdersOnly(e.target.checked)} /> Order deductions and restorations only</label>
         {ordersOnly && <label> Order number <input type="search" value={orderQuery}
           placeholder="KD-..." onChange={e => setOrderQuery(e.target.value)} /></label>}
+
+        <OrderUsage rows={history} />
 
         {history.length === 0 ? (
 
