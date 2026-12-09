@@ -1,3 +1,5 @@
+import "./DrawerCount.css";
+import DrawerCount from "./DrawerCount";
 import { useState } from "react";
 
 function paisa(value: string) {
@@ -26,6 +28,7 @@ export default function CashSalesCheck({ expected }: { expected: number | string
         : difference === null ? "Recorded sales unavailable."
         : difference === 0n ? "Balanced"
         : difference > 0n ? "Over by " + money(difference) : "Short by " + money(-difference)}</p>
+      <DrawerCount apply={setCount} />
     </section>
   );
 }

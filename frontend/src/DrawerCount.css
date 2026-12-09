@@ -1,0 +1,7 @@
+.drawer-count { margin-top: 1rem; padding: 1rem; border: 1px solid #dce4da; border-radius: .75rem; background: #f7f9f5; color: #254536; }
+.drawer-count summary { cursor: pointer; font-weight: 700; }
+.drawer-count-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: .75rem; }
+.drawer-count-fields label { display: grid; gap: .3rem; }
+.drawer-count-fields input { min-width: 0; width: 100%; box-sizing: border-box; padding: .55rem; border: 1px solid #b8c6b8; border-radius: .4rem; }
+.drawer-count button { padding: .55rem .9rem; background: #264f3d; color: white; border: 0; border-radius: .45rem; cursor: pointer; }
+.drawer-count button:disabled { opacity: .55; cursor: default; }
