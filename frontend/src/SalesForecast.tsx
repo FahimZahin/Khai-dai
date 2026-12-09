@@ -12,24 +12,31 @@ export function forecast(rows: Day[], today: string) {
   if (days.some((d, i) => !Number.isFinite(times[i]) || !String(d.revenue ?? "").trim() ||
       !Number.isFinite(sales[i]) || (i > 0 && times[i] - times[i - 1] !== dayMs))) return null;
 
-  let weekday = false;
-  let error: number | null = null;
-  if (sales.length >= 14) {
-    const start = sales.length - 7;
-    const baseline = mean(sales.slice(start - 7, start));
-    const actual = sales.slice(start);
-    const flatError = mean(actual.map(v => Math.abs(v - baseline)));
-    const weeklyError = mean(actual.map((v, i) => Math.abs(v - sales[start - 7 + i])));
-    weekday = weeklyError < flatError;
-    error = Math.min(flatError, weeklyError);
+  const testWeeks = Math.min(4, Math.floor(sales.length / 7) - 1);
+  const scores = [];
+  for (let offset = testWeeks; offset > 0; offset--) {
+    const start = sales.length - offset * 7;
+    const training = sales.slice(start - 7, start);
+    const average = mean(training);
+    const actual = sales.slice(start, start + 7);
+    scores.push({
+      from: days[start].date,
+      to: days[start + 6].date,
+      flat: mean(actual.map(v => Math.abs(v - average))),
+      weekly: mean(actual.map((v, i) => Math.abs(v - training[i]))),
+    });
   }
+  const flatError = scores.length ? mean(scores.map(s => s.flat)) : null;
+  const weeklyError = scores.length ? mean(scores.map(s => s.weekly)) : null;
+  const weekday = weeklyError !== null && flatError !== null && weeklyError < flatError;
+  const error = weekday ? weeklyError : flatError;
   const average = mean(sales.slice(-7));
   const last = times[times.length - 1];
   const week = Array.from({ length: 7 }, (_, i) => ({
     date: iso(last + (i + 1) * dayMs),
     value: weekday ? sales[sales.length - 7 + i] : average,
   }));
-  return { week, weekday, error };
+  return { week, weekday, error, scores };
 }
 
 export default function SalesForecast({ rows }: { rows: Day[] }) {
@@ -44,7 +51,17 @@ export default function SalesForecast({ rows }: { rows: Day[] }) {
         {money(result.week.reduce((sum, day) => sum + day.value, 0))}</strong></p>
       <p>{result.weekday ? "Based on the same weekdays last week." : "Based on the recent daily average."}
         {" "}{result.error === null ? "Select 14 completed days to compare methods." :
-        "Last test week: average daily error " + money(result.error) + "."}</p>
+        "Average daily error across " + result.scores.length + " test week(s): " + money(result.error) + "."}</p>
+      {result.scores.length > 0 && <details>
+        <summary>Compare forecast accuracy</summary>
+        <p>Each test predicts a completed week using only its preceding seven days. Lower average daily error is better.</p>
+        <div style={{overflowX:"auto"}}><table aria-label="Weekly forecast errors">
+          <thead><tr><th>Test week</th><th>Daily average error</th><th>Same weekday error</th></tr></thead>
+          <tbody>{result.scores.map(s => <tr key={s.from}>
+            <th scope="row">{s.from} to {s.to}</th><td>{money(s.flat)}</td><td>{money(s.weekly)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </details>}
       <details><summary>Daily estimates</summary><ul>{result.week.map(d =>
         <li key={d.date}><time dateTime={d.date}>{d.date}</time><strong>{money(d.value)}</strong></li>)}</ul></details>
     </>}
