@@ -999,7 +999,7 @@ const enableNotifications = async () => {
               const nextAction = getNextAction(order.status);
 
               const stationManaged = order.items.some(i => i.kitchenState);
-              const needsChef = stationManaged || (order.status === "ACCEPTED" && order.assignedChefId == null);
+              const showKitchen = stationManaged || (order.status === "ACCEPTED" && order.assignedChefId == null);
               const isUpdating =
                 updatingOrder === order.orderNumber;
 
@@ -1237,12 +1237,12 @@ const enableNotifications = async () => {
                         className="manager-primary-button"
                         disabled={isUpdating}
                         onClick={() =>
-                          needsChef ? setActiveView("KITCHEN") : updateStatus(order.orderNumber, nextAction.nextStatus)
+                          showKitchen ? setActiveView("KITCHEN") : updateStatus(order.orderNumber, nextAction.nextStatus)
                         }
                       >
                         {isUpdating
                           ? "Updating..."
-                          : stationManaged ? "View station tickets" : needsChef ? "Assign chef in Kitchen Display" : nextAction.label}
+                          : stationManaged ? "View station tickets" : showKitchen ? "Awaiting automatic assignment · View kitchen" : nextAction.label}
                       </button>
 
                     </div>
