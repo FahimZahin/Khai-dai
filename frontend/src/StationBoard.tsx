@@ -1,3 +1,4 @@
+import PrepSummary from "./PrepSummary";
 import { pickupPriority, waitingLabel } from "./pickupPriority";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -75,6 +76,7 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
       <option value="">All stations</option>{stations.map(s=><option key={s} value={s}>{label(s)}</option>)}
     </select></label>
     {!error && shown.length===0 && <p>{loaded ? "No station tickets in this view." : "Loading station tickets..."}</p>}
+    {role!=="waiter" && !error && <PrepSummary lines={shown} />}
     <div className="manager-stats">{shown.map(t=>{
       const next=role==="chef" ? ({QUEUED:"COOKING",COOKING:"READY"} as Record<string,string>)[t.state] :
         role==="waiter" && t.state==="READY" ? "SERVED" : undefined;
