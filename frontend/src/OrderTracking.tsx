@@ -1,3 +1,4 @@
+import ServingProgress from "./ServingProgress";
 
 import { useEffect, useState } from "react";
 import "./OrderReceipt.css";
@@ -372,6 +373,7 @@ export default function OrderTracking({
           <div className="order-tracking-items">
 
             <h3>Order summary</h3>
+            <ServingProgress items={order.items ?? []} status={status} />
 
             {order.items?.map((item, index) => (
 

@@ -1,0 +1,4 @@
+.serving-progress { margin-block: 1rem; padding: 1rem; background: #f4f7f1; border: 1px solid #dce5d9; border-radius: .75rem; color: #254536; }
+.serving-progress h4, .serving-progress p { margin: 0 0 .45rem; }
+.serving-progress progress { display: block; width: 100%; accent-color: #28563f; }
+.serving-progress ul { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .65rem 0 0; padding: 0; list-style: none; }
