@@ -1,7 +1,8 @@
+import { pickupPriority, waitingLabel } from "./pickupPriority";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Ticket = {id:number; orderNumber:string; tableNumber:number; station:string; dish:string; quantity:number;
-  extras:string[]; spice:string; note:string|null; state:string; chef:number|null; waiter:number|null; shared:boolean};
+  extras:string[]; spice:string; note:string|null; state:string; chef:number|null; waiter:number|null; shared:boolean; readySince?:string|null};
 type Coverage = {id:number; name:string; station:string|null};
 type Props = {role:"admin"|"chef"|"waiter"; credential:string; alertPickup?:()=>void};
 const stations = ["HOT_KITCHEN","COLD_KITCHEN","BEVERAGE","DESSERT"];
@@ -61,6 +62,7 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
     finally {await load(); setBusy(false);}
   }
   const shown=tickets.filter(t=>!filter || t.station===filter);
+  if (role==="waiter") shown.sort(pickupPriority);
   return <section className="analytics-panel" aria-label="Station tickets">
     <h2>{role==="waiter" ? "Dish pickups" : "Station tickets"}</h2>
     {(actionError || error) && <p role="alert">{actionError || error}</p>}
@@ -82,6 +84,7 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
         <p>{[t.spice,...t.extras,t.note].filter(Boolean).join(" · ")}</p>
         <p>{label(t.state)}{role==="admin" && t.chef ? " · "+(chefs.find(c=>c.id===t.chef)?.name??"Chef #"+t.chef) : ""}
           {t.shared ? " · open to all waiters" : ""}</p>
+        {role==="waiter" && <small>{waitingLabel(t, Date.now())}</small>}
         {next && <button className="manager-link-button" disabled={busy} onClick={()=>void change(
           "/"+encodeURIComponent(t.orderNumber)+"/"+t.id,"PATCH",{state:next})}>
           {next==="COOKING" ? "Start dish" : next==="READY" ? "Ready for pickup" : "Mark dish served"}</button>}
