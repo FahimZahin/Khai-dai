@@ -1,3 +1,4 @@
+import MenuPrepPlan from "./MenuPrepPlan";
 import RecipeCapacity from "./RecipeCapacity";
 import {
   useCallback,
@@ -534,6 +535,7 @@ export default function RecipeManagement({ adminKey }: Props) {
 
       </section>
 
+      {data && !error && <MenuPrepPlan foods={data.menuItems} recipes={data.recipes} />}
       {/* CURRENT RECIPE */}
 
       <section className="recipe-panel">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 type Row = { ingredientName:string; currentStock:number|string; quantityPerServing:number|string; ingredientActive:boolean };
 
-function thousandths(value:number|string) {
+export function thousandths(value:number|string) {
   const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(String(value).trim());
   return match ? BigInt(match[1] + (match[2] ?? "").padEnd(3,"0")) : null;
 }
@@ -24,7 +24,7 @@ export function capacity(rows:Row[]) {
   return {servings:limit!.toString(), names};
 }
 
-function quantity(value:bigint) {
+export function quantity(value:bigint) {
   const fraction = (value % 1000n).toString().padStart(3,"0").replace(/0+$/,"");
   return String(value / 1000n) + (fraction ? "." + fraction : "");
 }
