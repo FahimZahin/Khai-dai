@@ -1,3 +1,4 @@
+import RecipeCapacity from "./RecipeCapacity";
 import {
   useCallback,
   useEffect,
@@ -561,6 +562,7 @@ export default function RecipeManagement({ adminKey }: Props) {
 
         </div>
 
+        {!loading && !error && <RecipeCapacity rows={selectedRecipes} />}
         {loading && !data ? (
 
           <div className="recipe-empty">
