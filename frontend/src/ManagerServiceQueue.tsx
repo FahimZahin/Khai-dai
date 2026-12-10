@@ -59,6 +59,7 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [table, setTable] = useState("");
   const [view, setView] = useState("all");
   const [now, setNow] = useState(Date.now());
 
@@ -103,7 +104,11 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
   }).length;
   const unassigned = requests.filter(r => !r.assigned).length;
 
-  const visible = sorted.filter(r => view === "all" ||
+  const counts = new Map<number,number>();
+  for (const r of requests) counts.set(r.tableNumber,(counts.get(r.tableNumber) ?? 0) + 1);
+  const tableNumbers = [...new Set([...counts.keys(), ...(table ? [Number(table)] : [])])].sort((a,b) => a-b);
+  const tableRequests = table ? sorted.filter(r => String(r.tableNumber) === table) : sorted;
+  const visible = tableRequests.filter(r => view === "all" ||
     (view === "unassigned" ? !r.assigned : (elapsed(r.createdAt, now) ?? 0) >= 10));
 
   return (
@@ -128,6 +133,15 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
         <article><span>Waiting 10+ min</span><strong>{critical}</strong></article>
       </section>
 
+      <label className="msq-view">
+        Table
+        <select value={table} onChange={e => setTable(e.target.value)}>
+          <option value="">All tables</option>
+          {tableNumbers.map(n => <option key={n} value={String(n)}>
+            Table {n} ({counts.get(n) ?? 0} open)
+          </option>)}
+        </select>
+      </label>
       <label className="msq-view">
         Show requests
         <select value={view} onChange={event => setView(event.target.value)}>
