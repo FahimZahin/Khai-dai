@@ -1,4 +1,4 @@
-type Job = {
+type Job = { parcelPhone?:string|null;
   tableNumber: number | null;
   orderNumber: string;
   status: string;
@@ -20,11 +20,21 @@ export function pickupQueue<T extends Job>(
 ) {
   const q = query.trim().toLowerCase();
 
+  const phone = q
+    .replace(/[ ()-]/g,"")
+    .replace(/^[+]88/,"");
+
   return orders
     .filter(o =>
       o.tableNumber === null &&
       rank.includes(o.status) &&
-      o.orderNumber.toLowerCase().includes(q) &&
+      (
+      o.orderNumber.toLowerCase().includes(q) ||
+      (
+        /^01[3-9][0-9]{8}$/.test(phone) &&
+        o.parcelPhone?.replace(/^[+]88/,"") === phone
+      )
+    ) &&
       (
         !paidOnly ||
         (

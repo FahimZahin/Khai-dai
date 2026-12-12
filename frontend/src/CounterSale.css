@@ -1,0 +1,84 @@
+.walkin {
+  background: white;
+  border: 1px solid #dce4dc;
+  border-top: 3px solid #dc8c48;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 18px 0;
+  color: #214734;
+}
+
+.walkin h2 {
+  font: bold 24px Georgia, serif;
+  margin-bottom: 16px;
+}
+
+.walkin fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.walk-menu {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit,minmax(min(100%,210px),1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.walkin article {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e5e9df;
+}
+
+.walkin button,
+.walkin select,
+.walk-menu input {
+  padding: 11px;
+  border: 1px solid #d6e1d8;
+  border-radius: 9px;
+  background: #f4f7f2;
+  color: #214734;
+  font: inherit;
+}
+
+.walk-menu input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  background: white;
+}
+
+.walkin button {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.walkin button:hover,
+.walkin .walk-send {
+  background: #214734;
+  color: white;
+}
+
+.walkin :disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
+
+.walkin p {
+  margin: 12px 0;
+}
+
+.walkin [role=alert] {
+  color: #a32918;
+}
+
+.walkin .walk-send {
+  margin-bottom: 10px;
+}

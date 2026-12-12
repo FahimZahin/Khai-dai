@@ -19,6 +19,87 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties={"KHAIDAI_PACKING_FEE=0","khaidai.admin.api-key=station-test","sslcommerz.store-id=test","sslcommerz.store-password=test"})
 @Transactional
 class StationKitchenTests {
+
+    @Autowired
+    com.khaidai.backend.controller.CounterController counter;
+
+    @org.junit.jupiter.api.Test
+    void managerParcel() {
+
+        var items = List.of(
+            new com.khaidai.backend.dto.CreateOrderRequest.ItemRequest(
+                1,1,"Medium",List.of()
+            )
+        );
+
+        var sale =
+            new com.khaidai.backend.controller.CounterController.Sale(
+                "01700-000000",
+                "",
+                "",
+                0,
+                BigDecimal.valueOf(320),
+                items
+            );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> counter.confirm("wrong",sale)
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> counter.confirm(
+                "station-test",
+                new com.khaidai.backend.controller.CounterController.Sale(
+                    "",
+                    "",
+                    "",
+                    0,
+                    BigDecimal.valueOf(320),
+                    items
+                )
+            )
+        );
+
+        var stock = new InventoryIngredient();
+
+        stock.setName("Counter " + UUID.randomUUID());
+        stock.setUnit("pcs");
+        stock.setReorderLevel(BigDecimal.ZERO);
+        stock.setCurrentStock(BigDecimal.TEN);
+        stock.setActive(true);
+
+        em.persist(stock);
+
+        var recipe = new MenuRecipeIngredient();
+
+        recipe.setIngredient(stock);
+        recipe.setFoodId(1);
+        recipe.setFoodName("Chicken Biryani");
+        recipe.setQuantityPerServing(BigDecimal.ONE);
+
+        em.persist(recipe);
+        em.flush();
+
+        var slip = counter.confirm("station-test",sale);
+
+        var row = customer.getOrder(slip.orderNumber());
+
+        assertNull(row.tableNumber());
+
+        assertEquals(
+            OrderStatus.ACCEPTED,
+            row.status()
+        );
+
+        assertEquals(
+            "01700000000",
+            em.find(RestaurantOrder.class,row.id()).parcelPhone
+        );
+
+        assertNotNull(slip.pickupCode());
+    }
     @Autowired com.khaidai.backend.controller.StationTaskController board;
     @Autowired JdbcTemplate db;
     @Autowired EntityManager em;

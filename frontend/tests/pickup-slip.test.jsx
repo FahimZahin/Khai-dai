@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {waitFor} from "@testing-library/react";
 import React from "react";
 import {
   render,
@@ -56,8 +57,15 @@ it.each(["READY","SERVED"])(
       !!ui.queryByText("123ABC456D")
     ).toBe(status === "READY");
 
-    expect(
-      !!sessionStorage.getItem("pickup.KD-test")
+    if (status === "SERVED") {
+      await waitFor(() =>
+        expect(
+          sessionStorage.getItem("pickup.KD-test")
+        ).toBeNull()
+      );
+    }
+
+    expect(!!sessionStorage.getItem("pickup.KD-test")
     ).toBe(status === "READY");
   }
 );

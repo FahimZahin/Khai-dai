@@ -1,3 +1,4 @@
+import CounterSale from "./CounterSale";
 import {pickupQueue,ageMinutes} from "./pickupQueue";
 import "./pickupQueue.css";
 import TableCleaning from "./TableCleaning";
@@ -1078,9 +1079,13 @@ const enableNotifications = async () => {
 
         </div>
 
-        <section
-          className="kd-counter"
-          aria-label="Pickup performance"
+        <CounterSale
+          api={API_BASE_URL}
+          token={adminKey}
+          refresh={() => fetchOrders(adminKey)}
+        />
+
+        <section className="kd-counter" aria-label="Pickup performance"
         >
 
           <div>
@@ -1143,8 +1148,8 @@ const enableNotifications = async () => {
             <>
               <input
                 type="search"
-                aria-label="Search takeaway number"
-                placeholder="Search KD number"
+                aria-label="Search takeaway number or phone"
+                placeholder="KD number or full phone"
                 value={parcelQuery}
                 onChange={e =>
                   setParcelQuery(e.target.value)
