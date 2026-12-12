@@ -1,3 +1,5 @@
+import {pickupQueue,ageMinutes} from "./pickupQueue";
+import "./pickupQueue.css";
 import TableCleaning from "./TableCleaning";
 import OperationsPlanning from "./OperationsPlanning";
 import LiveStaffCoverage from "./LiveStaffCoverage";
@@ -66,7 +68,7 @@ type ManagerOrder = {
   }[];
 };
 
-type OrderFilter = "ALL" | OrderStatus;
+type OrderFilter = "PICKUP" | "ALL" | OrderStatus;
 type ReservationSummary = {
   id: number;
   customerName: string;
@@ -586,7 +588,24 @@ const enableNotifications = async () => {
   // FILTER ORDERS
   // ==========================================
 
+  const [parcelQuery,setParcelQuery] = useState("");
+  const [paidOnly,setPaidOnly] = useState(false);
+
+  const parcels = useMemo(
+    () => pickupQueue(orders),
+    [orders]
+  );
+
+  const counter = filter === "PICKUP";
+
   const filteredOrders = useMemo(() => {
+    if (filter === "PICKUP") {
+      return pickupQueue(
+        orders,
+        parcelQuery,
+        paidOnly
+      );
+    }
     if (filter === "PENDING") return waiting;
     if (filter === "ALL") {
       return orders;
@@ -595,7 +614,7 @@ const enableNotifications = async () => {
     return orders.filter(
       (order) => order.status === filter
     );
-  }, [orders, filter, waiting]);
+  }, [orders, filter, waiting, parcelQuery, paidOnly]);
 
   // ==========================================
   // LOGIN SCREEN
@@ -946,6 +965,71 @@ const enableNotifications = async () => {
 
         </div>
 
+        <section
+          className="kd-counter"
+          aria-label="Takeaway queue"
+        >
+          <div>
+            <strong>Takeaway counter</strong>
+
+            {parcels.length} active /
+
+            {" "}
+
+            {parcels.filter(
+              o => o.status === "READY"
+            ).length} ready /
+
+            {" "}
+
+            {parcels.filter(
+              o => o.status === "READY" &&
+                   o.paymentStatus !== "PAID"
+            ).length} awaiting payment at pickup
+          </div>
+
+          {counter && (
+            <>
+              <input
+                type="search"
+                aria-label="Search takeaway number"
+                placeholder="Search KD number"
+                value={parcelQuery}
+                onChange={e =>
+                  setParcelQuery(e.target.value)
+                }
+              />
+
+              <label>
+                <input
+                  type="checkbox"
+                  checked={paidOnly}
+                  onChange={e =>
+                    setPaidOnly(e.target.checked)
+                  }
+                />
+
+                Ready and paid only
+              </label>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setParcelQuery("");
+              setPaidOnly(false);
+              setFilter(
+                counter ? "ALL" : "PICKUP"
+              );
+            }}
+          >
+            {counter
+              ? "Show all orders"
+              : "Open pickup queue"}
+          </button>
+        </section>
+
         {/* FILTERS */}
 
         <div className="manager-filters">
@@ -988,10 +1072,10 @@ const enableNotifications = async () => {
           <div className="manager-empty-state">
             <span aria-hidden="true">&#127860;</span>
 
-            <h3>No orders found</h3>
+            <h3>{counter ? "No matching parcels" : "No orders found"}</h3>
 
             <p>
-              {filter === "ALL"
+              {counter ? "Check your pickup filters or wait for new orders." : filter === "ALL"
                 ? "New customer orders will appear here automatically."
                 : `There are currently no ${filter.toLowerCase()} orders.`}
             </p>
@@ -1036,6 +1120,12 @@ const enableNotifications = async () => {
 
                       <span className="manager-order-date">
                         {formatDate(order.createdAt)}
+
+                        {counter && (
+                          <span className="kd-age">
+                            {ageMinutes(order.createdAt)} min since order
+                          </span>
+                        )}
                       </span>
                     </div>
 
@@ -1282,5 +1372,3 @@ const enableNotifications = async () => {
     </main>
   );
 }
-
-
