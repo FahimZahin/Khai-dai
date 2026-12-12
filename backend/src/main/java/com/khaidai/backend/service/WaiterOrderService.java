@@ -60,7 +60,7 @@ public class WaiterOrderService {
                         "Order not found."
                 ));
 
-        if (order.usesStations()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Serve station tasks separately.");
+        if (order.isTakeaway() || order.usesStations()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Serve station tasks separately.");
         if (order.getStatus() == OrderStatus.READY &&
                 !waiter.chefId().equals(order.getDeliveryWaiterId()) &&
                 order.deliveryStart().isAfter(java.time.Instant.now().minusSeconds(120))) {
@@ -109,7 +109,7 @@ public class WaiterOrderService {
         return new AdminOrderResponse(
                 order.getId(),
                 order.getOrderNumber(),
-                order.getRestaurantTable().getTableNumber(),
+                order.tableNumber(),
                 order.getStatus(),
                 order.getTotalAmount(),
                 order.getTotalPreparationWorkMinutes(),

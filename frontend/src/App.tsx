@@ -85,9 +85,19 @@ const API_BASE_URL =
 
 import { tableToken, bookingReference } from "./menuTable";
 
-const trackingStorageKey = tableToken
+const pickupKey = "khaidai.activeOrder.takeaway";
+
+function saved(key:string) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+const diningKey = tableToken
   ? `khaidai.activeOrder.${tableToken}`
-  : "";  
+  : "khaidai.activeOrder.manual";
 
 
 
@@ -188,6 +198,8 @@ function CustomerApp() {
 
   const [search, setSearch] = useState("");
 
+  const [takeaway,setTakeaway] = useState(!tableToken);
+  const trackingStorageKey = takeaway ? pickupKey : diningKey;
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -245,7 +257,7 @@ const [trackingOrderNumber, setTrackingOrderNumber] =
     if (!trackingStorageKey) return null;
 
     try {
-      return window.sessionStorage.getItem(trackingStorageKey);
+      return saved(trackingStorageKey) || saved(takeaway ? diningKey : pickupKey);
     } catch {
       return null;
     }
@@ -533,7 +545,7 @@ const estimatedPrepTime = cartItems.reduce(
   const checkoutTable = tableToken || (/^KR[0-9a-f]{28}$/.test(reservationReference.trim())
     ? "receipt:" + reservationReference.trim() : "");
 
-  const requestsReservationCredit = reservationReference.trim().length > 0 && subtotal >= 1500;
+  const requestsReservationCredit = !takeaway && reservationReference.trim().length > 0 && subtotal >= 1500;
   const checkoutEstimate = subtotal - (requestsReservationCredit ? 200 : 0);
   const selectedAddOnTotal = getAddOnTotal(selectedAddons);
 
@@ -545,7 +557,7 @@ const estimatedPrepTime = cartItems.reduce(
 
  
 const submitOrder = async () => {
-  if (!checkoutTable) {
+  if ((!takeaway && !checkoutTable)) {
     setOrderError(
       "Enter your checked-in reservation reference or scan the table QR code to order."
     );
@@ -598,7 +610,7 @@ const submitOrder = async () => {
     // CREATE ORDER ONLY ONCE
     if (!orderNumber) {
       const payload = {
-        tableToken: checkoutTable,
+        takeaway, tableToken: takeaway ? null : checkoutTable,
         customerNote: customerNote.trim() || null,
         reservationReference: requestsReservationCredit ? reservationReference.trim() : null,
         reservationPhone: requestsReservationCredit ? reservationPhone.trim() : null,
@@ -914,6 +926,19 @@ orderNumber = confirmedOrderNumber;
 
               Explore Our Menu <span>→</span>
 
+            </button>
+
+            <button
+              type="button"
+              className="primary-button"
+              disabled={isSubmittingOrder || !!pendingPaymentOrderNumber}
+              onClick={()=>{
+                setTakeaway(true);
+                setOrderError("");
+                scrollToMenu();
+              }}
+            >
+              Order takeaway
             </button>
 
             <div className="hero-note">
@@ -1605,9 +1630,28 @@ orderNumber = confirmedOrderNumber;
 
             {/* ORDER SUCCESS / EMPTY CART / CART ITEMS */}
 
+{cartItems.length === 0 && [diningKey,pickupKey].map(key => {
+  const number = saved(key);
+
+  return number && number !== trackingOrderNumber ? (
+    <button
+      key={key}
+      type="button"
+      className="primary-button"
+      onClick={()=>{
+        setTrackingOrderNumber(number);
+        setPaymentResult(null);
+      }}
+    >
+      {key === pickupKey ? "Track takeaway" : "Track dine-in"}
+    </button>
+  ) : null;
+})}
+
 {trackingOrderNumber && cartItems.length === 0 ? (
 
   <OrderTracking
+    key={trackingOrderNumber}
     orderNumber={trackingOrderNumber}
     paymentResult={paymentResult}
 
@@ -1618,7 +1662,7 @@ orderNumber = confirmedOrderNumber;
     onDone={() => {
 
       try {
-        window.sessionStorage.removeItem(trackingStorageKey);
+        for (const key of [pickupKey,diningKey]) if (saved(key) === trackingOrderNumber) sessionStorage.removeItem(key);
       } catch {
         // Ignore storage errors.
       }
@@ -1672,7 +1716,48 @@ orderNumber = confirmedOrderNumber;
 
               <>
 
-                {/* CART ITEMS */}
+                <fieldset
+                  className="payment-method-field"
+                  disabled={isSubmittingOrder || !!pendingPaymentOrderNumber}
+                >
+                  <legend>How would you like your order?</legend>
+
+                  <div className="payment-method-options">
+                    {[false,true].map(mode => (
+                      <label className="payment-option" key={String(mode)}>
+                        <input
+                          type="radio"
+                          name="fulfilment"
+                          checked={takeaway === mode}
+                          onChange={()=>{
+                            setTakeaway(mode);
+                            setOrderError("");
+                          }}
+                        />
+
+                        <span>
+                          <strong>
+                            {mode ? "Takeaway" : "Dine in"}
+                          </strong>
+
+                          <small>
+                            {mode
+                              ? "Packed for counter pickup"
+                              : "Served at your table"}
+                          </small>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+
+                  {takeaway && (
+                    <p>
+                      All items will be packed together.
+                      Show your order number at the counter.
+                      Reservation credit stays on your dine-in bill.
+                    </p>
+                  )}
+                </fieldset>
 
                 <div className="cart-items">
 
@@ -1895,7 +1980,7 @@ orderNumber = confirmedOrderNumber;
       />
 
       <span>
-        <strong>Cash at table</strong>
+        <strong>{takeaway ? "Cash at pickup" : "Cash at table"}</strong>
         <small>Pay directly at the restaurant.</small>
       </span>
     </label>
@@ -2045,6 +2130,7 @@ orderNumber = confirmedOrderNumber;
 
                   </div>
 
+                  {!takeaway && <>
                   <div>
                     <label>
                       Reservation deposit reference (optional)
@@ -2070,6 +2156,7 @@ orderNumber = confirmedOrderNumber;
                   {reservationReference.trim() && subtotal < 1500 && (
                     <p>Below ৳1,500, the ৳200 paid at booking is the reservation fee. Pay only the food subtotal now.</p>
                   )}
+                  </>}
                   <div className="cart-total">
 
                     <span>{requestsReservationCredit ? "Estimated due at checkout" : "Due at checkout"}</span>
@@ -2088,7 +2175,7 @@ orderNumber = confirmedOrderNumber;
 
                 </p>
 
-                {!checkoutTable && (
+                {(!takeaway && !checkoutTable) && (
                   <p className="order-submit-error" role="alert">
                     Enter your checked-in reservation reference or scan the table QR code to order.
                   </p>
@@ -2106,7 +2193,7 @@ orderNumber = confirmedOrderNumber;
 
                   onClick={submitOrder}
 
-                  disabled={isSubmittingOrder || !checkoutTable}
+                  disabled={isSubmittingOrder || (!takeaway && !checkoutTable)}
 
                 >
 

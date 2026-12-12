@@ -57,7 +57,15 @@ public class OrderService {
             throw badRequest("Order information is required.");
         }
 
-        // Validate table QR token
+        boolean takeaway = Boolean.TRUE.equals(request.takeaway());
+        RestaurantTable table = null;
+
+        if (takeaway) {
+            if (request.reservationReference() != null &&
+                    !request.reservationReference().isBlank()) {
+                throw badRequest("Reservation credit applies to dine-in orders only.");
+            }
+        } else {
 
         if (request.tableToken() == null ||
                 request.tableToken().isBlank()) {
@@ -65,14 +73,14 @@ public class OrderService {
             throw badRequest("Table QR token is required.");
         }
 
-        RestaurantTable table = tableRepository
+        table = tableRepository
                 .resolveCustomerTable(request.tableToken())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Invalid or inactive restaurant table."
                 ));
 
-        // Validate customer note
+        }
 
         if (request.customerNote() != null &&
                 request.customerNote().length() > 500) {
@@ -410,7 +418,7 @@ public class OrderService {
 
                 order.getOrderNumber(),
 
-                order.getRestaurantTable().getTableNumber(),
+                order.tableNumber(),
 
                 order.getStatus(),
 

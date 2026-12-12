@@ -20,7 +20,7 @@ public class RestaurantOrder {
     private String orderNumber;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "table_id", nullable = false)
+    @JoinColumn(name = "table_id")
     private RestaurantTable restaurantTable;
 
     @Enumerated(EnumType.STRING)
@@ -114,6 +114,12 @@ public class RestaurantOrder {
 
     public String getOrderNumber() {
         return orderNumber;
+    }
+
+    public boolean isTakeaway() { return restaurantTable == null; }
+
+    public Integer tableNumber() {
+        return isTakeaway() ? null : restaurantTable.getTableNumber();
     }
 
     public RestaurantTable getRestaurantTable() {

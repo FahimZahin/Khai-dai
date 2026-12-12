@@ -37,7 +37,7 @@ type ManagerOrder = {
   assignedChefId?: number | null;
   id: number;
   orderNumber: string;
-  tableNumber: number;
+  tableNumber: number | null;
   status: OrderStatus;
   totalAmount: number;
   totalPreparationWorkMinutes: number;
@@ -228,7 +228,7 @@ if (knownOrderIds.current === null) {
 
       new Notification("New Khai-Dai Order!", {
         body:
-          `Table ${order.tableNumber} | ` +
+          (order.tableNumber == null ? "Takeaway | " : "Table "+order.tableNumber+" | ") +
           `${order.orderNumber} | ` +
           `${formatMoney(order.totalAmount)}`,
         tag: `khaidai-order-${order.id}`,
@@ -800,7 +800,7 @@ const enableNotifications = async () => {
           <section className="manager-stats" aria-label="Live operations queues">
             <article className="manager-stat-card pending-stat">
               <span>Orders awaiting acceptance</span><strong>{pendingCount}</strong>
-              {oldest && <small>First in queue: Table {oldest.tableNumber}
+              {oldest && <small>First in queue: {oldest.tableNumber == null ? "Takeaway" : "Table "+oldest.tableNumber}
                 {Number.isFinite(Date.parse(oldest.createdAt)) && lastUpdated &&
                   " · " + Math.max(0, Math.floor((lastUpdated.getTime() - Date.parse(oldest.createdAt)) / 60000)) + " min since order"}
               </small>}
@@ -1006,7 +1006,11 @@ const enableNotifications = async () => {
               const nextAction = getNextAction(order.status);
 
               const stationManaged = order.items.some(i => i.kitchenState);
-              const showKitchen = stationManaged || (order.status === "ACCEPTED" && order.assignedChefId == null);
+              const collection = order.tableNumber == null && order.status === "READY";
+              const showKitchen = !collection && (
+                stationManaged ||
+                (order.status === "ACCEPTED" && order.assignedChefId == null)
+              );
               const isUpdating =
                 updatingOrder === order.orderNumber;
 
@@ -1027,7 +1031,7 @@ const enableNotifications = async () => {
                       </span>
 
                       <h3>
-                        Table {order.tableNumber}
+                        {order.tableNumber == null ? "Takeaway - Counter pickup" : "Table "+order.tableNumber}
                       </h3>
 
                       <span className="manager-order-date">
@@ -1038,7 +1042,7 @@ const enableNotifications = async () => {
                     <span
                       className={`manager-status status-${order.status.toLowerCase()}`}
                     >
-                      {order.status.replace("_", " ")}
+                      {order.tableNumber == null && order.status==="SERVED" ? "COLLECTED" : order.status.replace("_", " ")}
                     </span>
 
                   </div>
@@ -1242,14 +1246,14 @@ const enableNotifications = async () => {
 
                       <button
                         className="manager-primary-button"
-                        disabled={isUpdating}
+                        disabled={isUpdating || (collection && order.paymentStatus!=="PAID")}
                         onClick={() =>
                           showKitchen ? setActiveView("KITCHEN") : updateStatus(order.orderNumber, nextAction.nextStatus)
                         }
                       >
                         {isUpdating
                           ? "Updating..."
-                          : stationManaged ? "View station tickets" : showKitchen ? "Awaiting automatic assignment · View kitchen" : nextAction.label}
+                          : collection ? (order.paymentStatus==="PAID" ? "Mark collected" : "Collect payment first") : stationManaged ? "View station tickets" : showKitchen ? "Awaiting automatic assignment · View kitchen" : nextAction.label}
                       </button>
 
                     </div>

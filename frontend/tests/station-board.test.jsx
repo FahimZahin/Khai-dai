@@ -4,6 +4,34 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import StationBoard from "../src/StationBoard";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+it("labels parcels for packing without a table", async () => {
+  const ticket = {
+    id:8,
+    orderNumber:"KD-8",
+    tableNumber:null,
+    station:"GRILL",
+    dish:"Burger",
+    quantity:1,
+    extras:[],
+    spice:"",
+    state:"QUEUED",
+    shared:false
+  };
+
+  vi.stubGlobal("fetch",async()=>({
+    ok:true,
+    json:async()=>({tickets:[ticket],chefs:[]})
+  }));
+
+  const ui = render(
+    <StationBoard role="chef" credential="session" />
+  );
+
+  expect(
+    await ui.findByText(/TAKEAWAY - Pack separately/)
+  ).toBeTruthy();
+});
+
 it.each([
   ["chef", "QUEUED", "Start dish", "COOKING"],
   ["chef", "COOKING", "Ready for pickup", "READY"],

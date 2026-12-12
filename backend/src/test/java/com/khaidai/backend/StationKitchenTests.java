@@ -184,6 +184,120 @@ class StationKitchenTests {
         );
     }
 
+    @org.junit.jupiter.api.Test
+    void takeawayNeedsNoTableAndRequiresPaidPickup() throws Exception {
+        var chef = online(StaffRole.CHEF,null);
+        var waiter = online(StaffRole.WAITER,null);
+
+        var stock = new InventoryIngredient();
+        stock.setName("Parcel test "+UUID.randomUUID());
+        stock.setUnit("pcs");
+        stock.setReorderLevel(BigDecimal.ZERO);
+        stock.setCurrentStock(BigDecimal.TEN);
+        stock.setActive(true);
+        em.persist(stock);
+
+        var recipe = new MenuRecipeIngredient();
+        recipe.setIngredient(stock);
+        recipe.setFoodId(1);
+        recipe.setFoodName("Chicken Biryani");
+        recipe.setQuantityPerServing(BigDecimal.ONE);
+        em.persist(recipe);
+        em.flush();
+
+        var items = List.of(
+            new com.khaidai.backend.dto.CreateOrderRequest.ItemRequest(
+                1,1,"Medium",List.of()
+            )
+        );
+
+        var order = customer.createOrder(
+            new com.khaidai.backend.dto.CreateOrderRequest(
+                true,null,null,null,"Pack separately",PaymentMethod.CASH,items
+            )
+        );
+
+        assertNull(order.tableNumber());
+        assertEquals(OrderStatus.PENDING,order.status());
+
+        String number = order.orderNumber();
+
+        manager.updateOrderStatus(number,"ACCEPTED","station-test");
+        em.flush();
+
+        dispatch.assignWaitingOrders();
+        em.clear();
+
+        var ticket = tasks.board("chef",chef.getId()).stream()
+            .filter(t -> t.orderNumber().equals(number))
+            .findFirst().orElseThrow();
+
+        tasks.progress(number,ticket.id(),"chef",chef.getId(),"COOKING");
+        tasks.progress(number,ticket.id(),"chef",chef.getId(),"READY");
+
+        em.flush();
+        dispatch.assignWaitingOrders();
+        em.clear();
+
+        assertTrue(tasks.board("waiter",waiter.getId()).stream()
+            .noneMatch(t -> t.orderNumber().equals(number)));
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> manager.updateOrderStatus(number,"SERVED","station-test")
+        );
+
+        manager.markCashPaymentAsPaid(number,"station-test");
+        manager.updateOrderStatus(number,"SERVED","station-test");
+
+        em.flush();
+        em.clear();
+
+        assertEquals(OrderStatus.SERVED,customer.getOrder(number).status());
+
+        assertEquals(
+            0,
+            em.find(InventoryIngredient.class,stock.getId())
+                .getCurrentStock()
+                .compareTo(BigDecimal.valueOf(9))
+        );
+    }
+
+    @org.junit.jupiter.api.Test
+    void takeawayOnlineAndTableValidation() {
+        var items = List.of(
+            new com.khaidai.backend.dto.CreateOrderRequest.ItemRequest(
+                1,1,"Medium",List.of()
+            )
+        );
+
+        var order = customer.createOrder(
+            new com.khaidai.backend.dto.CreateOrderRequest(
+                true,null,null,null,null,PaymentMethod.SSLCOMMERZ,items
+            )
+        );
+
+        assertEquals(OrderStatus.AWAITING_PAYMENT,order.status());
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> customer.createOrder(
+                new com.khaidai.backend.dto.CreateOrderRequest(
+                    false,null,null,null,null,PaymentMethod.CASH,items
+                )
+            )
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> customer.createOrder(
+                new com.khaidai.backend.dto.CreateOrderRequest(
+                    true,null,"KR-test",null,null,PaymentMethod.CASH,items
+                )
+            )
+        );
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void mixedStationsCanCookAndDeliverIndependently(boolean beverageSpecialistAvailable) {

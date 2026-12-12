@@ -21,7 +21,7 @@ type TrackedOrderItem = {
 type TrackedOrder = {
   id: number;
   orderNumber: string;
-  tableNumber: number;
+  tableNumber: number | null;
   status: string;
   totalAmount: number | string;
   foodSubtotal?: number | string;
@@ -188,7 +188,7 @@ export default function OrderTracking({
 
   const isRejected = status === "REJECTED";
   const isCancelled = status === "CANCELLED";
-  const isServed = status === "SERVED";
+  const pickup = order?.tableNumber === null; const isServed = status === "SERVED";
 
   const isTerminal = isRejected || isCancelled || isServed;
 
@@ -214,7 +214,7 @@ export default function OrderTracking({
 
         {order && (
           <span className={`order-tracking-status status-${status.toLowerCase()}`}>
-            {status.replaceAll("_", " ")}
+            {pickup && isServed ? "COLLECTED" : status.replaceAll("_", " ")}
           </span>
         )}
 
@@ -263,8 +263,8 @@ export default function OrderTracking({
           <div className="order-tracking-details">
 
             <div>
-              <span>Table</span>
-              <strong>{order.tableNumber}</strong>
+              <span>{pickup ? "Order type" : "Table"}</span>
+              <strong>{pickup ? "Takeaway" : order.tableNumber}</strong>
             </div>
 
             <div>
@@ -309,7 +309,7 @@ export default function OrderTracking({
 
               <h3>
                 {isServed
-                  ? "Your order has been served!"
+                  ? (pickup ? "Order collected" : "Your order has been served!")
                   : status === "PENDING"
                     ? "Waiting for restaurant approval"
                     : status === "ACCEPTED"
@@ -317,7 +317,7 @@ export default function OrderTracking({
                       : status === "PREPARING"
                         ? "Your food is being prepared!"
                         : status === "READY"
-                          ? "Your food is ready!"
+                          ? (pickup ? "Ready for collection. Show your order number at the counter." : "Your food is ready!")
                           : "Order progress"}
               </h3>
 
@@ -348,9 +348,9 @@ export default function OrderTracking({
 
                       <div className="order-tracking-step-content">
 
-                        <strong>{step.label}</strong>
+                        <strong>{pickup && step.status==="READY" ? "Ready for pickup" : pickup && step.status==="SERVED" ? "Collected" : step.label}</strong>
 
-                        <p>{step.description}</p>
+                        <p>{pickup && step.status==="SERVED" ? "Counter pickup complete" : step.description}</p>
 
                         {current && (
                           <small>Current status</small>
@@ -373,7 +373,7 @@ export default function OrderTracking({
           <div className="order-tracking-items">
 
             <h3>Order summary</h3>
-            <ServingProgress items={order.items ?? []} status={status} />
+            {!pickup && <ServingProgress items={order.items ?? []} status={status} />}
 
             {order.items?.map((item, index) => (
 

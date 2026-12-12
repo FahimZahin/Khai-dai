@@ -2,7 +2,7 @@ import PrepSummary from "./PrepSummary";
 import { pickupPriority, waitingLabel } from "./pickupPriority";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Ticket = {id:number; orderNumber:string; tableNumber:number; station:string; dish:string; quantity:number;
+type Ticket = {id:number; orderNumber:string; tableNumber:number|null; station:string; dish:string; quantity:number;
   extras:string[]; spice:string; note:string|null; state:string; chef:number|null; waiter:number|null; shared:boolean; readySince?:string|null};
 type Coverage = {id:number; name:string; station:string|null};
 type Props = {role:"admin"|"chef"|"waiter"; credential:string; alertPickup?:()=>void};
@@ -81,7 +81,7 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
       const next=role==="chef" ? ({QUEUED:"COOKING",COOKING:"READY"} as Record<string,string>)[t.state] :
         role==="waiter" && t.state==="READY" ? "SERVED" : undefined;
       return <article key={t.id} className="manager-stat-card">
-        <span>Table {t.tableNumber} · {label(t.station)}</span>
+        <span>{t.tableNumber == null ? "TAKEAWAY - Pack separately" : "Table "+t.tableNumber} · {label(t.station)}</span>
         <strong>{t.quantity} × {t.dish}</strong><small>{t.orderNumber}</small>
         <p>{[t.spice,...t.extras,t.note].filter(Boolean).join(" · ")}</p>
         <p>{label(t.state)}{role==="admin" && t.chef ? " · "+(chefs.find(c=>c.id===t.chef)?.name??"Chef #"+t.chef) : ""}

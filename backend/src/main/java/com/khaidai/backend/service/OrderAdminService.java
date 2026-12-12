@@ -91,6 +91,32 @@ public class OrderAdminService {
         }
 
         RestaurantOrder order = findOrder(orderNumber);
+        if (order.isTakeaway() && newStatus == OrderStatus.SERVED) {
+            if (order.getStatus() != OrderStatus.READY ||
+                    order.getItems().stream()
+                        .anyMatch(i -> !"READY".equals(i.getTaskState()))) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Wait for every dish."
+                );
+            }
+
+            var payments = paymentRepository
+                .findAllByOrder_IdOrderByCreatedAtDesc(order.getId());
+
+            if (payments.isEmpty() ||
+                    payments.get(0).getStatus() != PaymentStatus.PAID) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Collect payment first."
+                );
+            }
+
+            order.getItems().forEach(i -> i.collectParcel());
+            order.setStatus(OrderStatus.SERVED);
+
+            return toResponse(orderRepository.save(order));
+        }
 
         if (order.usesStations() && newStatus != OrderStatus.CANCELLED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Use station tasks for this order.");
@@ -459,7 +485,7 @@ public class OrderAdminService {
         return new AdminOrderResponse(
                 order.getId(),
                 order.getOrderNumber(),
-                order.getRestaurantTable().getTableNumber(),
+                order.tableNumber(),
                 order.getStatus(),
                 order.getTotalAmount(),
                 order.getTotalPreparationWorkMinutes(),
@@ -481,7 +507,7 @@ public class OrderAdminService {
 
                 order.getDeliveryWaiterId(),
                 order.getStatus() == OrderStatus.READY ? order.deliveryStart() : null,
-                order.getStatus() == OrderStatus.READY &&
+                !order.isTakeaway() && order.getStatus() == OrderStatus.READY &&
                         !order.deliveryStart().isAfter(java.time.Instant.now().minusSeconds(120)),
                 items
         );

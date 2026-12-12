@@ -20,7 +20,7 @@ public class StationTasks {
         this.inventory = inventory;
     }
 
-    public record Ticket(long id, String orderNumber, int tableNumber, String dish, int quantity,
+    public record Ticket(long id, String orderNumber, Integer tableNumber, String dish, int quantity,
         String spice, List<String> extras, String note, KitchenStation station, String state,
         Long chef, Long waiter, Instant readySince, boolean shared) {}
 
@@ -34,14 +34,14 @@ public class StationTasks {
                 case "manager" -> true;
                 case "chef" -> Objects.equals(i.getTaskChef(), actor) &&
                     List.of("QUEUED","COOKING").contains(i.getTaskState());
-                case "waiter" -> "READY".equals(i.getTaskState()) &&
+                case "waiter" -> !order.isTakeaway() && "READY".equals(i.getTaskState()) &&
                     (Objects.equals(i.getTaskWaiter(), actor) || !i.getPickupSince().isAfter(cutoff));
                 default -> false;
-            }).map(i -> new Ticket(i.getId(), order.getOrderNumber(), order.getRestaurantTable().getTableNumber(),
+            }).map(i -> new Ticket(i.getId(), order.getOrderNumber(), order.tableNumber(),
                 i.getFoodName(), i.getQuantity(), i.getSpiceLevel(),
                 i.getSelectedAddons().stream().map(OrderItemAddon::getName).toList(), order.getCustomerNote(),
                 i.getStation(), i.getTaskState(), i.getTaskChef(), i.getTaskWaiter(), i.getPickupSince(),
-                "READY".equals(i.getTaskState()) && !i.getPickupSince().isAfter(cutoff))))
+                !order.isTakeaway() && "READY".equals(i.getTaskState()) && !i.getPickupSince().isAfter(cutoff))))
             .toList();
     }
 
@@ -61,7 +61,7 @@ public class StationTasks {
             } else if ("COOKING".equals(item.getTaskState()) && "READY".equals(next)) {
                 item.finishTask(now);
             } else throw conflict();
-        } else if ("waiter".equals(role) && "SERVED".equals(next) && "READY".equals(item.getTaskState()) &&
+        } else if (!order.isTakeaway() && "waiter".equals(role) && "SERVED".equals(next) && "READY".equals(item.getTaskState()) &&
                 (Objects.equals(item.getTaskWaiter(), actor) || !item.getPickupSince().isAfter(now.minusSeconds(120)))) {
             item.serveTask(actor);
         } else throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This task is not available to you.");

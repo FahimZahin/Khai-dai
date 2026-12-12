@@ -13,7 +13,7 @@ type ChefProfile = {
 type ChefOrder = {
   id: number;
   orderNumber: string;
-  tableNumber: number;
+  tableNumber: number | null;
   status: "ACCEPTED" | "PREPARING" | "READY" | string;
   totalPreparationWorkMinutes: number;
   customerNote: string | null;
@@ -280,7 +280,7 @@ export default function ChefPortal() {
             return (
               <article className="chef-order-card" key={order.id}>
                 <div className="chef-order-top">
-                  <div><span className="chef-order-number">{order.orderNumber}</span><h3>Table {order.tableNumber}</h3><small>{formatTime(order.createdAt)}</small></div>
+                  <div><span className="chef-order-number">{order.orderNumber}</span><h3>{order.tableNumber == null ? "Takeaway - Counter pickup" : "Table "+order.tableNumber}</h3><small>{formatTime(order.createdAt)}</small></div>
                   <span className={`chef-status chef-status-${order.status.toLowerCase()}`}>{order.status.replace("_", " ")}</span>
                 </div>
                 <div className="chef-items">

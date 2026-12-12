@@ -59,6 +59,10 @@ public class OrderItem {
     public void route(KitchenStation target) { station = target; taskState = "QUEUED"; }
     public void startTask() { taskState = "COOKING"; }
     public void finishTask(java.time.Instant now) { taskState = "READY"; pickupSince = now; }
+    public void collectParcel() {
+        taskState = "SERVED";
+    }
+
     public void serveTask(long waiter) { taskState = "SERVED"; taskWaiter = waiter; }
 
     public OrderItem() {

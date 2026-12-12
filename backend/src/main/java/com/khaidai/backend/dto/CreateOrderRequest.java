@@ -5,6 +5,7 @@ import com.khaidai.backend.entity.PaymentMethod;
 import java.util.List;
 
 public record CreateOrderRequest(
+        Boolean takeaway,
         String tableToken,
         String reservationReference,
         String reservationPhone,

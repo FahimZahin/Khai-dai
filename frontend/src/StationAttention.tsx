@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-type Ticket = {id:number; tableNumber:number; dish:string; quantity:number; station:string;
+type Ticket = {id:number; tableNumber:number|null; dish:string; quantity:number; station:string;
   state:string; chef:number|null; shared:boolean; readySince:string|null};
 
 export default function StationAttention({adminKey,openKitchen}:{adminKey:string;openKitchen:()=>void}) {
@@ -40,7 +40,7 @@ export default function StationAttention({adminKey,openKitchen}:{adminKey:string
       ].filter(group=>group.rows.length).map(group=>
         <article className="manager-stat-card" key={group.title}>
           <h3>{group.title} ({group.rows.length})</h3>
-          <ul>{group.rows.map(t=><li key={t.id}>Table {t.tableNumber} · {t.quantity} × {t.dish}
+          <ul>{group.rows.map(t=><li key={t.id}>{t.tableNumber == null ? "TAKEAWAY - Pack separately" : "Table "+t.tableNumber} · {t.quantity} × {t.dish}
             {" · "}{t.station.replaceAll("_"," ").toLowerCase()}</li>)}</ul>
         </article>)}</div>}
     <button type="button" className="manager-link-button" onClick={openKitchen}>View station board</button>

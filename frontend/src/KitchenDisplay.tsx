@@ -6,7 +6,7 @@ import KitchenPrepSummary from "./KitchenPrepSummary";
 type KitchenOrder = {
   id: number;
   orderNumber: string;
-  tableNumber: number;
+  tableNumber: number | null;
   status: string;
   deliveryWaiterId?: number | null;
   readySince?: string | null;
@@ -453,7 +453,7 @@ export default function KitchenDisplay({
                       <div className="kds-ticket-header">
                         <div>
                           <small>{order.orderNumber}</small>
-                          <h4>Table {order.tableNumber}</h4>
+                          <h4>{order.tableNumber == null ? "Takeaway - Counter pickup" : "Table "+order.tableNumber}</h4>
                         </div>
                         <span>{formatTime(order.createdAt)}</span>
                       </div>

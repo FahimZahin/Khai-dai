@@ -49,7 +49,7 @@ public class OrderDispatch {
                 int delivered = db.update("""
                     update restaurant_orders set delivery_waiter_id=?
                     where id=(select id from restaurant_orders
-                        where status='READY' and delivery_waiter_id is null
+                        where table_id is not null and status='READY' and delivery_waiter_id is null
                         and not exists (select 1 from order_items i where i.order_id=restaurant_orders.id and i.station is not null)
                         order by coalesce(ready_since,updated_at),id limit 1 for update skip locked)
                     and not exists (select 1 from restaurant_orders
@@ -93,6 +93,7 @@ public class OrderDispatch {
         String legacy = chef ? "assigned_chef_id=? and status in ('ACCEPTED','PREPARING')" :
             "delivery_waiter_id=? and status='READY'";
         String active = "o.status in ('ACCEPTED','PREPARING','READY')";
+        if (!chef) active += " and o.table_id is not null";
         int busy = db.queryForObject("select count(*) from restaurant_orders o where " + legacy +
             " or (" + active + " and exists (select 1 from order_items i where i.order_id=o.id and i." +
             owner + "=? and i.task_state in " + states + "))", Integer.class, id, id);

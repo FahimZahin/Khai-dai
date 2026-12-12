@@ -18,7 +18,7 @@ public interface OrderRepository
 
     @Query("""
         select o from RestaurantOrder o
-        where o.status = com.khaidai.backend.entity.OrderStatus.READY
+        where o.restaurantTable is not null and o.status = com.khaidai.backend.entity.OrderStatus.READY
           and not exists (select i.id from OrderItem i where i.order=o and i.station is not null)
           and (o.deliveryWaiterId = :id or coalesce(o.readySince,o.updatedAt) <= :cutoff)
         order by coalesce(o.readySince,o.updatedAt),o.id
