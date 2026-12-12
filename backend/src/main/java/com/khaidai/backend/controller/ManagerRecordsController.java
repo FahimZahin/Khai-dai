@@ -145,6 +145,73 @@ public class ManagerRecordsController {
             .toList();
     }
 
+    public record Eligible(
+        String name,
+        String phone,
+        int visits,
+        int rewards
+    ) {}
+
+    @GetMapping("/eligible")
+    public List<Eligible> eligible(
+        @RequestHeader("X-Admin-Key") String key
+    ) {
+        auth.validate(key);
+
+        var rules = latestRule();
+
+        if (rules.isEmpty()) {
+            return List.of();
+        }
+
+        int threshold =
+            ((Number) rules.get(0).get("visits")).intValue();
+
+        Map<String, Integer> counts = new HashMap<>();
+        Map<String, String> names = new HashMap<>();
+
+        db.query("""
+            select r.customer_phone, r.customer_name
+            from reservations r
+            where (
+                r.status='COMPLETED'
+                or (
+                    r.status='CONFIRMED'
+                    and r.checked_in_at is not null
+                )
+            )
+            and not exists (
+                select 1
+                from reward_visits v
+                where v.reservation_id=r.id
+            )
+            order by r.reservation_start desc, r.id desc
+            """, rs -> {
+
+                String p = phone(rs.getString(1));
+
+                if (!p.isEmpty()) {
+                    names.putIfAbsent(p, rs.getString(2));
+                    counts.merge(p, 1, Integer::sum);
+                }
+            });
+
+        return counts.entrySet().stream()
+            .filter(e -> e.getValue() >= threshold)
+            .map(e -> new Eligible(
+                names.get(e.getKey()),
+                e.getKey(),
+                e.getValue(),
+                e.getValue() / threshold
+            ))
+            .sorted(
+                Comparator.comparingInt(Eligible::visits)
+                    .reversed()
+                    .thenComparing(Eligible::phone)
+            )
+            .toList();
+    }
+
     public record Lookup(String phone) {}
 
     @PostMapping("/guest")

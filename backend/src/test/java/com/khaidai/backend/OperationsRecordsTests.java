@@ -73,11 +73,27 @@ class OperationsRecordsTests {
         }
         records.configure(key, new ManagerRecordsController.Rule("House dessert", 2));
         var guest = new ManagerRecordsController.Lookup("+8801712345678");
+        assertThrows(
+            ResponseStatusException.class,
+            () -> records.eligible("wrong-key")
+        );
+
+        var earned = records.eligible(key).stream()
+            .filter(g -> g.phone().equals("01712345678"))
+            .findFirst()
+            .orElseThrow();
+
+        assertEquals(2, earned.visits());
+        assertEquals(1, earned.rewards());
         var before = records.lookup(key, guest);
         assertEquals(2, before.unused().size());
         long rule = ((Number) before.rule().get(0).get("id")).longValue();
         var command = new ManagerRecordsController.Redeem(guest.phone(), rule, before.unused().get(0));
         records.redeem(key, command);
+        assertTrue(
+            records.eligible(key).stream()
+                .noneMatch(g -> g.phone().equals("01712345678"))
+        );
         assertTrue(records.lookup(key, guest).unused().isEmpty());
         assertEquals("House dessert", records.lookup(key, guest).history().get(0).get("reward_name"));
         assertThrows(ResponseStatusException.class, () -> records.redeem(key, command));

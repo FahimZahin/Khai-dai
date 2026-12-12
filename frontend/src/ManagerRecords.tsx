@@ -22,6 +22,21 @@ const today = () =>
 
 export function Rewards({ adminKey }: { adminKey: string }) {
   const [rule, setRule] = useState<Rule>();
+  type Eligible = {
+    name: string;
+    phone: string;
+    visits: number;
+    rewards: number;
+  };
+
+  const [eligible, setEligible] = useState<Eligible[]>();
+  const [search, setSearch] = useState("");
+
+  const matches = eligible?.filter(g =>
+    (g.name + " " + g.phone)
+      .toLowerCase()
+      .includes(search.trim().toLowerCase())
+  );
   const [account, setAccount] = useState<Account>();
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,7 +54,17 @@ export function Rewards({ adminKey }: { adminKey: string }) {
       });
     return () => c.abort();
   }, [adminKey]);
+  async function loadEligible() {
+    setEligible(
+      await managerRequest<Eligible[]>(
+        adminKey,
+        "records/eligible"
+      )
+    );
+  }
+
   async function act(run: () => Promise<void>) {
+    setEligible(undefined);
     setBusy(true);
     setMessage("");
     try {
@@ -50,9 +75,9 @@ export function Rewards({ adminKey }: { adminKey: string }) {
       setBusy(false);
     }
   }
-  async function lookup() {
+  async function lookup(selected = phone) {
     const result = await managerRequest<Account>(adminKey, "records/guest", {
-      phone,
+      phone: selected,
     });
     setAccount(result);
     setRule(result.rule[0]);
@@ -83,6 +108,89 @@ export function Rewards({ adminKey }: { adminKey: string }) {
             " attended visits per reward"
           : "Configure a reward to start redemptions."}
       </p>
+      <details>
+        <summary>Guests with earned rewards</summary>
+
+        <button
+          type="button"
+          disabled={busy || initializing}
+          onClick={() => void act(loadEligible)}
+        >
+          {eligible
+            ? "Refresh eligible guests"
+            : "Show eligible guests"}
+        </button>
+
+        {matches && (
+          <>
+            <p>
+              <strong>{eligible?.length}</strong> eligible guests
+            </p>
+
+            <label>
+              Search by name or phone
+              <input
+                type="search"
+                value={search}
+                placeholder="Customer name or phone"
+                onChange={e => setSearch(e.target.value)}
+              />
+            </label>
+
+            {!matches.length && (
+              <p>
+                No matching guests with enough unused visits.
+              </p>
+            )}
+
+            <div className="ops-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Guest</th>
+                    <th>Unused visits</th>
+                    <th>Rewards</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {matches.map(g => (
+                    <tr key={g.phone}>
+                      <td>
+                        <strong>{g.name}</strong>
+                        <br />
+                        {g.phone}
+                      </td>
+
+                      <td>{g.visits}</td>
+
+                      <td>
+                        <strong>{g.rewards}</strong>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setAccount(undefined);
+                            setPhone(g.phone);
+                            void act(() => lookup(g.phone));
+                          }}
+                        >
+                          Review guest
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </details>
+
       <details>
         <summary>Configure reward</summary>
         <form onSubmit={configure}>
