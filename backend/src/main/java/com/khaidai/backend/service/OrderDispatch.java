@@ -18,7 +18,7 @@ public class OrderDispatch {
     public void assignWaitingOrders() {
         var staff = db.queryForList("""
             select s.id, s.role, s.kitchen_station from staff_members s
-            where s.active and s.role in ('CHEF','WAITER')
+            where s.active and coalesce(s.dispatch_paused,false)=false and s.role in ('CHEF','WAITER')
               and exists (select 1 from chef_sessions x
                           where x.staff_id=s.id and x.expires_at>current_timestamp)
             order by case when s.role='CHEF' and s.kitchen_station is not null then 0 else 1 end,
@@ -33,7 +33,7 @@ public class OrderDispatch {
                 db.update("""
                     update restaurant_orders set assigned_chef_id=?
                     where id=(select id from restaurant_orders
-                        where status='ACCEPTED' and assigned_chef_id is null
+                        where status in ('ACCEPTED','PREPARING') and assigned_chef_id is null
                         and not exists (select 1 from order_items i where i.order_id=restaurant_orders.id and i.station is not null)
                         order by created_at,id limit 1 for update skip locked)
                     and not exists (select 1 from restaurant_orders

@@ -36,6 +36,67 @@ class StationKitchenTests {
         return staff;
     }
 
+    private String session(StaffMember member) throws Exception {
+        String token = UUID.randomUUID().toString() + UUID.randomUUID();
+        byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        em.persist(new ChefSession(member.getId(),java.util.HexFormat.of().formatHex(bytes),Instant.now().plusSeconds(3600)));
+        em.flush();
+        return "Bearer "+token;
+    }
+
+    @org.junit.jupiter.api.Test
+    void waiterCanPauseFinishOrHandOverAndAcknowledgementIsIdempotent() throws Exception {
+        var first=online(StaffRole.WAITER,null);
+        var second=online(StaffRole.WAITER,null);
+        String firstToken=session(first), secondToken=session(second);
+        var table=new RestaurantTable(215,"handover-"+UUID.randomUUID());
+        em.persist(table);
+        var call=new TableServiceRequest(table,TableServiceRequestType.CALL_WAITER);
+        call.assignTo(first); em.persist(call); em.flush();
+        board.availability("waiter",firstToken,new com.khaidai.backend.controller.StationTaskController.Availability(true));
+        assertTrue(board.paused("waiter",firstToken));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->board.acknowledge(call.getId(),secondToken));
+        board.acknowledge(call.getId(),firstToken); em.clear();
+        var received=em.find(TableServiceRequest.class,call.getId()).getAcknowledgedAt();
+        assertNotNull(received);
+        board.acknowledge(call.getId(),firstToken); em.clear();
+        assertEquals(received,em.find(TableServiceRequest.class,call.getId()).getAcknowledgedAt());
+        board.handover("waiter",firstToken); em.clear();
+        var released=em.find(TableServiceRequest.class,call.getId());
+        assertNull(released.getAssignedWaiter()); assertNull(released.getAcknowledgedAt());
+    }
+
+    @org.junit.jupiter.api.Test
+    void chefHandoverPreservesCookingStateAndTransfersOwnership() throws Exception {
+        var chef = online(StaffRole.CHEF,"HOT_KITCHEN");
+        String token = session(chef);
+        var table = new RestaurantTable(217,"transfer-"+UUID.randomUUID());
+        em.persist(table);
+        var order = new RestaurantOrder("KD-"+UUID.randomUUID(),table,"");
+        var dish = new OrderItem(9001,"Rice",1,BigDecimal.TEN,"Mild",5,List.of());
+        dish.route(KitchenStation.HOT_KITCHEN);
+        dish.startTask();
+        order.addItem(dish);
+        order.setStatus(OrderStatus.PREPARING);
+        order.setInventoryDeducted(true);
+        em.persist(order);
+        em.flush();
+        dispatch.assignWaitingOrders();
+        em.clear();
+        assertEquals(chef.getId(),em.find(OrderItem.class,dish.getId()).getTaskChef());
+        var replacement = online(StaffRole.CHEF,null);
+        board.handover("chef",token);
+        dispatch.assignWaitingOrders();
+        em.clear();
+        var transferred = em.find(OrderItem.class,dish.getId());
+        assertEquals(replacement.getId(),transferred.getTaskChef());
+        assertEquals("COOKING",transferred.getTaskState());
+        tasks.progress(order.getOrderNumber(),dish.getId(),"chef",replacement.getId(),"READY");
+        em.flush();
+        assertEquals(OrderStatus.READY,customer.getOrder(order.getOrderNumber()).status());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void mixedStationsCanCookAndDeliverIndependently(boolean beverageSpecialistAvailable) {

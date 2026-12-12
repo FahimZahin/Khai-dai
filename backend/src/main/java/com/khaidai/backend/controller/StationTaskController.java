@@ -24,7 +24,7 @@ public class StationTaskController {
     }
 
     public record StaffLoad(long id, String name, String role, String station, boolean online,
-                            long dishes, long orders, long calls) {}
+                            long dishes, long orders, long calls, boolean paused) {}
 
     @GetMapping("/admin/staff/live-coverage")
     public List<StaffLoad> liveCoverage(@RequestHeader("X-Admin-Key") String key) {
@@ -39,10 +39,10 @@ public class StationTaskController {
               (select count(*) from restaurant_orders o where
                 (o.assigned_chef_id=s.id and o.status in ('ACCEPTED','PREPARING')) or
                 (o.delivery_waiter_id=s.id and o.status='READY')),
-              (select count(*) from table_service_requests q where q.assigned_waiter_id=s.id and q.status='OPEN')
+              (select count(*) from table_service_requests q where q.assigned_waiter_id=s.id and q.status='OPEN'),coalesce(s.dispatch_paused,false)
             from staff_members s where s.active order by s.role,s.name,s.id
             """, (r,n) -> new StaffLoad(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
-                    r.getBoolean(5),r.getLong(6),r.getLong(7),r.getLong(8)));
+                    r.getBoolean(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getBoolean(9)));
     }
     public record Coverage(long id, String name, String station) {}
     public record Board(List<StationTasks.Ticket> tickets, List<Coverage> chefs) {}
@@ -62,6 +62,39 @@ public class StationTaskController {
         if (db.update("update staff_members set kitchen_station=? where id=? and active and role='CHEF'",
                 body.station()==null ? null : body.station().name(),id) != 1)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    @GetMapping("/{role:chef|waiter}/availability")
+    public boolean paused(@PathVariable String role, @RequestHeader("Authorization") String auth) {
+        return Boolean.TRUE.equals(db.queryForObject("select coalesce(dispatch_paused,false) from staff_members where id=?", Boolean.class,actor(role,auth)));
+    }
+    public record Availability(boolean paused) {}
+    @PutMapping("/{role:chef|waiter}/availability")
+    public void availability(@PathVariable String role, @RequestHeader("Authorization") String auth, @RequestBody Availability body) {
+        db.update("update staff_members set dispatch_paused=? where id=?",body.paused(),actor(role,auth));
+    }
+    @PostMapping("/{role:chef|waiter}/handover")
+    @org.springframework.transaction.annotation.Transactional
+    public void handover(@PathVariable String role, @RequestHeader("Authorization") String auth) {
+        long id = actor(role,auth);
+        boolean chef = role.equals("chef");
+        db.update("update staff_members set dispatch_paused=true where id=?",id);
+        String lineOwner = chef ? "task_chef" : "task_waiter";
+        String orderOwner = chef ? "assigned_chef_id" : "delivery_waiter_id";
+        String states = chef ? "('QUEUED','COOKING')" : "('READY')";
+        String legacy = chef ? "('ACCEPTED','PREPARING')" : "('READY')";
+        var orders = db.queryForList("select o.id from restaurant_orders o where o.status in ('ACCEPTED','PREPARING','READY') " +
+            "and ((o."+orderOwner+"=? and o.status in "+legacy+") or exists (select 1 from order_items i where i.order_id=o.id " +
+            "and i."+lineOwner+"=? and i.task_state in "+states+")) order by o.id for update",Long.class,id,id);
+        for (long order : orders) {
+            db.update("update order_items set "+lineOwner+"=null where order_id=? and "+lineOwner+"=? and task_state in "+states,order,id);
+            db.update("update restaurant_orders set "+orderOwner+"=null where id=? and "+orderOwner+"=? and status in "+legacy,order,id);
+        }
+        if (!chef) db.update("update table_service_requests set assigned_waiter_id=null, acknowledged_at=null where assigned_waiter_id=? and status='OPEN'",id);
+    }
+    @PatchMapping("/waiter/requests/{id}/acknowledge")
+    public void acknowledge(@PathVariable long id, @RequestHeader("Authorization") String auth) {
+        if (db.update("update table_service_requests set acknowledged_at=coalesce(acknowledged_at,current_timestamp) where id=? and assigned_waiter_id=? and status='OPEN'",id,actor("waiter",auth))!=1)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"This call is no longer assigned to you.");
     }
     @GetMapping("/{role:chef|waiter}/station-tasks")
     public Board mine(@PathVariable String role, @RequestHeader("Authorization") String auth) {

@@ -16,7 +16,7 @@ export default function CustomerWaiterRequests() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const [open, setOpen] = useState<{requestType:string; assigned:boolean}[]>([]);
+  const [open, setOpen] = useState<{requestType:string; assigned:boolean; acknowledgedAt?:string|null}[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [syncError, setSyncError] = useState(false);
 
@@ -48,7 +48,7 @@ export default function CustomerWaiterRequests() {
 
     void sync();
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [refresh]);
+  }, [refresh, tableToken]);
 
   if (!tableToken) return null;
 
@@ -134,7 +134,7 @@ export default function CustomerWaiterRequests() {
             {open.map(row => (
               <li key={row.requestType}>
                 <strong>{choices.find(choice => choice.type === row.requestType)?.label}</strong>
-                {" · "}{row.assigned ? "Waiter assigned" : "Waiting for a waiter"}
+                {" · "}{row.acknowledgedAt ? "Waiter on the way" : row.assigned ? "Waiter assigned" : "Waiting for a waiter"}
               </li>
             ))}
           </ul>

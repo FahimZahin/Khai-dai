@@ -25,6 +25,9 @@ private TableServiceRequestType requestType;
 private TableServiceRequestStatus status=TableServiceRequestStatus.OPEN;
 @Column(name="created_at",nullable=false,updatable=false)
 private Instant createdAt;
+@Column(name="acknowledged_at")
+private Instant acknowledgedAt;
+public Instant getAcknowledgedAt(){return acknowledgedAt;}
 @Column(name="completed_at")
 private Instant completedAt;
 protected TableServiceRequest(){}

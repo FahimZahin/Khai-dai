@@ -1,0 +1,72 @@
+.ops-record {
+  min-width: 0;
+  background: white;
+  color: #243c31;
+  border: 1px solid #dce2d9;
+  border-radius: 16px;
+  padding: clamp(16px, 2vw, 28px);
+  margin: 16px 0;
+}
+.ops-record h3 {
+  font:
+    700 1.35rem Georgia,
+    serif;
+  margin: 0 0 12px;
+}
+.ops-record p {
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.ops-record form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.ops-record label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+}
+.ops-record input,
+.ops-record button {
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: inherit;
+}
+.ops-record input {
+  border: 1px solid #c6d0c8;
+  max-width: 100%;
+}
+.ops-record button {
+  background: #214938;
+  color: white;
+  border: 0;
+  cursor: pointer;
+}
+.ops-record button:disabled {
+  opacity: 0.55;
+}
+.ops-record li {
+  margin: 8px 0;
+}
+.ops-record ul {
+  padding-inline-start: 20px;
+}
+.ops-scroll {
+  overflow-x: auto;
+}
+.ops-record table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ops-record td,
+.ops-record th {
+  text-align: left;
+  padding: 10px;
+  border-bottom: 1px solid #e4e8e2;
+}
+.ops-record [role="alert"] {
+  color: #982f26;
+}

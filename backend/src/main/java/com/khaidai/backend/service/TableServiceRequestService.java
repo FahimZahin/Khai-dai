@@ -325,6 +325,7 @@ public class TableServiceRequestService {
                 request.getStatus(),
                 request.getCreatedAt(),
                 request.getCompletedAt(),
+                request.getAcknowledgedAt(),
                 request.getAssignedWaiter() != null
         );
     }

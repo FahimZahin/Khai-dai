@@ -7,6 +7,9 @@ import java.time.Instant;
 @Table(name = "staff_members")
 public class StaffMember {
 
+    @Column(name = "dispatch_paused")
+    private Boolean dispatchPaused;
+
     @Column(name = "kitchen_station")
     private String kitchenStation;
 

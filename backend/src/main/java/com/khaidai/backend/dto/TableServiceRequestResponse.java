@@ -11,6 +11,7 @@ public record TableServiceRequestResponse(
         TableServiceRequestStatus status,
         Instant createdAt,
         Instant completedAt,
+        Instant acknowledgedAt,
         boolean assigned
 ) {
 }

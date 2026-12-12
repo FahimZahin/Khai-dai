@@ -1,3 +1,4 @@
+import ShiftControl from "./ShiftControl";
 import StationBoard from "./StationBoard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./WaiterPortal.css";
@@ -14,6 +15,7 @@ type Profile = {
 type Addon = { name: string; price: number | string };
 
 type ServiceRequest = {
+  acknowledgedAt?:string | null;
   id: number;
   tableNumber: number;
   requestType: "CALL_WAITER" | "REQUEST_WATER" | "REQUEST_BILL" | "NEED_ASSISTANCE";
@@ -229,7 +231,8 @@ export default function WaiterPortal() {
       const safeRequests = Array.isArray(activeRequests) ? activeRequests : [];
       const readyIds = new Set(safeQueue.filter(order => order.status === "READY").map(order => order.id));
       const requestIds = new Set(safeRequests.map(request => request.id));
-      const newRequests = seenRequestIdsRef.current === null ? [] : safeRequests.filter(request => !seenRequestIdsRef.current!.has(request.id));
+      const newRequests = safeRequests.filter(request => !request.acknowledgedAt &&
+        (!seenRequestIdsRef.current?.has(request.id) || Date.now()-Date.parse(request.createdAt)>=120000));
       const newReadyOrders = safeQueue.filter(order => order.status === "READY" &&
         (!seenReadyOrderIdsRef.current?.has(order.id) ||
           pickupIsShared(order)));
@@ -237,7 +240,7 @@ export default function WaiterPortal() {
       seenReadyOrderIdsRef.current = readyIds;
       if (newRequests.length || newReadyOrders.length) {
         const messages = [
-          ...newRequests.map(request => `New request assigned to you: Table ${request.tableNumber} — ${requestLabels[request.requestType]}`),
+          ...newRequests.map(request => `Service requested at Table ${request.tableNumber} — ${requestLabels[request.requestType]}`),
           ...newReadyOrders.map(order => `Order ${order.orderNumber} is ready for Table ${order.tableNumber}: ${pickupIsShared(order) ? "any waiter can deliver" : "assigned to you"}`)
         ];
         const summary = messages.slice(0, 3).join(" • ") + (messages.length > 3 ? ` • +${messages.length - 3} more` : "");
@@ -327,17 +330,17 @@ export default function WaiterPortal() {
       setLoginBusy(false);
     }
   };
-  const completeServiceRequest = async (request: ServiceRequest) => {
+  const completeServiceRequest = async (request: ServiceRequest, action = "complete") => {
     setBusyRequest(request.id);
     setError("");
     setNotice("");
     try {
-      const response = await fetch(`${API}/api/waiter/requests/${request.id}/complete`, {
+      const response = await fetch(`${API}/api/waiter/requests/${request.id}/${action}`, {
         method: "PATCH",
         headers,
       });
       if (!response.ok) throw new Error(await errorMessage(response));
-      setNotice(`Table ${request.tableNumber}: ${requestLabels[request.requestType]} completed.`);
+      setNotice(`Table ${request.tableNumber}: ${requestLabels[request.requestType]} ${action === "complete" ? "completed" : "acknowledged"}.`);
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to complete request.");
@@ -408,6 +411,7 @@ export default function WaiterPortal() {
           <button onClick={() => void logout()}>Log out</button>
         </div>
       </header>
+      <ShiftControl role="waiter" token={token} />
       <StationBoard role="waiter" credential={token} alertPickup={playNotificationSound} />
 
       <section className="waiter-welcome">
@@ -531,6 +535,8 @@ export default function WaiterPortal() {
                 <p className="waiter-request-waiting">
                   {waitingLabel(request.createdAt)}
                 </p>
+                {request.acknowledgedAt ? <p>On the way · response in {Math.max(0,Math.round((Date.parse(request.acknowledgedAt)-Date.parse(request.createdAt))/1000))} sec</p> :
+                  <button disabled={busyRequest === request.id} onClick={() => void completeServiceRequest(request,"acknowledge")}>On my way</button>}
                 <button className="waiter-primary" disabled={busyRequest === request.id}
                   onClick={() => void completeServiceRequest(request)}>
                   {busyRequest === request.id ? "Updating..." : "✓ Mark completed"}
@@ -559,6 +565,7 @@ export default function WaiterPortal() {
                   {requestPriorityLabel[request.requestType]} PRIORITY
                 </div>
                 <p className="waiter-request-waiting">
+                  {request.acknowledgedAt && <span>Response time {Math.max(0, Math.round((Date.parse(request.acknowledgedAt) - Date.parse(request.createdAt)) / 1000))} sec · </span>}
                   {completionLabel(request.createdAt, request.completedAt)}
                 </p>
                 <span className="waiter-status served">COMPLETED</span>

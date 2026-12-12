@@ -9,6 +9,7 @@ type Request = {
   createdAt: string;
   completedAt: string | null;
   assigned: boolean;
+  acknowledgedAt?: string | null;
 };
 
 const API = `${window.location.protocol}//${window.location.hostname}:8090`;
@@ -181,7 +182,9 @@ export default function ManagerServiceQueue({ adminKey }: { adminKey: string }) 
                   {duration(age)} {level === "critical" ? "· CRITICAL" : level === "warning" ? "· WARNING" : ""}
                 </div>
                 <div className="msq-assignment">
-                  {request.assigned ? "Assigned to a waiter" : "Waiting for an available waiter"}
+                  {request.acknowledgedAt ? "On the way · responded in " +
+                    Math.max(0, Math.round((Date.parse(request.acknowledgedAt) - Date.parse(request.createdAt)) / 1000)) + " sec" :
+                    request.assigned ? "Assigned to a waiter" : "Waiting for an available waiter"}
                 </div>
                 <time>{new Date(request.createdAt).toLocaleString()}</time>
               </article>

@@ -1,3 +1,4 @@
+import OperationsPlanning from "./OperationsPlanning";
 import SupplierPipeline from "./SupplierPipeline";
 import ReceivingChecklist from "./ReceivingChecklist";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -390,6 +391,13 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
           <div><span className="manager-eyebrow">PROCUREMENT</span><h3>Create purchase order</h3><p>Submitting creates an ORDERED purchase order. Stock changes only when quantities are received.</p></div>
         </div>
         {activeSuppliers.length === 0 ? <div className="purchasing-empty">Add and activate at least one supplier before creating a purchase order.</div> : (overview?.ingredients.length ?? 0) === 0 ? <div className="purchasing-empty">No active inventory ingredients are available to order.</div> : (
+          <>
+          <OperationsPlanning adminKey={adminKey} mode="purchase" draft={suggestions=>{
+            setOrderLines(previous=>{
+              const existing=previous.filter(line=>line.ingredientId || line.quantity || line.unitCost);
+              return [...existing,...suggestions.filter(s=>!existing.some(line=>line.ingredientId===s.ingredientId))];
+            });
+          }} />
           <form onSubmit={handleCreatePurchaseOrder}>
             <div className="purchasing-form-grid purchasing-order-meta">
               <label>Supplier<select value={selectedSupplierId} onChange={(event) => setSelectedSupplierId(event.target.value)} required><option value="">Select supplier</option>{activeSuppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
@@ -407,7 +415,7 @@ export default function PurchaseOrderManagement({ adminKey }: Props) {
               ))}
             </div>
             <div className="purchasing-form-actions"><button className="manager-primary-button" type="submit" disabled={saving}>{saving ? "Creating..." : "Create purchase order"}</button></div>
-          </form>
+          </form></>
         )}
       </section>
 

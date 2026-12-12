@@ -1,3 +1,4 @@
+import { Rewards } from "./ManagerRecords";
 import { useCallback, useEffect, useState } from "react";
 import "./ManagerReservations.css";
 import TurnoverNotice from "./TurnoverNotice";
@@ -358,6 +359,7 @@ export default function ManagerReservations({
         </button>
       </div>
 
+      <Rewards adminKey={adminKey} />
       <TableCapacity adminKey={adminKey} />
       {!loading && !error && <LoyaltyOverview bookings={reservations} />}
       <div className="mr-date-toolbar" role="group" aria-label="Filter by arrival date">

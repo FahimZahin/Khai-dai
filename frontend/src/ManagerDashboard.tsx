@@ -1,3 +1,5 @@
+import OperationsPlanning from "./OperationsPlanning";
+import LiveStaffCoverage from "./LiveStaffCoverage";
 import StationAttention from "./StationAttention";
 import {
   useCallback,
@@ -816,6 +818,9 @@ const enableNotifications = async () => {
               <button className="manager-link-button" onClick={() => setActiveView("PENDING_RESERVATIONS")}>Review pending reservations</button>
             </article>
           </section>
+          <LiveStaffCoverage adminKey={adminKey} />
+          <button className="manager-link-button" onClick={()=>setActiveView("STAFF")}>Manage staff coverage</button>
+          <OperationsPlanning adminKey={adminKey} mode="live" openInventory={()=>setActiveView("INVENTORY")} />
           <StationAttention adminKey={adminKey} openKitchen={() => setActiveView("KITCHEN")} />
           <ManagerServiceQueue adminKey={adminKey} />
         </>

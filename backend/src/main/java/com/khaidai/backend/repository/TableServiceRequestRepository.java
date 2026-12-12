@@ -7,6 +7,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 public interface TableServiceRequestRepository extends JpaRepository<TableServiceRequest,Long>{
+@Override
+@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+Optional<TableServiceRequest> findById(Long id);
 List<TableServiceRequest> findAllByTable_IdAndStatusOrderByCreatedAtAsc(Long tableId, TableServiceRequestStatus status);
 boolean existsByTable_IdAndRequestTypeAndStatusIn(Long tableId,TableServiceRequestType requestType,Collection<TableServiceRequestStatus> statuses);
 List<TableServiceRequest> findAllByAssignedWaiter_IdAndStatusInOrderByCreatedAtAsc(Long waiterId,Collection<TableServiceRequestStatus> statuses);

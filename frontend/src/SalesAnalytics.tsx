@@ -1,3 +1,5 @@
+import { CashCloses } from "./ManagerRecords";
+import OperationsPlanning from "./OperationsPlanning";
 import {
   useCallback,
   useEffect,
@@ -570,6 +572,8 @@ export default function SalesAnalytics({ adminKey }: Props) {
 
           {/* PAYMENT AND ORDER STATUS */}
           <SalesForecast rows={analytics.dailyRevenue} />
+          <CashCloses adminKey={adminKey} />
+          <OperationsPlanning adminKey={adminKey} mode="sales"/>
           <CashSalesCheck key={analytics.fromDate + "/" + analytics.toDate} expected={analytics.cashRevenue} />
 
           <div className="analytics-two-column">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 type Member = {
+  paused?:boolean;
   id: number;
   name: string;
   role: string;
@@ -12,7 +13,7 @@ type Member = {
 };
 
 function available(member: Member) {
-  return member.online && member.dishes + member.orders + member.calls === 0;
+  return member.online && !member.paused && member.dishes + member.orders + member.calls === 0;
 }
 
 export default function LiveStaffCoverage({ adminKey }: { adminKey: string }) {
@@ -89,7 +90,7 @@ export default function LiveStaffCoverage({ adminKey }: { adminKey: string }) {
                       <th scope="row">{member.name}</th>
                       <td>{member.role === "WAITER" ? "Waiter" :
                         (member.station ?? "ALL_STATIONS").replaceAll("_", " ").toLowerCase()}</td>
-                      <td>{!member.online ? "Signed out" : available(member) ? "Available" : "Assigned"}</td>
+                      <td>{!member.online ? "Signed out" : member.paused ? "On break" : available(member) ? "Available" : "Assigned"}</td>
                       <td>{member.dishes}</td>
                       <td>{member.orders}</td>
                       <td>{member.calls}</td>

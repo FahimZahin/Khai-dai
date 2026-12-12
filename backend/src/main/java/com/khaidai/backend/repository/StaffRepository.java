@@ -15,6 +15,6 @@ long countByRoleAndActiveTrue(StaffRole role);
 boolean existsByUsernameIgnoreCase(String username);
 Optional<StaffMember> findByUsernameIgnoreCase(String username);
 @Lock(LockModeType.PESSIMISTIC_WRITE)
-@Query("select s from StaffMember s where s.role=:role and s.active=true order by s.name asc,s.id asc")
+@Query("select s from StaffMember s where s.role=:role and s.active=true and coalesce(s.dispatchPaused,false)=false and exists (select x.id from ChefSession x where x.staffId=s.id and x.expiresAt>CURRENT_TIMESTAMP) order by s.name asc,s.id asc")
 List<StaffMember> findActiveWaitersForDispatch(@Param("role") StaffRole role);
 }
