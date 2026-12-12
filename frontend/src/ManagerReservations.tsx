@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import "./ManagerReservations.css";
 import TurnoverNotice from "./TurnoverNotice";
 import LoyaltyOverview from "./LoyaltyOverview";
-import { visitLoyalty } from "./visitLoyalty";
+import { phoneKey, visitLoyalty } from "./visitLoyalty";
 import "./ReservationDateFilter.css";
 import { restaurantDate, reservationsOnDate } from "./reservationDates";
 
@@ -298,7 +298,20 @@ export default function ManagerReservations({
   };
 
   const selectedDate = dateMode === "today" ? today : dateMode === "custom" ? customDate : null;
-  const datedReservations = reservationsOnDate(reservations, selectedDate);
+  const [guestPhone, setGuestPhone] = useState("");
+
+  const key = phoneKey(guestPhone);
+
+  const scoped = guestPhone
+    ? reservations.filter(r =>
+        key && phoneKey(r.customerPhone) === key
+      )
+    : reservations;
+
+  const datedReservations = reservationsOnDate(
+    scoped,
+    selectedDate
+  );
   const loyaltyLabel = visitLoyalty(reservations);
   const visible = datedReservations.filter(item => {
     const matchesFilter = filter === "SEATED"
@@ -359,9 +372,26 @@ export default function ManagerReservations({
         </button>
       </div>
 
-      <Rewards adminKey={adminKey} />
+      <Rewards
+        adminKey={adminKey}
+        onGuest={value => {
+          setGuestPhone(value);
+
+          if (value) {
+            setSearch("");
+            setFilter("ALL");
+            setDateMode("all");
+          }
+        }}
+      />
+
+      {guestPhone && (
+        <p role="status">
+          Showing reservations for {guestPhone} only
+        </p>
+      )}
       <TableCapacity adminKey={adminKey} />
-      {!loading && !error && <LoyaltyOverview bookings={reservations} />}
+      {!loading && !error && <LoyaltyOverview bookings={scoped} />}
       <div className="mr-date-toolbar" role="group" aria-label="Filter by arrival date">
         <span className="mr-date-label">Arrival date</span>
         <div className="mr-date-options">

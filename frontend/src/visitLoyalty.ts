@@ -1,6 +1,6 @@
 type Booking = { id: number; customerPhone: string; status: string; checkedInAt?: string | null };
 
-function phoneKey(phone: string) {
+export function phoneKey(phone: string) {
   const compact = (phone ?? "").trim().replace(/[\s()-]/g, "");
   const bd = /^(?:(?:\+|00)?880|0)(1[3-9]\d{8})$/.exec(compact);
   return bd ? "0" + bd[1] : "";

@@ -20,7 +20,13 @@ const today = () =>
     new Date(),
   );
 
-export function Rewards({ adminKey }: { adminKey: string }) {
+export function Rewards({
+  adminKey,
+  onGuest
+}: {
+  adminKey: string;
+  onGuest?: (phone: string) => void;
+}) {
   const [rule, setRule] = useState<Rule>();
   type Eligible = {
     name: string;
@@ -175,7 +181,7 @@ export function Rewards({ adminKey }: { adminKey: string }) {
                           disabled={busy}
                           onClick={() => {
                             setAccount(undefined);
-                            setPhone(g.phone);
+                            setPhone(g.phone); onGuest?.(g.phone);
                             void act(() => lookup(g.phone));
                           }}
                         >
@@ -208,6 +214,7 @@ export function Rewards({ adminKey }: { adminKey: string }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          onGuest?.(phone);
           void act(lookup);
         }}
       >
@@ -219,12 +226,29 @@ export function Rewards({ adminKey }: { adminKey: string }) {
             value={phone}
             disabled={busy || initializing}
             onChange={(e) => {
-              setPhone(e.target.value);
+              setPhone(e.target.value); onGuest?.("");
               setAccount(undefined);
             }}
           />
         </label>
-        <button disabled={busy || initializing}>Find guest</button>
+        <button disabled={busy || initializing}>
+          Find guest
+        </button>
+
+        {phone && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setPhone("");
+              setAccount(undefined);
+              setMessage("");
+              onGuest?.("");
+            }}
+          >
+            Clear guest
+          </button>
+        )}
       </form>
       {account && (
         <>
