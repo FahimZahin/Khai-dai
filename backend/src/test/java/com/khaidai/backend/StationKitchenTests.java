@@ -248,7 +248,47 @@ class StationKitchenTests {
         );
 
         manager.markCashPaymentAsPaid(number,"station-test");
-        manager.updateOrderStatus(number,"SERVED","station-test");
+        assertNull(customer.getOrder(number).pickupCode());
+
+        assertTrue(
+            order.pickupCode().matches("[A-F0-9]{10}")
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> manager.updateOrderStatus(
+                number,
+                "SERVED",
+                "station-test",
+                "invalid"
+            )
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> manager.updateOrderStatus(
+                number,
+                "SERVED",
+                "station-test"
+            )
+        );
+
+        manager.updateOrderStatus(
+            number,
+            "SERVED",
+            "station-test",
+            order.pickupCode()
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> manager.updateOrderStatus(
+                number,
+                "SERVED",
+                "station-test",
+                order.pickupCode()
+            )
+        );
 
         em.flush();
         em.clear();

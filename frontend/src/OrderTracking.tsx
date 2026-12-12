@@ -1,3 +1,5 @@
+import {QRCodeSVG} from "qrcode.react";
+import "./PickupSlip.css";
 import ServingProgress from "./ServingProgress";
 
 import { useEffect, useState } from "react";
@@ -192,6 +194,28 @@ export default function OrderTracking({
 
   const isTerminal = isRejected || isCancelled || isServed;
 
+  let code = "";
+
+  try {
+    code = sessionStorage.getItem(
+      "pickup." + orderNumber
+    ) || "";
+  } catch {
+    // Storage may be unavailable.
+  }
+
+  useEffect(() => {
+    if (pickup && isTerminal) {
+      try {
+        sessionStorage.removeItem(
+          "pickup." + orderNumber
+        );
+      } catch {
+        // Ignore unavailable storage.
+      }
+    }
+  }, [pickup,isTerminal,orderNumber]);
+
   const currentStep = TRACKING_STEPS.findIndex(
     (step) => step.status === status
   );
@@ -259,6 +283,82 @@ export default function OrderTracking({
       {order && (
 
         <>
+
+          {pickup && !isRejected && !isCancelled && (
+            <aside className="kd-slip">
+
+              <strong>Khai-Dai / Takeaway</strong>
+
+              <p>{orderNumber}</p>
+
+              <p>
+                {new Date(order.createdAt).toLocaleString()}
+              </p>
+
+              {!isServed && (
+                code ? (
+                  <>
+                    <QRCodeSVG
+                      value={code}
+                      size={130}
+                      marginSize={4}
+                    />
+
+                    <b>{code}</b>
+
+                    <p>
+                      Save this code.
+                      Show it only at pickup.
+                    </p>
+                  </>
+                ) : (
+                  <p>
+                    Use the original checkout tab
+                    or your saved pickup slip.
+                  </p>
+                )
+              )}
+
+              {order.items?.map((i,n) => (
+                <div key={n}>
+                  <span>
+                    {i.quantity} x {i.foodName}
+                  </span>
+
+                  <span>
+                    {formatMoney(i.lineTotal)}
+                  </span>
+                </div>
+              ))}
+
+              <div>
+                <strong>Total</strong>
+
+                <strong>
+                  {formatMoney(order.totalAmount)}
+                </strong>
+              </div>
+
+              <p role="status">
+                {isServed
+                  ? "Collected and paid"
+                  : status === "READY"
+                    ? "Ready for collection"
+                    : "Order slip - payment not confirmed here"}
+              </p>
+
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => window.print()}
+              >
+                {isServed
+                  ? "Print receipt"
+                  : "Print pickup slip"}
+              </button>
+
+            </aside>
+          )}
 
           <div className="order-tracking-details">
 

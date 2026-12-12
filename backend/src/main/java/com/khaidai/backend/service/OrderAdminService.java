@@ -69,9 +69,18 @@ public class OrderAdminService {
 
     @Transactional
     public AdminOrderResponse updateOrderStatus(
+            String number,
+            String status,
+            String key
+    ) {
+        return updateOrderStatus(number,status,key,null);
+    }
+
+    @Transactional
+    public AdminOrderResponse updateOrderStatus(
             String orderNumber,
             String requestedStatus,
-            String adminKey
+            String adminKey, String pickupCode
     ) {
 
         validateAdminKey(adminKey);
@@ -109,6 +118,13 @@ public class OrderAdminService {
                 throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Collect payment first."
+                );
+            }
+
+            if (!order.matchesPickup(pickupCode)) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Incorrect pickup code."
                 );
             }
 

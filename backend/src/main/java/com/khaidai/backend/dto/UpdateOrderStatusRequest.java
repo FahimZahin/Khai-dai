@@ -2,6 +2,6 @@
 package com.khaidai.backend.dto;
 
 public record UpdateOrderStatusRequest(
-        String status
+        String status, String pickupCode
 ) {
 }

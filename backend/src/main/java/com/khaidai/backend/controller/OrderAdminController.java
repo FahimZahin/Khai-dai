@@ -55,7 +55,7 @@ public class OrderAdminController {
         return orderAdminService.updateOrderStatus(
                 orderNumber,
                 request == null ? null : request.status(),
-                adminKey
+                adminKey, request == null ? null : request.pickupCode()
         );
     }
 

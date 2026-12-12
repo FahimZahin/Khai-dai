@@ -670,6 +670,19 @@ if (
 const confirmedOrderNumber = createdOrder.orderNumber.trim();
 orderNumber = confirmedOrderNumber;
 
+if (takeaway && orderData.pickupCode) {
+  try {
+    sessionStorage.setItem(
+      "pickup." + orderNumber,
+      orderData.pickupCode
+    );
+  } catch {
+    window.alert(
+      "Save this pickup code now: " + orderData.pickupCode
+    );
+  }
+}
+
       if (paymentMethod === "SSLCOMMERZ") {
         setPendingPaymentOrderNumber(orderNumber);
       }

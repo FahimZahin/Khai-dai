@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record OrderResponse(
+        String pickupCode,
         Long id,
         String orderNumber,
         Integer tableNumber,

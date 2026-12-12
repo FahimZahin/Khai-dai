@@ -1,0 +1,62 @@
+.kd-slip {
+  text-align: center;
+  padding: 18px;
+  margin: 16px auto;
+  background: white;
+  color: #214734;
+  border: 1px dashed #9bab96;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+
+.kd-slip b {
+  display: block;
+  font: 700 22px monospace;
+  letter-spacing: 3px;
+}
+
+.kd-slip p {
+  margin: 10px 0;
+}
+
+.kd-slip > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid #ddd;
+}
+
+@media print {
+  body:has(.kd-slip) *:not(
+    :has(.kd-slip),
+    .kd-slip,
+    .kd-slip *
+  ) {
+    display: none !important;
+  }
+
+  body:has(.kd-slip),
+  body *:has(.kd-slip) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .kd-slip {
+    width: 70mm;
+    color: black;
+    border: 0;
+    padding: 0;
+    font: 12px monospace;
+  }
+
+  .kd-slip button {
+    display: none !important;
+  }
+}

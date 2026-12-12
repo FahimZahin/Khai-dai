@@ -12,6 +12,48 @@ import java.util.List;
 @Table(name = "restaurant_orders")
 public class RestaurantOrder {
 
+    private String pickupDigest;
+
+    public String issuePickup() {
+        byte[] bytes = new byte[5];
+
+        new java.security.SecureRandom().nextBytes(bytes);
+
+        String code = java.util.HexFormat.of()
+                .withUpperCase()
+                .formatHex(bytes);
+
+        pickupDigest = digest(code);
+
+        return code;
+    }
+
+    private static String digest(String code) {
+        try {
+            return java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(
+                        code.getBytes(
+                            java.nio.charset.StandardCharsets.UTF_8
+                        )
+                    )
+            );
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    public boolean matchesPickup(String code) {
+        return pickupDigest == null ||
+            (
+                code != null &&
+                pickupDigest.equals(
+                    digest(code.trim().toUpperCase(java.util.Locale.ROOT))
+                )
+            );
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

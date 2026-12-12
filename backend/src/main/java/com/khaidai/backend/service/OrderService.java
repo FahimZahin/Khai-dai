@@ -242,9 +242,10 @@ public class OrderService {
                         : OrderStatus.PENDING
         );
 
+        String code = takeaway ? order.issuePickup() : null;
         RestaurantOrder savedOrder = orderRepository.save(order);
 
-        return toResponse(savedOrder);
+        return toResponse(savedOrder, code);
     }
 
     // ==========================================
@@ -369,14 +370,14 @@ public class OrderService {
                         "Order not found."
                 ));
 
-        return toResponse(order);
+        return toResponse(order, null);
     }
 
     // ==========================================
     // CONVERT ENTITY TO RESPONSE
     // ==========================================
 
-    private OrderResponse toResponse(RestaurantOrder order) {
+    private OrderResponse toResponse(RestaurantOrder order, String code) {
 
         List<OrderResponse.ItemResponse> itemResponses =
                 order.getItems().stream()
@@ -412,7 +413,7 @@ public class OrderService {
 
                         .toList();
 
-        return new OrderResponse(
+        return new OrderResponse(code,
 
                 order.getId(),
 

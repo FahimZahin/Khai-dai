@@ -430,6 +430,24 @@ const enableNotifications = async () => {
     orderNumber: string,
     status: OrderStatus
   ) => {
+    let pickupCode: string | null = null;
+
+    if (
+      status === "SERVED" &&
+      orders.some(
+        o => o.orderNumber === orderNumber &&
+             o.tableNumber === null
+      )
+    ) {
+      pickupCode = window.prompt(
+        "Enter or scan pickup code for " +
+        orderNumber +
+        ". Leave blank only for legacy parcels."
+      );
+
+      if (pickupCode === null) return;
+    }
+
     setUpdatingOrder(orderNumber);
     setActionError(null);
     setError("");
@@ -444,7 +462,7 @@ const enableNotifications = async () => {
             "X-Admin-Key": adminKey,
           },
           body: JSON.stringify({
-            status,
+            status, pickupCode,
           }),
         }
       );
