@@ -9,7 +9,7 @@ export async function managerRequest<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const url = new URL("/api/admin/" + path, location.href);
-  url.port = "8090";
+  if (!import.meta.env.DEV || !path.startsWith("records/")) url.port = "8090";
   const response = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
     headers: {

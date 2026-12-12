@@ -13,6 +13,7 @@ it("configures a reward, looks up attendance, redeems once and shows history", a
   let rule = [];
   let spent = false;
   const fetcher = vi.fn(async (url, options) => {
+    expect(url.origin).toBe(window.location.origin);
     const body = options.body ? JSON.parse(options.body) : null;
     expect(options.headers["X-Admin-Key"]).toBe("manager");
     if (url.pathname.endsWith("/reward-rule") && body) {
