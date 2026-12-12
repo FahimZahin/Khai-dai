@@ -763,3 +763,91 @@
 .reservation-alert-banner{width:100%;margin-top:14px;padding:13px 16px;text-align:left;border:1px solid #e6c477;border-radius:9px;background:#fff7e5;color:#79520a;font-weight:600;cursor:pointer}
 .reservation-overview-error{padding:10px;color:#a22;font-size:13px}
 @media(max-width:650px){.reservation-overview-heading{align-items:flex-start;flex-direction:column}.reservation-overview-grid{grid-template-columns:1fr}}
+
+/* Live Operations */
+
+.manager-header:has(~ [aria-label="Live operations queues"]) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.manager-stats[aria-label="Live operations queues"] {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  margin-bottom: 20px;
+}
+
+[aria-label="Live operations queues"] .manager-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(14px,1.4vw,22px);
+  box-shadow: 0 4px 16px #203e3007;
+}
+
+[aria-label="Live operations queues"] .manager-stat-card:last-child {
+  border-top: 3px solid #9878b3;
+}
+
+[aria-label="Live operations queues"] .manager-stat-card span {
+  margin: 0;
+  font-size: 13px;
+  color: #54665c;
+  line-height: 1.4;
+}
+
+[aria-label="Live operations queues"] .manager-stat-card strong {
+  font: 700 32px/1.1 Georgia,serif;
+}
+
+[aria-label="Live operations queues"] .manager-link-button {
+  margin-top: auto;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  white-space: normal;
+  background: #edf3ed;
+  color: #214734;
+}
+
+[aria-label="Live operations queues"] .manager-link-button:hover {
+  background: #214734;
+  color: white;
+}
+
+[aria-label="Live shift coverage"] h2 {
+  font: 700 22px Georgia,serif;
+  color: #214734;
+  margin: 0 0 10px;
+}
+
+[aria-label="Live shift coverage"] > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+[aria-label="Live operations queues"] + .ops-record article p {
+  color: #52685c;
+  font-size: 14px;
+}
+
+@media(max-width:1050px) {
+  .manager-stats[aria-label="Live operations queues"] {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+@media(max-width:560px) {
+  .manager-stats[aria-label="Live operations queues"] {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-header:has(~ [aria-label="Live operations queues"]) .manager-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}

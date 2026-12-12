@@ -162,7 +162,25 @@ class StationKitchenTests {
 
         em.flush();
 
+        assertTrue(
+            board.adminCleaning("station-test")
+                .stream()
+                .anyMatch(t ->
+                    t.number()==317 &&
+                    t.job()==null
+                )
+        );
+
         board.requestCleaning(317,"station-test");
+
+        assertTrue(
+            board.adminCleaning("station-test")
+                .stream()
+                .anyMatch(t ->
+                    t.number()==317 &&
+                    t.job()!=null
+                )
+        );
 
         dispatch.assignWaitingOrders();
 

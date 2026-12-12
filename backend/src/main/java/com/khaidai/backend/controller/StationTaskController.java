@@ -119,7 +119,14 @@ public class StationTaskController {
         java.time.Instant since
     ) {}
 
-    @GetMapping("/{role:admin|waiter}/cleaning")
+    @GetMapping("/admin/cleaning")
+    public List<Cleaning> adminCleaning(
+            @RequestHeader("X-Admin-Key") String key
+    ) {
+        return cleaning("admin",key,null);
+    }
+
+    @GetMapping("/{role:waiter}/cleaning")
     public List<Cleaning> cleaning(
             @PathVariable String role,
             @RequestHeader(
@@ -149,7 +156,7 @@ public class StationTaskController {
             left join staff_members s
                 on s.id=c.waiter_id
             where (t.active or c.job is not null)
-            and (? or c.waiter_id=?)
+            and (cast(? as boolean) or c.waiter_id=?)
             order by c.queued_at nulls last,t.table_number
             """,
             (r,n) -> new Cleaning(

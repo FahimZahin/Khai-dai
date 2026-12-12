@@ -17,7 +17,8 @@ export default function TableCleaning({
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState("");
+  const [loaded,setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [version, refresh] = useState(0);
 
@@ -52,18 +53,27 @@ export default function TableCleaning({
         });
 
         if (!response.ok) {
-          throw Error();
+          throw Error("HTTP " + response.status);
         }
 
         const list = await response.json();
 
+        if (!Array.isArray(list)) {
+          throw Error("Invalid cleaning response");
+        }
+
         if (!controller.signal.aborted) {
           setRows(list);
-          setOffline(false);
+          setLoaded(true);
+          setOffline("");
         }
-      } catch {
+      } catch (ex) {
         if (!controller.signal.aborted) {
-          setOffline(true);
+          setOffline(
+            ex instanceof Error
+              ? ex.message
+              : "Connection failed"
+          );
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -129,11 +139,26 @@ export default function TableCleaning({
 
   return (
     <section className="ops-record">
-      <h3>Table cleaning · {pending} pending</h3>
+      <h3>
+        Table cleaning{" "}
+        {offline
+          ? "(offline)"
+          : loaded
+            ? " / " + pending + " pending"
+            : "(loading)"}
+      </h3>
 
       {offline && (
         <p role="alert">
-          Cleaning queue unavailable. Retrying.
+          {offline}. {loaded && "Showing last known tables. "}
+          Retrying in 5 seconds.{" "}
+
+          <button
+            type="button"
+            onClick={() => refresh(v => v + 1)}
+          >
+            Retry now
+          </button>
         </p>
       )}
 
@@ -178,7 +203,7 @@ export default function TableCleaning({
 
             <button
               type="button"
-              disabled={busy || offline}
+              disabled={busy || !!offline}
               onClick={() => void change(r)}
             >
               {r.job ? "Mark ready" : "Request cleaning"}
