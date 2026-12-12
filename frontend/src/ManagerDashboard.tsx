@@ -36,6 +36,11 @@ type OrderStatus =
   | "CANCELLED";
 
 type ManagerOrder = {
+  parcelName?: string;
+  parcelPhone?: string;
+  packingFee?: number;
+  pickupAt?: string;
+  readySince?: string;
   assignedChefId?: number | null;
   id: number;
   orderNumber: string;
@@ -439,7 +444,85 @@ const enableNotifications = async () => {
              o.tableNumber === null
       )
     ) {
-      pickupCode = window.prompt(
+      if (
+        "BarcodeDetector" in window &&
+        window.isSecureContext &&
+        confirm(
+          "Scan QR using camera? Cancel for keyboard."
+        )
+      ) {
+
+        const video = document.createElement("video");
+        const box = document.createElement("dialog");
+        const stop = document.createElement("button");
+
+        stop.textContent = "Cancel scan";
+        stop.onclick = () => box.close();
+
+        video.style.width = "min(75vw,400px)";
+        video.playsInline = true;
+
+        box.append(video,stop);
+        document.body.append(box);
+
+        let stream:MediaStream | undefined;
+
+        try {
+
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: {
+                ideal: "environment"
+              }
+            }
+          });
+
+          video.srcObject = stream;
+
+          box.showModal();
+
+          await video.play();
+
+          const detector =
+            new (window as any).BarcodeDetector({
+              formats:["qr_code"]
+            });
+
+          const end = Date.now() + 30000;
+
+          while (box.open && Date.now() < end) {
+
+            const result = await detector.detect(video);
+
+            if (!box.open) return;
+
+            if (
+              /^[A-F0-9]{10}$/i.test(
+                result[0]?.rawValue || ""
+              )
+            ) {
+              pickupCode = result[0].rawValue;
+              break;
+            }
+
+            await new Promise(
+              resolve => setTimeout(resolve,180)
+            );
+          }
+
+          if (!box.open) return;
+
+        } catch {
+          alert(
+            "Camera unavailable. Enter the code manually."
+          );
+        } finally {
+          stream?.getTracks().forEach(t => t.stop());
+          box.remove();
+        }
+      }
+
+      if (!pickupCode) pickupCode = window.prompt(
         "Enter or scan pickup code for " +
         orderNumber +
         ". Leave blank only for legacy parcels."
@@ -605,6 +688,18 @@ const enableNotifications = async () => {
   // ==========================================
   // FILTER ORDERS
   // ==========================================
+
+  const sales = orders.filter(
+    o =>
+      o.tableNumber === null &&
+      o.status === "SERVED" &&
+      o.paymentStatus === "PAID"
+  );
+
+  const late = (o:ManagerOrder) =>
+    o.status === "READY" &&
+    !!o.readySince &&
+    ageMinutes(o.readySince) >= 15;
 
   const [parcelQuery,setParcelQuery] = useState("");
   const [paidOnly,setPaidOnly] = useState(false);
@@ -985,6 +1080,44 @@ const enableNotifications = async () => {
 
         <section
           className="kd-counter"
+          aria-label="Pickup performance"
+        >
+
+          <div>
+            <strong>
+              {sales.length} collected
+            </strong>
+            Paid takeaway orders in loaded history
+          </div>
+
+          <div>
+            <strong>
+              BDT {
+                sales.reduce(
+                  (s,o) => s + Number(o.totalAmount),
+                  0
+                ).toFixed(2)
+              }
+            </strong>
+
+            Includes BDT {
+              sales.reduce(
+                (s,o) => s + (o.packingFee || 0),
+                0
+              )
+            } packing
+          </div>
+
+          <div role="status">
+            <strong>
+              {parcels.filter(late).length} overdue
+            </strong>
+            Ready for 15+ minutes
+          </div>
+
+        </section>
+
+        <section className="kd-counter"
           aria-label="Takeaway queue"
         >
           <div>
@@ -1138,6 +1271,30 @@ const enableNotifications = async () => {
 
                       <span className="manager-order-date">
                         {formatDate(order.createdAt)}
+
+                        {order.pickupAt && (
+                          <span className="kd-age">
+
+                            {order.parcelName}
+                            {" / "}
+                            {order.parcelPhone}
+
+                            <br />
+
+                            Pickup: {formatDate(order.pickupAt)}
+
+                            {" / "}
+
+                            Packing BDT {order.packingFee}
+
+                            {late(order) && (
+                              <b role="alert">
+                                {" / OVERDUE"}
+                              </b>
+                            )}
+
+                          </span>
+                        )}
 
                         {counter && (
                           <span className="kd-age">

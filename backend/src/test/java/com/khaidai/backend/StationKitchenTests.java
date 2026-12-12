@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties={"khaidai.admin.api-key=station-test","sslcommerz.store-id=test","sslcommerz.store-password=test"})
+@SpringBootTest(properties={"KHAIDAI_PACKING_FEE=0","khaidai.admin.api-key=station-test","sslcommerz.store-id=test","sslcommerz.store-password=test"})
 @Transactional
 class StationKitchenTests {
     @Autowired com.khaidai.backend.controller.StationTaskController board;
@@ -231,7 +231,7 @@ class StationKitchenTests {
 
         var order = customer.createOrder(
             new com.khaidai.backend.dto.CreateOrderRequest(
-                true,null,null,null,"Pack separately",PaymentMethod.CASH,items
+                new com.khaidai.backend.dto.CreateOrderRequest.Pickup("Test","01700000000",null,0),true,null,null,null,"Pack separately",PaymentMethod.CASH,items
             )
         );
 
@@ -241,6 +241,22 @@ class StationKitchenTests {
         String number = order.orderNumber();
 
         manager.updateOrderStatus(number,"ACCEPTED","station-test");
+
+        em.find(RestaurantOrder.class,order.id())
+            .plan(Instant.now().plusSeconds(600));
+
+        em.flush();
+        dispatch.assignWaitingOrders();
+        em.clear();
+
+        assertTrue(
+            tasks.board("manager",0)
+                .stream()
+                .noneMatch(x -> x.orderNumber().equals(number))
+        );
+
+        em.find(RestaurantOrder.class,order.id())
+            .plan(Instant.now().minusSeconds(1));
         em.flush();
 
         dispatch.assignWaitingOrders();
@@ -331,17 +347,37 @@ class StationKitchenTests {
 
         var order = customer.createOrder(
             new com.khaidai.backend.dto.CreateOrderRequest(
-                true,null,null,null,null,PaymentMethod.SSLCOMMERZ,items
+                new com.khaidai.backend.dto.CreateOrderRequest.Pickup("Test","01700000000",null,0),true,null,null,null,null,PaymentMethod.SSLCOMMERZ,items
             )
         );
 
         assertEquals(OrderStatus.AWAITING_PAYMENT,order.status());
 
+        assertNotNull(order.pickupAt());
+
+        var later = java.time.Instant.now().plusSeconds(7200);
+
+        var scheduled = customer.createOrder(
+            new com.khaidai.backend.dto.CreateOrderRequest(
+                new com.khaidai.backend.dto.CreateOrderRequest.Pickup("Test","01700000000",later,0),
+                true,null,null,null,null,
+                PaymentMethod.CASH,
+                items
+            )
+        );
+
+        assertTrue(
+            em.find(RestaurantOrder.class,scheduled.id()).held()
+        );
+
         assertThrows(
             org.springframework.web.server.ResponseStatusException.class,
             () -> customer.createOrder(
                 new com.khaidai.backend.dto.CreateOrderRequest(
-                    false,null,null,null,null,PaymentMethod.CASH,items
+                    new com.khaidai.backend.dto.CreateOrderRequest.Pickup("Test","01700000000",null,99),
+                    true,null,null,null,null,
+                    PaymentMethod.CASH,
+                    items
                 )
             )
         );
@@ -350,7 +386,16 @@ class StationKitchenTests {
             org.springframework.web.server.ResponseStatusException.class,
             () -> customer.createOrder(
                 new com.khaidai.backend.dto.CreateOrderRequest(
-                    true,null,"KR-test",null,null,PaymentMethod.CASH,items
+                    null,false,null,null,null,null,PaymentMethod.CASH,items
+                )
+            )
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> customer.createOrder(
+                new com.khaidai.backend.dto.CreateOrderRequest(
+                    new com.khaidai.backend.dto.CreateOrderRequest.Pickup("Test","01700000000",null,0),true,null,"KR-test",null,null,PaymentMethod.CASH,items
                 )
             )
         );

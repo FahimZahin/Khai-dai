@@ -32,6 +32,11 @@ public class OrderController {
     // CUSTOMER SUBMITS ORDER
     // ==========================================
 
+    @GetMapping("/packing")
+    public int packing() {
+        return orderService.packing();
+    }
+
     @PostMapping
     public ResponseEntity<OrderResponse> createOrder(
             @RequestBody CreateOrderRequest request

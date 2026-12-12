@@ -106,7 +106,7 @@ public class WaiterOrderService {
 
         StaffMember chef = order.getAssignedChef();
 
-        return new AdminOrderResponse(
+        return new AdminOrderResponse(null,null,null,null,
                 order.getId(),
                 order.getOrderNumber(),
                 order.tableNumber(),

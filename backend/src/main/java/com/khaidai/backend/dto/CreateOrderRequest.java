@@ -5,7 +5,7 @@ import com.khaidai.backend.entity.PaymentMethod;
 import java.util.List;
 
 public record CreateOrderRequest(
-        Boolean takeaway,
+        Pickup pickup, Boolean takeaway,
         String tableToken,
         String reservationReference,
         String reservationPhone,
@@ -13,6 +13,13 @@ public record CreateOrderRequest(
         PaymentMethod paymentMethod,
         List<ItemRequest> items
 ) {
+
+    public record Pickup(
+        String name,
+        String phone,
+        java.time.Instant at,
+        int fee
+    ) {}
 
     public record ItemRequest(
             Integer foodId,

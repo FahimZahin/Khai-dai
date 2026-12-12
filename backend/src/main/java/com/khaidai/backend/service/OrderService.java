@@ -30,6 +30,13 @@ import java.util.UUID;
 @Service
 public class OrderService {
 
+    @org.springframework.beans.factory.annotation.Value("${KHAIDAI_PACKING_FEE:0}")
+    private int fee;
+
+    public int packing() {
+        return Math.max(0,fee);
+    }
+
     private static final BigDecimal CREDIT_THRESHOLD = new BigDecimal("1500.00");
     private static final BigDecimal RESERVATION_CREDIT = new BigDecimal("200.00");
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -221,7 +228,63 @@ public class OrderService {
         order.setReservationCredit(credit);
         orderTotal = orderTotal.subtract(credit);
 
-        // Save calculated totals
+        if (takeaway) {
+            var p = request.pickup();
+
+            if (
+                p == null ||
+                p.name() == null ||
+                p.name().isBlank() ||
+                p.name().length() > 80 ||
+                p.phone() == null ||
+                !p.phone().matches("(?:[+]88)?01[3-9][0-9]{8}")
+            ) {
+                throw badRequest(
+                    "Enter your name and Bangladesh mobile number."
+                );
+            }
+
+            if (p.fee() != packing()) {
+                throw badRequest(
+                    "Packing fee changed. Refresh checkout."
+                );
+            }
+
+            var now = java.time.Instant.now();
+
+            int lead = (totalPreparationWork + 5) * 60;
+
+            if (
+                p.at() != null &&
+                (
+                    p.at().isBefore(now.plusSeconds(lead)) ||
+                    p.at().isAfter(now.plusSeconds(86400))
+                )
+            ) {
+                throw badRequest(
+                    "Choose a later pickup within 24 hours."
+                );
+            }
+
+            order.parcelName = p.name().trim();
+            order.parcelPhone = p.phone();
+
+            order.packingFee = packing();
+
+            order.pickupAt = p.at() == null
+                ? now.plusSeconds(lead)
+                : p.at();
+
+            order.plan(
+                p.at() == null
+                    ? null
+                    : p.at().minusSeconds(lead)
+            );
+
+            orderTotal = orderTotal.add(
+                BigDecimal.valueOf(packing())
+            );
+        }
 
         order.setTotalAmount(
                 orderTotal.setScale(2, RoundingMode.HALF_UP)
@@ -413,7 +476,7 @@ public class OrderService {
 
                         .toList();
 
-        return new OrderResponse(code,
+        return new OrderResponse(code,order.packingFee,order.pickupAt,
 
                 order.getId(),
 
@@ -424,7 +487,7 @@ public class OrderService {
                 order.getStatus(),
 
                 order.getTotalAmount(),
-                order.getTotalAmount().add(order.getReservationCredit()),
+                order.getTotalAmount().add(order.getReservationCredit()).subtract(BigDecimal.valueOf(order.packingFee==null?0:order.packingFee)),
                 order.getReservationCredit(),
 
                 order.getTotalPreparationWorkMinutes(),

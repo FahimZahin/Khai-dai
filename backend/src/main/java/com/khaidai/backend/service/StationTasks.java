@@ -28,7 +28,7 @@ public class StationTasks {
     public List<Ticket> board(String role, long actor) {
         Instant cutoff = Instant.now().minusSeconds(120);
         return orders.findAllByStatusInOrderByCreatedAtDesc(List.of(OrderStatus.ACCEPTED,
-            OrderStatus.PREPARING, OrderStatus.READY)).stream().flatMap(order -> order.getItems().stream()
+            OrderStatus.PREPARING, OrderStatus.READY)).stream().filter(o -> !o.held()).flatMap(order -> order.getItems().stream()
             .filter(i -> i.getStation() != null)
             .filter(i -> switch (role) {
                 case "manager" -> true;
@@ -49,6 +49,8 @@ public class StationTasks {
     public void progress(String number, long id, String role, long actor, String next) {
         RestaurantOrder order = orders.findByOrderNumberForUpdate(number)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (order.held()) throw conflict();
+
         OrderItem item = order.getItems().stream().filter(i -> i.getId() == id && i.getStation() != null)
             .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!List.of(OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY).contains(order.getStatus()))

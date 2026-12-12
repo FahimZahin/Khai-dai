@@ -21,6 +21,8 @@ type TrackedOrderItem = {
 };
 
 type TrackedOrder = {
+  pickupAt?: string;
+  packingFee?: number;
   id: number;
   orderNumber: string;
   tableNumber: number | null;
@@ -216,6 +218,52 @@ export default function OrderTracking({
     }
   }, [pickup,isTerminal,orderNumber]);
 
+  useEffect(() => {
+    if (!pickup) return;
+
+    try {
+
+      if (isTerminal) {
+        localStorage.removeItem(
+          "saved." + orderNumber
+        );
+
+        if (
+          localStorage.getItem("lastParcel") ===
+          orderNumber
+        ) {
+          localStorage.removeItem("lastParcel");
+        }
+      }
+
+      if (
+        status === "READY" &&
+        !sessionStorage.getItem("alert." + orderNumber)
+      ) {
+
+        if (
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          new Notification(
+            "Khai-Dai: your parcel is ready",
+            {tag:orderNumber}
+          );
+        }
+
+        navigator.vibrate?.([250,100,250]);
+
+        sessionStorage.setItem(
+          "alert." + orderNumber,
+          "1"
+        );
+      }
+
+    } catch {
+      // Browser notification support varies.
+    }
+  }, [pickup,status,isTerminal,orderNumber]);
+
   const currentStep = TRACKING_STEPS.findIndex(
     (step) => step.status === status
   );
@@ -286,6 +334,64 @@ export default function OrderTracking({
 
           {pickup && !isRejected && !isCancelled && (
             <aside className="kd-slip">
+
+              {order.pickupAt && (
+                <p>
+                  Pickup target: {
+                    new Date(
+                      order.pickupAt
+                    ).toLocaleString()
+                  }
+                  {" / "}
+                  Packing BDT {order.packingFee}
+                </p>
+              )}
+
+              {!isTerminal && code && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!confirm(
+                      "Save this pickup code on this private device? " +
+                      "Anyone using this browser can restore it."
+                    )) return;
+
+                    try {
+                      localStorage.setItem(
+                        "saved." + orderNumber,
+                        code
+                      );
+
+                      localStorage.setItem(
+                        "lastParcel",
+                        orderNumber
+                      );
+
+                      alert("Saved on this device");
+
+                    } catch {
+                      alert(
+                        "Storage unavailable. Print the slip instead."
+                      );
+                    }
+                  }}
+                >
+                  Save pickup on device
+                </button>
+              )}
+
+              {!isTerminal &&
+                "Notification" in window &&
+                Notification.permission === "default" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void Notification.requestPermission()
+                    }
+                  >
+                    Enable ready alert
+                  </button>
+                )}
 
               <strong>Khai-Dai / Takeaway</strong>
 

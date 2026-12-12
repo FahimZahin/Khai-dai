@@ -537,6 +537,34 @@ const [trackingOrderNumber, setTrackingOrderNumber] =
 
   );
 
+const [slot,setSlot] = useState("");
+
+const [fee,setFee] = useState<number|null>(null);
+
+useEffect(() => {
+  if (!takeaway || !isCartOpen) return;
+
+  let active = true;
+
+  setFee(null);
+
+  fetch(
+    API_BASE_URL + "/api/orders/packing",
+    {cache:"no-store"}
+  )
+    .then(res => res.ok ? res.json() : null)
+    .then(value => {
+      if (active && Number.isInteger(value)) {
+        setFee(value);
+      }
+    })
+    .catch(() => {});
+
+  return () => {
+    active = false;
+  };
+}, [takeaway,isCartOpen]);
+
 const estimatedPrepTime = cartItems.reduce(
     (longest, item) => Math.max(longest, item.food.time),
     0
@@ -546,7 +574,7 @@ const estimatedPrepTime = cartItems.reduce(
     ? "receipt:" + reservationReference.trim() : "");
 
   const requestsReservationCredit = !takeaway && reservationReference.trim().length > 0 && subtotal >= 1500;
-  const checkoutEstimate = subtotal - (requestsReservationCredit ? 200 : 0);
+  const checkoutEstimate = (takeaway ? fee??0 : 0) + subtotal - (requestsReservationCredit ? 200 : 0);
   const selectedAddOnTotal = getAddOnTotal(selectedAddons);
 
   // ==========================================
@@ -557,6 +585,39 @@ const estimatedPrepTime = cartItems.reduce(
 
  
 const submitOrder = async () => {
+
+  const phone = customerPhone.replace(/[ ()-]/g,"");
+
+  if (takeaway && !pendingPaymentOrderNumber) {
+
+    if (fee === null) {
+      return setOrderError(
+        "Packing fee unavailable. Reopen cart to retry."
+      );
+    }
+
+    if (
+      !customerName.trim() ||
+      !/^(?:[+]88)?01[3-9][0-9]{8}$/.test(phone)
+    ) {
+      return setOrderError(
+        "Enter a name and valid Bangladesh mobile number."
+      );
+    }
+
+    if (
+      slot &&
+      !(
+        Date.parse(slot) >=
+          Date.now() + (estimatedPrepTime + 5) * 60000 &&
+        Date.parse(slot) <= Date.now() + 86400000
+      )
+    ) {
+      return setOrderError(
+        "Choose a later pickup within 24 hours."
+      );
+    }
+  }
   if ((!takeaway && !checkoutTable)) {
     setOrderError(
       "Enter your checked-in reservation reference or scan the table QR code to order."
@@ -610,6 +671,17 @@ const submitOrder = async () => {
     // CREATE ORDER ONLY ONCE
     if (!orderNumber) {
       const payload = {
+        pickup: takeaway
+          ? {
+              name: customerName.trim(),
+              phone,
+              fee,
+              at: slot
+                ? new Date(slot).toISOString()
+                : null
+            }
+          : null,
+
         takeaway, tableToken: takeaway ? null : checkoutTable,
         customerNote: customerNote.trim() || null,
         reservationReference: requestsReservationCredit ? reservationReference.trim() : null,
@@ -952,6 +1024,45 @@ if (takeaway && orderData.pickupCode) {
               }}
             >
               Order takeaway
+            </button>
+
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                if (cartItems.length) {
+                  return alert(
+                    "Finish your current cart first."
+                  );
+                }
+
+                try {
+                  const n = localStorage.getItem("lastParcel");
+
+                  const c = n &&
+                    localStorage.getItem("saved." + n);
+
+                  if (!n || !c) {
+                    return alert(
+                      "No saved pickup on this device."
+                    );
+                  }
+
+                  sessionStorage.setItem(
+                    "pickup." + n,
+                    c
+                  );
+
+                  setTrackingOrderNumber(n);
+                  setPaymentResult(null);
+                  setIsCartOpen(true);
+
+                } catch {
+                  alert("Browser storage unavailable");
+                }
+              }}
+            >
+              Restore saved pickup
             </button>
 
             <div className="hero-note">
@@ -1729,8 +1840,76 @@ if (takeaway && orderData.pickupCode) {
 
               <>
 
-                <fieldset
-                  className="payment-method-field"
+                {takeaway && (
+                  <fieldset
+                    className="parcel-plan"
+                    disabled={
+                      !!pendingPaymentOrderNumber ||
+                      isSubmittingOrder
+                    }
+                  >
+
+                    <legend>Counter pickup</legend>
+
+                    {paymentMethod === "CASH" && (
+                      <>
+                        <label>
+                          Name
+                          <input
+                            maxLength={80}
+                            value={customerName}
+                            placeholder="Your full name"
+                            onChange={e =>
+                              setCustomerName(e.target.value)
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          Mobile
+                          <input
+                            type="tel"
+                            value={customerPhone}
+                            placeholder="01XXXXXXXXX"
+                            onChange={e =>
+                              setCustomerPhone(e.target.value)
+                            }
+                          />
+                        </label>
+                      </>
+                    )}
+
+                    <label>
+                      Pickup time (device time, optional)
+
+                      <input
+                        type="datetime-local"
+                        value={slot}
+                        onChange={e =>
+                          setSlot(e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <small>
+                      Leave blank for ASAP.
+                      Allow {estimatedPrepTime + 5} minutes
+                      including packing.
+                      Schedule within 24 hours.
+                    </small>
+
+                    <strong>
+                      Packing: {
+                        fee === null
+                          ? "Checking..."
+                          : "BDT " + fee
+                      }
+                    </strong>
+
+                  </fieldset>
+                )}
+
+                <fieldset className="payment-method-field"
                   disabled={isSubmittingOrder || !!pendingPaymentOrderNumber}
                 >
                   <legend>How would you like your order?</legend>

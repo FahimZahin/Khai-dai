@@ -1,3 +1,40 @@
+
+.parcel-plan {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  margin: 12px 0;
+  border: 1px solid #d6e3da;
+  border-radius: 16px;
+  background: #f6f9f4;
+  color: #214734;
+}
+
+.parcel-plan legend {
+  font: bold 20px Georgia, serif;
+}
+
+.parcel-plan input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #ccd8ce;
+  border-radius: 9px;
+  background: white;
+  font: inherit;
+}
+
+.kd-slip button {
+  border: 0;
+  border-radius: 10px;
+  background: #214734;
+  color: white;
+  padding: 12px;
+  margin: 4px;
+  cursor: pointer;
+}
+
 .kd-slip {
   text-align: center;
   padding: 18px;

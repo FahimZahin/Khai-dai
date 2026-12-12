@@ -9,6 +9,8 @@ import java.util.List;
 
 public record OrderResponse(
         String pickupCode,
+        Integer packingFee,
+        Instant pickupAt,
         Long id,
         String orderNumber,
         Integer tableNumber,

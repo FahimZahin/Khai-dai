@@ -14,6 +14,25 @@ public class RestaurantOrder {
 
     private String pickupDigest;
 
+    public String parcelName;
+    public String parcelPhone;
+
+    public Integer packingFee;
+
+    public java.time.Instant pickupAt;
+
+    @jakarta.persistence.Column(name="prep_start")
+    private java.time.Instant prepStart;
+
+    public boolean held() {
+        return prepStart != null &&
+            prepStart.isAfter(java.time.Instant.now());
+    }
+
+    public void plan(java.time.Instant start) {
+        prepStart = start;
+    }
+
     public String issuePickup() {
         byte[] bytes = new byte[5];
 

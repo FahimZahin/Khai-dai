@@ -7,6 +7,10 @@ import java.time.Instant;
 import java.util.List;
 
 public record AdminOrderResponse(
+        String parcelName,
+        String parcelPhone,
+        Integer packingFee,
+        Instant pickupAt,
         Long id,
         String orderNumber,
         Integer tableNumber,

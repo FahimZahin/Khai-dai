@@ -499,6 +499,10 @@ public class OrderAdminService {
                         .toList();
 
         return new AdminOrderResponse(
+                order.parcelName,
+                order.parcelPhone,
+                order.packingFee,
+                order.pickupAt,
                 order.getId(),
                 order.getOrderNumber(),
                 order.tableNumber(),
