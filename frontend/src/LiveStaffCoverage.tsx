@@ -81,7 +81,7 @@ export default function LiveStaffCoverage({ adminKey }: { adminKey: string }) {
                 <thead>
                   <tr>
                     {["Staff", "Station or role", "Availability", "Dish tickets",
-                      "Whole orders", "Table calls"].map(title => <th key={title}>{title}</th>)}
+                      "Whole orders", "Calls & cleaning"].map(title => <th key={title}>{title}</th>)}
                   </tr>
                 </thead>
                 <tbody>

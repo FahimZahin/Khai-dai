@@ -28,6 +28,12 @@ public class OrderDispatch {
         for (var person : staff) {
             long id = ((Number) person.get("id")).longValue();
             boolean chef = "CHEF".equals(person.get("role"));
+            if (!chef && db.queryForObject(
+                    "select count(*) from table_cleaning where waiter_id=?",
+                    Integer.class,id) > 0) {
+                continue;
+            }
+
             if (assignStationWork(id, chef, (String)person.get("kitchen_station"))) continue;
             if (chef) {
                 db.update("""
@@ -40,7 +46,7 @@ public class OrderDispatch {
                         where assigned_chef_id=? and status in ('ACCEPTED','PREPARING'))
                     """, id, id);
             } else {
-                db.update("""
+                int delivered = db.update("""
                     update restaurant_orders set delivery_waiter_id=?
                     where id=(select id from restaurant_orders
                         where status='READY' and delivery_waiter_id is null
@@ -51,6 +57,30 @@ public class OrderDispatch {
                     and not exists (select 1 from table_service_requests
                         where assigned_waiter_id=? and status='OPEN')
                     """, id, id, id);
+
+                if (delivered == 0) {
+                    db.update("""
+                        update table_cleaning
+                        set waiter_id=?
+                        where table_id=(
+                            select c.table_id
+                            from table_cleaning c
+                            where c.waiter_id is null
+                            or not exists (
+                                select 1
+                                from staff_members s
+                                join chef_sessions x on x.staff_id=s.id
+                                where s.id=c.waiter_id
+                                and s.active
+                                and s.role='WAITER'
+                                and x.expires_at>current_timestamp
+                            )
+                            order by c.queued_at,c.table_id
+                            limit 1
+                            for update skip locked
+                        )
+                        """,id);
+                }
             }
         }
     }

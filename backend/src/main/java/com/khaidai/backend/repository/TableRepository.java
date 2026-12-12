@@ -10,6 +10,25 @@ import java.util.Optional;
 public interface TableRepository
         extends JpaRepository<RestaurantTable, Long> {
 
+    @org.springframework.data.jpa.repository.Query(
+        "select count(c) from TableCleaning c where c.tableId=:id")
+    long cleaningCount(
+        @org.springframework.data.repository.query.Param("id") Long id
+    );
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query(value="""
+        insert into table_cleaning(table_id,job,queued_at)
+        select :id,:job,current_timestamp
+        where not exists (
+            select 1 from table_cleaning where table_id=:id
+        )
+        """,nativeQuery=true)
+    void queueCleaning(
+        @org.springframework.data.repository.query.Param("id") Long id,
+        @org.springframework.data.repository.query.Param("job") String job
+    );
+
     Optional<RestaurantTable> findByQrTokenAndActiveTrue(
             String qrToken
     );

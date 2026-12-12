@@ -1,3 +1,4 @@
+import TableCleaning from "./TableCleaning";
 import ShiftControl from "./ShiftControl";
 import StationBoard from "./StationBoard";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -412,6 +413,7 @@ export default function WaiterPortal() {
         </div>
       </header>
       <ShiftControl role="waiter" token={token} />
+      <TableCleaning role="waiter" credential={token} />
       <StationBoard role="waiter" credential={token} alertPickup={playNotificationSound} />
 
       <section className="waiter-welcome">

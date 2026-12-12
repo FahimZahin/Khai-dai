@@ -196,6 +196,21 @@ public class ReservationService {
             }
         }
 
+        if (next == ReservationStatus.COMPLETED &&
+                reservation.getCheckedInAt() != null) {
+
+            var table = reservation.getRestaurantTable();
+
+            tableRepository.findActiveByTableNumberForUpdate(
+                table.getTableNumber()
+            ).ifPresent(t ->
+                tableRepository.queueCleaning(
+                    t.getId(),
+                    java.util.UUID.randomUUID().toString()
+                )
+            );
+        }
+
         reservation.setStatus(next);
 
         return ReservationResponse.from(
@@ -365,6 +380,22 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Check in on the restaurant-local date of the reservation.");
         }
+        var table = tableRepository.findActiveByTableNumberForUpdate(
+            booking.getRestaurantTable().getTableNumber()
+        ).orElseThrow(() ->
+            new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Table inactive."
+            )
+        );
+
+        if (tableRepository.cleaningCount(table.getId()) > 0) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Table cleaning is pending."
+            );
+        }
+
         booking.recordCheckIn(now);
         return ReservationResponse.from(booking);
     }

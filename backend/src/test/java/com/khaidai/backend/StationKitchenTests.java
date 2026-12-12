@@ -97,6 +97,93 @@ class StationKitchenTests {
         assertEquals(OrderStatus.READY,customer.getOrder(order.getOrderNumber()).status());
     }
 
+    @Autowired ReservationService bookings;
+
+    @org.junit.jupiter.api.Test
+    void checkedInDepartureQueuesOnce() {
+
+        var table = new RestaurantTable(
+            319,"departure-"+UUID.randomUUID()
+        );
+
+        em.persist(table);
+        em.flush();
+
+        db.update("""
+            insert into reservations(
+                table_id,customer_name,customer_phone,
+                party_size,reservation_start,
+                reservation_end,duration_minutes,
+                status,created_at,updated_at,checked_in_at
+            )
+            values(
+                ?,'Guest','01700000000',2,
+                current_timestamp,current_timestamp,60,
+                'CONFIRMED',current_timestamp,
+                current_timestamp,current_timestamp
+            )
+            """,table.getId());
+
+        long id = db.queryForObject(
+            "select id from reservations where table_id=?",
+            Long.class,
+            table.getId()
+        );
+
+        var done =
+            new com.khaidai.backend.dto.ReservationRequests.UpdateStatusRequest(
+                ReservationStatus.COMPLETED
+            );
+
+        bookings.updateStatus(id,done,"station-test");
+        bookings.updateStatus(id,done,"station-test");
+
+        assertEquals(
+            1,
+            db.queryForObject(
+                "select count(*) from table_cleaning where table_id=?",
+                Integer.class,
+                table.getId()
+            )
+        );
+    }
+
+    @org.junit.jupiter.api.Test
+    void cleaningAssignmentAndReady() throws Exception {
+
+        var waiter = online(StaffRole.WAITER,null);
+        String token = session(waiter);
+
+        em.persist(
+            new RestaurantTable(
+                317,"clean-"+UUID.randomUUID()
+            )
+        );
+
+        em.flush();
+
+        board.requestCleaning(317,"station-test");
+
+        dispatch.assignWaitingOrders();
+
+        var row = board.cleaning("waiter",null,token)
+            .stream()
+            .filter(t -> t.number()==317)
+            .findFirst()
+            .orElseThrow();
+
+        board.ready("waiter",row.job(),null,token);
+
+        assertTrue(
+            board.cleaning("waiter",null,token).isEmpty()
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> board.ready("waiter",row.job(),null,token)
+        );
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void mixedStationsCanCookAndDeliverIndependently(boolean beverageSpecialistAvailable) {

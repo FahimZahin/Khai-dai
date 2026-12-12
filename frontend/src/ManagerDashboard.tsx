@@ -1,3 +1,4 @@
+import TableCleaning from "./TableCleaning";
 import OperationsPlanning from "./OperationsPlanning";
 import LiveStaffCoverage from "./LiveStaffCoverage";
 import StationAttention from "./StationAttention";
@@ -818,6 +819,7 @@ const enableNotifications = async () => {
               <button className="manager-link-button" onClick={() => setActiveView("PENDING_RESERVATIONS")}>Review pending reservations</button>
             </article>
           </section>
+          <TableCleaning role="admin" credential={adminKey} />
           <LiveStaffCoverage adminKey={adminKey} />
           <button className="manager-link-button" onClick={()=>setActiveView("STAFF")}>Manage staff coverage</button>
           <OperationsPlanning adminKey={adminKey} mode="live" openInventory={()=>setActiveView("INVENTORY")} />

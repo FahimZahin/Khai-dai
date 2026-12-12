@@ -39,7 +39,7 @@ public class StationTaskController {
               (select count(*) from restaurant_orders o where
                 (o.assigned_chef_id=s.id and o.status in ('ACCEPTED','PREPARING')) or
                 (o.delivery_waiter_id=s.id and o.status='READY')),
-              (select count(*) from table_service_requests q where q.assigned_waiter_id=s.id and q.status='OPEN'),coalesce(s.dispatch_paused,false)
+              (select count(*) from table_service_requests q where q.assigned_waiter_id=s.id and q.status='OPEN') + (select count(*) from table_cleaning c where c.waiter_id=s.id),coalesce(s.dispatch_paused,false)
             from staff_members s where s.active order by s.role,s.name,s.id
             """, (r,n) -> new StaffLoad(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
                     r.getBoolean(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getBoolean(9)));
@@ -89,6 +89,13 @@ public class StationTaskController {
             db.update("update order_items set "+lineOwner+"=null where order_id=? and "+lineOwner+"=? and task_state in "+states,order,id);
             db.update("update restaurant_orders set "+orderOwner+"=null where id=? and "+orderOwner+"=? and status in "+legacy,order,id);
         }
+        if (!chef) {
+            db.update(
+                "update table_cleaning set waiter_id=null where waiter_id=?",
+                id
+            );
+        }
+
         if (!chef) db.update("update table_service_requests set assigned_waiter_id=null, acknowledged_at=null where assigned_waiter_id=? and status='OPEN'",id);
     }
     @PatchMapping("/waiter/requests/{id}/acknowledge")
@@ -105,6 +112,151 @@ public class StationTaskController {
             @RequestHeader("Authorization") String auth, @RequestBody Change body) {
         tasks.progress(number,id,role,actor(role,auth),body.state());
     }
+    public record Cleaning(
+        int number,
+        String job,
+        String waiter,
+        java.time.Instant since
+    ) {}
+
+    @GetMapping("/{role:admin|waiter}/cleaning")
+    public List<Cleaning> cleaning(
+            @PathVariable String role,
+            @RequestHeader(
+                value="X-Admin-Key",
+                required=false
+            ) String key,
+            @RequestHeader(
+                value="Authorization",
+                required=false
+            ) String token) {
+
+        boolean admin = role.equals("admin");
+
+        if (admin) manager.validate(key);
+
+        long id = admin ? 0 : actor("waiter",token);
+
+        return db.query("""
+            select
+                t.table_number,
+                c.job,
+                s.name,
+                c.queued_at
+            from restaurant_tables t
+            left join table_cleaning c
+                on c.table_id=t.id
+            left join staff_members s
+                on s.id=c.waiter_id
+            where (t.active or c.job is not null)
+            and (? or c.waiter_id=?)
+            order by c.queued_at nulls last,t.table_number
+            """,
+            (r,n) -> new Cleaning(
+                r.getInt(1),
+                r.getString(2),
+                r.getString(3),
+                r.getTimestamp(4)==null
+                    ? null
+                    : r.getTimestamp(4).toInstant()
+            ),
+            admin,id
+        );
+    }
+
+    @PostMapping("/admin/cleaning/{number}")
+    @org.springframework.transaction.annotation.Transactional
+    public void requestCleaning(
+            @PathVariable int number,
+            @RequestHeader("X-Admin-Key") String key) {
+
+        manager.validate(key);
+
+        var ids = db.queryForList(
+            "select id from restaurant_tables where active and table_number=? for update",
+            Long.class,
+            number
+        );
+
+        if (ids.isEmpty()) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND
+            );
+        }
+
+        long id = ids.get(0);
+
+        int added = db.update("""
+            insert into table_cleaning(
+                table_id,job,queued_at
+            )
+            select ?,?,current_timestamp
+            where not exists (
+                select 1 from table_cleaning
+                where table_id=?
+            )
+            and not exists (
+                select 1 from reservations
+                where table_id=?
+                and status='CONFIRMED'
+                and checked_in_at is not null
+            )
+            and not exists (
+                select 1 from restaurant_orders
+                where table_id=?
+                and status in (
+                    'PENDING',
+                    'ACCEPTED',
+                    'PREPARING',
+                    'READY',
+                    'AWAITING_PAYMENT'
+                )
+            )
+            """,
+            id,
+            java.util.UUID.randomUUID().toString(),
+            id,id,id
+        );
+
+        if (added==0) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Table busy or already queued."
+            );
+        }
+    }
+
+    @PostMapping("/{role:admin|waiter}/cleaning/{job}/ready")
+    public void ready(
+            @PathVariable String role,
+            @PathVariable String job,
+            @RequestHeader(
+                value="X-Admin-Key",
+                required=false
+            ) String key,
+            @RequestHeader(
+                value="Authorization",
+                required=false
+            ) String token) {
+
+        boolean admin = role.equals("admin");
+
+        if (admin) manager.validate(key);
+
+        long id = admin ? 0 : actor("waiter",token);
+
+        if (db.update(
+                "delete from table_cleaning where job=? and (? or waiter_id=?)",
+                job,admin,id
+            ) != 1) {
+
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Assignment changed."
+            );
+        }
+    }
+
     private long actor(String role, String auth) {
         return ("chef".equals(role) ? chefs.authenticate(auth) : waiters.authenticate(auth)).chefId();
     }
