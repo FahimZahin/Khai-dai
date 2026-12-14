@@ -116,6 +116,150 @@ public class StationTaskController {
     public boolean paused(@PathVariable String role, @RequestHeader("Authorization") String auth) {
         return Boolean.TRUE.equals(db.queryForObject("select coalesce(dispatch_paused,false) from staff_members where id=?", Boolean.class,actor(role,auth)));
     }
+    public record Preview(
+        WeekPlanner.Rules rules,
+        WeekPlanner.Draft approved
+    ) {}
+
+    @PostMapping("/admin/roster/preview")
+    @org.springframework.transaction.annotation.Transactional
+    public WeekPlanner.Draft planWeek(
+
+        @RequestHeader("X-Admin-Key") String key,
+
+        @RequestBody Preview body
+
+    ) {
+
+        manager.validate(key);
+
+        var r=body.rules();
+
+        if(
+
+            r==null ||
+
+            r.day()==null ||
+
+            r.day().isBefore(
+                java.time.LocalDate.now(DHAKA)
+            ) ||
+
+            r.hours()<8 ||
+
+            r.hours()>168 ||
+
+            r.streak()<1 ||
+
+            r.streak()>7 ||
+
+            r.chefs()<0 ||
+
+            r.waiters()<0 ||
+
+            r.chefs()>20 ||
+
+            r.waiters()>20
+
+        ) {
+
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid limits or date"
+            );
+        }
+
+        var people=db.query(
+            "select id,name,role " +
+            "from staff_members " +
+            "where active " +
+            "and role in ('CHEF','WAITER') " +
+            "order by id for update",
+
+            (rs,n)->new WeekPlanner.Person(
+                rs.getLong(1),
+                rs.getString(2),
+                rs.getString(3)
+            )
+        );
+
+        var saved=db.query(
+            "select worker,duty_date," +
+            "from_ms,to_ms,decision " +
+            "from roster_slots " +
+            "where duty_date>=? " +
+            "and duty_date<? " +
+            "order by id for update",
+
+            (rs,n)->new WeekPlanner.Duty(
+
+                rs.getLong(1),
+
+                rs.getDate(2).toLocalDate(),
+
+                java.time.Instant
+                    .ofEpochMilli(rs.getLong(3))
+                    .atZone(DHAKA)
+                    .toLocalTime()
+                    .toSecondOfDay()/60,
+
+                java.time.Instant
+                    .ofEpochMilli(rs.getLong(4))
+                    .atZone(DHAKA)
+                    .toLocalTime()
+                    .toSecondOfDay()/60,
+
+                rs.getString(5)
+            ),
+
+            r.day().minusDays(7),
+
+            r.day().plusDays(14)
+        );
+
+        var draft=WeekPlanner.make(
+            r,
+            people,
+            saved,
+            System.currentTimeMillis()
+        );
+
+        if(body.approved()!=null) {
+
+            if(!draft.equals(body.approved())) {
+
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Preview changed"
+                );
+            }
+
+            for(var p:draft.picks()) {
+
+                schedule(
+                    key,
+
+                    new Plan(
+
+                        p.person().id(),
+
+                        p.day().toString(),
+
+                        java.time.LocalTime
+                            .of(p.hour(),0)
+                            .toString(),
+
+                        java.time.LocalTime
+                            .of(p.hour()+8,0)
+                            .toString()
+                    )
+                );
+            }
+        }
+
+        return draft;
+    }
+
     public record Slot(
         long id,
         long worker,

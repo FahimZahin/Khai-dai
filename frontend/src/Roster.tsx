@@ -1,3 +1,4 @@
+import WeekPlan from "./WeekPlan";
 import {useEffect,useState} from "react";
 
 import "./Roster.css";
@@ -269,6 +270,16 @@ export default function Roster({
         />
 
       </label>
+
+      {admin&&day&&(
+        <WeekPlan
+          key={day}
+          day={day}
+          url={url}
+          secret={secret}
+          done={()=>reload(v=>v+1)}
+        />
+      )}
 
       {admin&&day&&(
 
