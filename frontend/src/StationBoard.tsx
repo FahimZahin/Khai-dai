@@ -1,3 +1,4 @@
+import OrderProgress from "./OrderProgress";
 import {DishClock,ChefPace,due,type Timing} from "./DishClock";
 import "./StationBoard.css";
 import PrepSummary from "./PrepSummary";
@@ -169,6 +170,10 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
   }
   return <section className="analytics-panel kd-stations" aria-label="Station tickets">
     <h2>{role==="waiter" ? "Dish pickups" : "Station tickets"}</h2>
+    {role==="admin" && loaded && !error && (
+      <OrderProgress tickets={tickets} now={now}/>
+    )}
+
     {role==="admin" && (
       <ChefPace url={url} credential={credential}/>
     )}

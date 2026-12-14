@@ -1,0 +1,81 @@
+.kd-progress {
+  grid-column: 1 / -1;
+  min-width: 0;
+  background: #f7f7f2;
+  border: 1px solid #e3e6dc;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.kd-progress header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.kd-progress > div {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.kd-progress details {
+  --tone: #875416;
+  background: white;
+  border: 1px solid #e2e6df;
+  border-left: 4px solid var(--tone);
+  border-radius: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+
+.kd-progress [data-stage="Ready"] {
+  --tone: #17603b;
+}
+
+.kd-progress [data-stage="Overdue"] {
+  --tone: #ab3522;
+  background: #fff6f3;
+}
+
+.kd-progress [data-stage="Cooking"] {
+  --tone: #245880;
+}
+
+.kd-progress summary {
+  color: var(--tone);
+}
+
+.kd-progress small {
+  display: block;
+  color: #536459;
+  margin-top: 6px;
+  font: 400 13px/1.5 system-ui;
+}
+
+.kd-progress progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 10px 0;
+  accent-color: var(--tone);
+}
+
+.kd-progress p {
+  border-top: 1px solid #e5e6df;
+  padding-top: 9px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.kd-progress b {
+  display: block;
+  color: var(--tone);
+  font-size: 12px;
+  margin-top: 4px;
+}
