@@ -25,6 +25,13 @@ public class OrderDispatch {
                      s.id for update of s skip locked
             """);
 
+        var chefs=staff.stream()
+            .filter(s->"CHEF".equals(s.get("role")))
+            .map(s->((Number)s.get("id")).longValue())
+            .toList();
+
+        var idle=new java.util.LinkedHashMap<Long,String>();
+
         for (var person : staff) {
             long id = ((Number) person.get("id")).longValue();
             boolean chef = "CHEF".equals(person.get("role"));
@@ -36,7 +43,7 @@ public class OrderDispatch {
 
             if (assignStationWork(id, chef, (String)person.get("kitchen_station"))) continue;
             if (chef) {
-                db.update("""
+                int assigned=db.update("""
                     update restaurant_orders set assigned_chef_id=?
                     where id=(select id from restaurant_orders
                         where status in ('ACCEPTED','PREPARING') and assigned_chef_id is null and (prep_start is null or prep_start<=current_timestamp)
@@ -45,6 +52,13 @@ public class OrderDispatch {
                     and not exists (select 1 from restaurant_orders
                         where assigned_chef_id=? and status in ('ACCEPTED','PREPARING'))
                     """, id, id);
+
+                if(assigned==0) {
+                    idle.put(
+                        id,
+                        (String)person.get("kitchen_station")
+                    );
+                }
             } else {
                 int delivered = db.update("""
                     update restaurant_orders set delivery_waiter_id=?
@@ -83,6 +97,169 @@ public class OrderDispatch {
                 }
             }
         }
+        idle.forEach((id,station)->
+            helpQueue(id,station,chefs)
+        );
+    }
+
+    private boolean helpQueue(
+        long helper,
+        String station,
+        java.util.List<Long> chefs
+    ) {
+        if (chefs.size()<2) {
+            return false;
+        }
+
+        var choices=db.query("""
+            select
+                q.order_id,
+                q.id,
+                q.task_chef
+
+            from (
+
+                select
+                    i.order_id,
+                    i.id,
+                    i.station,
+                    i.task_state,
+                    i.task_chef,
+
+                    i.preparation_time_minutes*i.quantity
+                        as effort,
+
+                    sum(
+                        i.preparation_time_minutes*i.quantity
+                    ) over(
+                        partition by i.task_chef
+                    ) as workload
+
+                from order_items i
+
+                join restaurant_orders o
+                    on o.id=i.order_id
+
+                where o.status in (
+                    'ACCEPTED',
+                    'PREPARING'
+                )
+
+                and (
+                    o.prep_start is null
+                    or o.prep_start<=current_timestamp
+                )
+
+                and i.task_state in (
+                    'QUEUED',
+                    'COOKING'
+                )
+
+                and i.station is not null
+
+            ) q
+
+            where q.task_state='QUEUED'
+
+            and q.effort>0
+
+            and q.workload>q.effort
+
+            and q.station=coalesce(?,q.station)
+
+            order by
+                q.workload desc,
+                abs(q.workload-2*q.effort),
+                q.id desc
+
+            """,
+            (r,n)->new long[]{
+                r.getLong(1),
+                r.getLong(2),
+                r.getLong(3)
+            },
+            station
+        );
+
+        for(var x:choices) {
+
+            if(
+                x[2]==helper ||
+                !chefs.contains(x[2])
+            ) {
+                continue;
+            }
+
+            var locked=db.queryForList("""
+                select id
+                from restaurant_orders
+
+                where id=?
+
+                and status in (
+                    'ACCEPTED',
+                    'PREPARING'
+                )
+
+                and (
+                    prep_start is null
+                    or prep_start<=current_timestamp
+                )
+
+                for update skip locked
+
+                """,
+                Long.class,
+                x[0]
+            );
+
+            if(locked.isEmpty()) {
+                continue;
+            }
+
+            int moved=db.update("""
+                update order_items
+
+                set task_chef=?
+
+                where id=?
+
+                and task_chef=?
+
+                and task_state='QUEUED'
+
+                and exists(
+
+                    select 1
+                    from order_items other
+
+                    where other.order_id=?
+
+                    and other.id<>?
+
+                    and other.task_chef=?
+
+                    and other.task_state in (
+                        'QUEUED',
+                        'COOKING'
+                    )
+                )
+
+                """,
+                helper,
+                x[1],
+                x[2],
+                x[0],
+                x[1],
+                x[2]
+            );
+
+            if(moved==1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Staff rows are locked above. Lock the parent before changing any of its lines,

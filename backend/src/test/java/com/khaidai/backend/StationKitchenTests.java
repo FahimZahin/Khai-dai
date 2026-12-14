@@ -178,6 +178,90 @@ class StationKitchenTests {
         assertEquals(OrderStatus.READY,customer.getOrder(order.getOrderNumber()).status());
     }
 
+    @org.junit.jupiter.api.Test
+    void balanceStationQueue() {
+
+        var lead=online(
+            StaffRole.CHEF,
+            "HOT_KITCHEN"
+        );
+
+        var table=new RestaurantTable(
+            227,
+            "balance-"+UUID.randomUUID()
+        );
+
+        em.persist(table);
+
+        var order=new RestaurantOrder(
+            "KD-"+UUID.randomUUID(),
+            table,
+            ""
+        );
+
+        for(int m:List.of(10,8,2)) {
+
+            var line=new OrderItem(
+                9100+m,
+                "Dish "+m,
+                1,
+                BigDecimal.TEN,
+                "Mild",
+                m,
+                List.of()
+            );
+
+            line.route(KitchenStation.HOT_KITCHEN);
+
+            if(m==10) {
+                line.startTask();
+            }
+
+            order.addItem(line);
+        }
+
+        order.setStatus(OrderStatus.PREPARING);
+
+        em.persist(order);
+        em.flush();
+
+        // Initially only one qualified chef.
+        dispatch.assignWaitingOrders();
+
+        // Beverage specialist cannot receive hot kitchen work.
+        online(
+            StaffRole.CHEF,
+            "BEVERAGE"
+        );
+
+        // Generalist becomes available.
+        var helper=online(
+            StaffRole.CHEF,
+            null
+        );
+
+        // Redistribute and check repeated dispatch stability.
+        dispatch.assignWaitingOrders();
+        dispatch.assignWaitingOrders();
+
+        em.clear();
+
+        for(var line:order.getItems()) {
+
+            var saved=em.find(
+                OrderItem.class,
+                line.getId()
+            );
+
+            assertEquals(
+                line.getPreparationTimeMinutes()==8
+                    ? helper.getId()
+                    : lead.getId(),
+                saved.getTaskChef()
+            );
+        }
+    }
+
     @Autowired ReservationService bookings;
 
     @org.junit.jupiter.api.Test
