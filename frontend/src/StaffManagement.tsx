@@ -1,3 +1,4 @@
+import {Attendance} from "./Attendance";
 import { useCallback, useEffect, useState } from "react";
 import "./StaffManagement.css";
 import LiveStaffCoverage from "./LiveStaffCoverage";
@@ -277,6 +278,8 @@ export default function StaffManagement({
 
       {error && <div className="staff-alert staff-alert-error">{error}</div>}
       {success && <div className="staff-alert staff-alert-success">{success}</div>}
+
+      <Attendance adminKey={adminKey}/>
 
       <LiveStaffCoverage adminKey={adminKey} />
       {!loading && !error && <ChefWorkload staff={staff} />}

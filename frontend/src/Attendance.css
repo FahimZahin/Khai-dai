@@ -1,0 +1,40 @@
+.kd-hours {
+  grid-column: 1 / -1;
+  background: #fff;
+  border: 1px solid #dce5db;
+  border-radius: 16px;
+  padding: 18px;
+  margin: 12px 0;
+  color: #214735;
+}
+
+.kd-hours strong {
+  display: block;
+  font: 700 21px Georgia, serif;
+  margin-bottom: 12px;
+}
+
+.kd-hours input,
+.kd-hours button {
+  border: 1px solid #cad9cb;
+  border-radius: 9px;
+  padding: 10px;
+  margin: 0 8px 8px 0;
+  max-width: 100%;
+}
+
+.kd-hours details {
+  border-top: 1px solid #e6ebe3;
+  padding: 12px 0;
+  line-height: 1.6;
+}
+
+.kd-hours summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.kd-hours b,
+.kd-hours [role=alert] {
+  color: #a43c21;
+}

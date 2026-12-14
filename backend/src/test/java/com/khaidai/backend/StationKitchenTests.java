@@ -262,6 +262,60 @@ class StationKitchenTests {
         }
     }
 
+    @org.junit.jupiter.api.Test
+    void shiftAttendance() throws Exception {
+
+        var person=online(StaffRole.CHEF,null);
+
+        var token=session(person);
+
+        board.punch("chef",token,"in");
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            ()->board.punch("chef",token,"in")
+        );
+
+        board.punch("chef",token,"break");
+
+        assertTrue(
+            board.paused("chef",token)
+        );
+
+        assertEquals(
+            "BREAK",
+            board.clock("chef",token).get("phase")
+        );
+
+        board.punch("chef",token,"resume");
+
+        assertFalse(
+            board.paused("chef",token)
+        );
+
+        board.punch("chef",token,"out");
+
+        assertEquals(
+            "OFF",
+            board.clock("chef",token).get("phase")
+        );
+
+        var day=java.time.LocalDate.now(
+            java.time.ZoneId.of("Asia/Dhaka")
+        ).toString();
+
+        assertEquals(
+            3L,
+            board.periods("station-test",day)
+                .stream()
+                .filter(p->
+                    p.worker()==person.getId()
+                    && p.stop()!=null
+                )
+                .count()
+        );
+    }
+
     @Autowired ReservationService bookings;
 
     @org.junit.jupiter.api.Test

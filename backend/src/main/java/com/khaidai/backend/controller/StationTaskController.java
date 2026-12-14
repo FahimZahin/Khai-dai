@@ -116,10 +116,186 @@ public class StationTaskController {
     public boolean paused(@PathVariable String role, @RequestHeader("Authorization") String auth) {
         return Boolean.TRUE.equals(db.queryForObject("select coalesce(dispatch_paused,false) from staff_members where id=?", Boolean.class,actor(role,auth)));
     }
+    public record Period(
+        long worker,
+        String name,
+        String phase,
+        long start,
+        Long stop
+    ) {}
+
+    @GetMapping("/admin/staff/periods")
+    public List<Period> periods(
+        @RequestHeader("X-Admin-Key") String key,
+        @RequestParam String day
+    ) {
+        manager.validate(key);
+
+        var midnight=java.time.LocalDate
+            .parse(day)
+            .atStartOfDay(
+                java.time.ZoneId.of("Asia/Dhaka")
+            );
+
+        return db.query("""
+            select
+                p.worker,
+                s.name,
+                p.phase,
+                p.begin_ms,
+                p.end_ms
+
+            from shift_periods p
+
+            join staff_members s
+                on s.id=p.worker
+
+            where p.begin_ms<?
+
+            and (
+                p.end_ms is null
+                or p.end_ms>?
+            )
+
+            order by p.begin_ms,p.id
+
+            """,
+            (r,n)->new Period(
+                r.getLong(1),
+                r.getString(2),
+                r.getString(3),
+                r.getLong(4),
+                r.getObject(5,Long.class)
+            ),
+            midnight.plusDays(1)
+                .toInstant()
+                .toEpochMilli(),
+
+            midnight.toInstant()
+                .toEpochMilli()
+        );
+    }
+
+    private String phase(long id) {
+
+        return db.queryForList(
+            "select phase from shift_periods " +
+            "where worker=? and end_ms is null",
+            String.class,
+            id
+        )
+        .stream()
+        .findFirst()
+        .orElse("OFF");
+    }
+
+    @GetMapping("/{role:chef|waiter}/clock")
+    public java.util.Map<String,String> clock(
+        @PathVariable String role,
+        @RequestHeader("Authorization") String auth
+    ) {
+        return java.util.Map.of(
+            "phase",
+            phase(actor(role,auth))
+        );
+    }
+
+    @PostMapping("/{role:chef|waiter}/clock/{action}")
+    @org.springframework.transaction.annotation.Transactional
+    public void punch(
+        @PathVariable String role,
+        @RequestHeader("Authorization") String auth,
+        @PathVariable String action
+    ) {
+
+        long id=actor(role,auth);
+
+        db.queryForObject(
+            "select id from staff_members where id=? for update",
+            Long.class,
+            id
+        );
+
+        String next=switch(phase(id)+":"+action) {
+
+            case "OFF:in","BREAK:resume" -> "WORK";
+
+            case "WORK:break" -> "BREAK";
+
+            case "WORK:out","BREAK:out" -> "OFF";
+
+            default -> throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Refresh shift status"
+            );
+        };
+
+        if(next.equals("WORK")) {
+
+            db.update(
+                "update staff_members " +
+                "set dispatch_paused=false where id=?",
+                id
+            );
+
+        } else {
+
+            handover(role,auth);
+        }
+
+        long now=System.currentTimeMillis();
+
+        db.update(
+            "update shift_periods set end_ms=? " +
+            "where worker=? and end_ms is null",
+            now,
+            id
+        );
+
+        if(!next.equals("OFF")) {
+
+            db.update(
+                "insert into shift_periods" +
+                "(worker,phase,begin_ms) values(?,?,?)",
+                id,
+                next,
+                now
+            );
+        }
+    }
+
     public record Availability(boolean paused) {}
     @PutMapping("/{role:chef|waiter}/availability")
+    @org.springframework.transaction.annotation.Transactional
     public void availability(@PathVariable String role, @RequestHeader("Authorization") String auth, @RequestBody Availability body) {
-        db.update("update staff_members set dispatch_paused=? where id=?",body.paused(),actor(role,auth));
+        long id=actor(role,auth);
+
+        db.queryForObject(
+            "select id from staff_members where id=? for update",
+            Long.class,
+            id
+        );
+
+        if(
+            !body.paused() &&
+            !"WORK".equals(phase(id)) &&
+            db.queryForObject(
+                "select count(*) from shift_periods where worker=?",
+                Long.class,
+                id
+            )>0
+        ) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Clock in first"
+            );
+        }
+
+        db.update(
+            "update staff_members set dispatch_paused=? where id=?",
+            body.paused(),
+            id
+        );
     }
     @PostMapping("/{role:chef|waiter}/handover")
     @org.springframework.transaction.annotation.Transactional

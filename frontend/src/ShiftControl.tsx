@@ -1,3 +1,4 @@
+import {TimeClock} from "./Attendance";
 import "./OperationsRecords.css";
 import { useEffect, useState } from "react";
 
@@ -56,6 +57,12 @@ export default function ShiftControl({
   }
   return (
     <section className="ops-record">
+      <TimeClock
+        url={endpoint.replace(/availability$/, "clock")}
+        token={token}
+        update={setPaused}
+      />
+
       <h3>Shift availability</h3>
       <p>
         {paused
