@@ -240,6 +240,13 @@ public class OrderAdminService {
 
         RestaurantOrder order = findOrder(orderNumber);
 
+        if(order.cashierCode!=null) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Use Cashier for this bill"
+            );
+        }
+
         if (order.getStatus() == OrderStatus.AWAITING_PAYMENT) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -466,7 +473,7 @@ public class OrderAdminService {
                     ? "SSLCOMMERZ"
                     : "CASH";
 
-        String paymentStatus = latest != null
+        String paymentStatus = latest == null && order.cashierCode!=null ? "AT_CASHIER" : latest != null
                 ? latest.getStatus().name()
                 : "CASH".equals(paymentMethod)
                     ? "CASH_DUE"

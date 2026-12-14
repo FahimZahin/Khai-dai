@@ -1,0 +1,70 @@
+.kd-cash {
+  color: #214735;
+  max-width: 1100px;
+  margin: auto;
+}
+
+.kd-cash fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.kd-cash article,
+.kd-cash form {
+  background: white;
+  border: 1px solid #dedfd6;
+  border-radius: 16px;
+  margin: 14px 0;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+
+.kd-cash h2 {
+  font: 700 30px Georgia, serif;
+}
+
+.kd-cash button,
+.kd-cash input {
+  padding: 11px;
+  border-radius: 9px;
+  border: 1px solid #ccd8ce;
+  margin: 6px;
+  max-width: 100%;
+}
+
+.kd-cash button {
+  background: #21523c;
+  color: white;
+  cursor: pointer;
+}
+
+.kd-cash button:disabled {
+  opacity: .45;
+}
+
+.kd-cash .kd-check,
+.kd-cash small {
+  display: block;
+  padding: 8px;
+  background: #f4f7f1;
+  margin: 8px 0;
+  border-radius: 10px;
+}
+
+.kd-cash pre {
+  white-space: pre-wrap;
+  font: 14px/1.6 monospace;
+  overflow-wrap: anywhere;
+}
+
+.kd-cash summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+
+.kd-cash [role=alert] {
+  color: #a43220;
+  padding: 12px;
+  background: #fff1ec;
+}

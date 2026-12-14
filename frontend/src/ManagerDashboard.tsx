@@ -1,3 +1,4 @@
+import Cashier from "./Cashier";
 import CounterSale from "./CounterSale";
 import {pickupQueue,ageMinutes} from "./pickupQueue";
 import "./pickupQueue.css";
@@ -155,7 +156,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
+  const [activeView, setActiveView] = useState<"CASHIER" | "ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
   const [reservations, setReservations] = useState<ReservationSummary[]>([]);
@@ -817,7 +818,7 @@ const enableNotifications = async () => {
           </span>
 
           <h1>
-            {activeView === "OPERATIONS" ? "Live Operations" : activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
+            {activeView === "CASHIER" ? "Cashier" : activeView === "OPERATIONS" ? "Live Operations" : activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
           </h1>
 
           <p>
@@ -841,6 +842,14 @@ const enableNotifications = async () => {
             className="manager-refresh-button"
           >
             {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+
+          <button
+            type="button"
+            className="manager-link-button"
+            onClick={()=>setActiveView("CASHIER")}
+          >
+            Cashier
           </button>
 
           <button type="button" className="manager-link-button" aria-pressed={activeView === "OPERATIONS"}
@@ -928,7 +937,7 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "OPERATIONS" ? (
+      {activeView === "CASHIER" ? <Cashier adminKey={adminKey}/> : activeView === "OPERATIONS" ? (
         <>
           <section className="manager-stats" aria-label="Live operations queues">
             <article className="manager-stat-card pending-stat">

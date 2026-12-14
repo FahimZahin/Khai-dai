@@ -12,6 +12,9 @@ import java.util.List;
 @Table(name = "restaurant_orders")
 public class RestaurantOrder {
 
+    @Column(name="cashier_code")
+    public String cashierCode;
+
     private String pickupDigest;
 
     public String parcelName;
