@@ -447,6 +447,9 @@ public class OrderService {
 
                         .map(item -> new OrderResponse.ItemResponse(
                                 order.getStatus() == OrderStatus.CANCELLED ? null : item.getTaskState(),
+                                "COOKING".equals(item.getTaskState())
+                                    ? item.getCookStarted()
+                                    : null,
 
                                 item.getFoodId(),
 

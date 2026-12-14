@@ -1,3 +1,4 @@
+import {GuestTime} from "./KitchenDelay";
 import {QRCodeSVG} from "qrcode.react";
 import "./PickupSlip.css";
 import ServingProgress from "./ServingProgress";
@@ -7,6 +8,7 @@ import "./OrderReceipt.css";
 
 type TrackedOrderItem = {
   kitchenState?: string | null;
+  cookStarted?: string | null;
   foodId: number;
   foodName: string;
   quantity: number;
@@ -579,6 +581,11 @@ export default function OrderTracking({
           <div className="order-tracking-items">
 
             <h3>Order summary</h3>
+            <GuestTime
+              items={order.items ?? []}
+              status={status}
+            />
+
             {!pickup && <ServingProgress items={order.items ?? []} status={status} />}
 
             {order.items?.map((item, index) => (

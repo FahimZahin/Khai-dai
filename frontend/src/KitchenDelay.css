@@ -1,0 +1,27 @@
+.kd-delay {
+  grid-column: 1 / -1;
+  background: #eff7ef;
+  color: #205438;
+  border: 1px solid #cde3d1;
+  border-radius: 14px;
+  padding: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.kd-delay.urgent {
+  background: #fff3eb;
+  color: #91361b;
+  border-color: #efc9b5;
+}
+
+.kd-delay div {
+  border-top: 1px solid #efd4c5;
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.kd-delay small {
+  display: block;
+  font: 12px/1.6 monospace;
+}

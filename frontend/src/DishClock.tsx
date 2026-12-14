@@ -159,7 +159,7 @@ export function ChefPace({
         rows.map(r => (
           <div key={r.id}>
             <strong>{r.name}</strong>
-            <span>{r.tickets} tickets</span>
+            <span>{r.tickets} tickets, {r.tickets-r.onTime} late</span>
             <span>{r.minutes.toFixed(1)} min average</span>
             <b>
               {Math.round(100 * r.onTime / r.tickets)}% on time

@@ -25,6 +25,7 @@ public record OrderResponse(
 
     public record ItemResponse(
             String kitchenState,
+            Instant cookStarted,
             Integer foodId,
             String foodName,
             Integer quantity,

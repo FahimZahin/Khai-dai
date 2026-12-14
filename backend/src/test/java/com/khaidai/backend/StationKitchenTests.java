@@ -441,6 +441,13 @@ class StationKitchenTests {
             .orElseThrow();
 
         assertNotNull(cooking.started());
+
+        assertNotNull(
+            customer.getOrder(number)
+                .items()
+                .get(0)
+                .cookStarted()
+        );
         assertTrue(cooking.minutes()>0);
 
         tasks.progress(number,ticket.id(),"chef",chef.getId(),"READY");
