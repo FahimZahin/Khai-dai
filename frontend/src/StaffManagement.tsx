@@ -1,3 +1,4 @@
+import Payroll from "./Payroll";
 import {Attendance} from "./Attendance";
 import { useCallback, useEffect, useState } from "react";
 import "./StaffManagement.css";
@@ -278,6 +279,8 @@ export default function StaffManagement({
 
       {error && <div className="staff-alert staff-alert-error">{error}</div>}
       {success && <div className="staff-alert staff-alert-success">{success}</div>}
+
+      <Payroll adminKey={adminKey}/>
 
       <Attendance adminKey={adminKey}/>
 

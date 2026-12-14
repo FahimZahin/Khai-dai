@@ -1,0 +1,68 @@
+.kd-pay {
+  grid-column: 1 / -1;
+  background: white;
+  border: 1px solid #dbe4d9;
+  border-radius: 16px;
+  padding: 20px;
+  color: #214735;
+}
+
+.kd-pay article {
+  border-left: 4px solid #277051;
+  background: #f5f7f2;
+  padding: 16px;
+  border-radius: 10px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.kd-pay h3,
+.kd-pay p {
+  margin: 12px 0;
+}
+
+.kd-pay :is(button,input,select) {
+  padding: 10px;
+  border: 1px solid #cdd7cb;
+  border-radius: 8px;
+  margin: 4px;
+  max-width: 100%;
+}
+
+.kd-pay button {
+  background: #205039;
+  color: white;
+  cursor: pointer;
+}
+
+.kd-pay button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.kd-pay [role=alert] {
+  color: #a0301b;
+}
+
+@media print {
+
+  body:has(.pay-print) * {
+    visibility: hidden;
+  }
+
+  body:has(.pay-print) .pay-print,
+  body:has(.pay-print) .pay-print * {
+    visibility: visible;
+  }
+
+  body:has(.pay-print) .pay-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 95%;
+    color: black;
+  }
+
+  .pay-print button {
+    display: none;
+  }
+}
