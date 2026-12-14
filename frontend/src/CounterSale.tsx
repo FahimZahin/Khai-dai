@@ -1,3 +1,4 @@
+import CounterReceipt from "./CounterReceipt";
 import {useState} from "react";
 import "./CounterSale.css";
 
@@ -237,52 +238,12 @@ export default function CounterSale({
 
   if (slip) {
     return (
-      <section className="walkin kd-slip">
-
-        <strong>Khai-Dai / Counter takeaway</strong>
-
-        <p>{slip.orderNumber}</p>
-
-        {lines.map((line,index) => (
-          <div key={index}>
-            {line.quantity} x {line.food.name}
-            {" / "}
-            {line.spiceLevel}
-            {" "}
-            {line.selectedAddons.map(
-              extra => extra.name
-            ).join(", ")}
-          </div>
-        ))}
-
-        <p>
-          Packing BDT {fee} included
-          {" / "}
-          Cash due BDT {slip.totalAmount}
-        </p>
-
-        <p>Pickup code</p>
-
-        <b>{slip.pickupCode}</b>
-
-        <p>
-          Accepted by kitchen queue.
-          Give this code to the customer.
-        </p>
-
-        {error && (
-          <p role="alert">{error}</p>
-        )}
-
-        <button onClick={() => window.print()}>
-          Print pickup slip
-        </button>
-
-        <button onClick={reset}>
-          Done
-        </button>
-
-      </section>
+      <CounterReceipt
+        api={api}
+        slip={slip}
+        error={error}
+        done={reset}
+      />
     );
   }
 
