@@ -44,6 +44,55 @@ public class StationTaskController {
             """, (r,n) -> new StaffLoad(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
                     r.getBoolean(5),r.getLong(6),r.getLong(7),r.getLong(8),r.getBoolean(9)));
     }
+    public record Pace(
+        long id,
+        String name,
+        long tickets,
+        double minutes,
+        long onTime
+    ) {}
+
+    @GetMapping("/admin/station-tasks/pace")
+    public List<Pace> pace(@RequestHeader("X-Admin-Key") String key) {
+        manager.validate(key);
+
+        return db.query("""
+            select
+                s.id,
+                s.name,
+                count(*),
+                avg(p.seconds_taken)/60.0,
+                sum(case when p.seconds_taken<=p.target then 1 else 0 end)
+            from (
+                select
+                    i.task_chef,
+                    i.preparation_time_minutes*60 as target,
+                    extract(epoch from i.pickup_since)
+                    -extract(epoch from i.cook_started) as seconds_taken
+                from order_items i
+                join restaurant_orders o on o.id=i.order_id
+                where i.pickup_since>=?
+                  and i.pickup_since>=i.cook_started
+                  and i.task_state in ('READY','SERVED')
+                  and o.status not in ('CANCELLED','REJECTED')
+            ) p
+            join staff_members s on s.id=p.task_chef
+            group by s.id,s.name
+            order by s.name,s.id
+            """,
+            (r,n)->new Pace(
+                r.getLong(1),
+                r.getString(2),
+                r.getLong(3),
+                r.getDouble(4),
+                r.getLong(5)
+            ),
+            java.sql.Timestamp.from(
+                java.time.Instant.now().minusSeconds(86400)
+            )
+        );
+    }
+
     public record Coverage(long id, String name, String station) {}
     public record Board(List<StationTasks.Ticket> tickets, List<Coverage> chefs) {}
     public record Change(String state) {}

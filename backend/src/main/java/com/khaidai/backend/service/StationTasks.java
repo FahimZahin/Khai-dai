@@ -22,7 +22,7 @@ public class StationTasks {
 
     public record Ticket(long id, String orderNumber, Integer tableNumber, String dish, int quantity,
         String spice, List<String> extras, String note, KitchenStation station, String state,
-        Long chef, Long waiter, Instant readySince, boolean shared) {}
+        Long chef, Long waiter, Instant started, int minutes, Instant readySince, boolean shared) {}
 
     @Transactional(readOnly = true)
     public List<Ticket> board(String role, long actor) {
@@ -40,7 +40,7 @@ public class StationTasks {
             }).map(i -> new Ticket(i.getId(), order.getOrderNumber(), order.tableNumber(),
                 i.getFoodName(), i.getQuantity(), i.getSpiceLevel(),
                 i.getSelectedAddons().stream().map(OrderItemAddon::getName).toList(), order.getCustomerNote(),
-                i.getStation(), i.getTaskState(), i.getTaskChef(), i.getTaskWaiter(), i.getPickupSince(),
+                i.getStation(), i.getTaskState(), i.getTaskChef(), i.getTaskWaiter(), i.getCookStarted(), i.getPreparationTimeMinutes(), i.getPickupSince(),
                 !order.isTakeaway() && "READY".equals(i.getTaskState()) && !i.getPickupSince().isAfter(cutoff))))
             .toList();
     }

@@ -348,7 +348,23 @@ class StationKitchenTests {
             .findFirst().orElseThrow();
 
         tasks.progress(number,ticket.id(),"chef",chef.getId(),"COOKING");
+        em.flush();
+        em.clear();
+
+        var cooking=tasks.board("manager",0).stream()
+            .filter(x->x.id()==ticket.id())
+            .findFirst()
+            .orElseThrow();
+
+        assertNotNull(cooking.started());
+        assertTrue(cooking.minutes()>0);
+
         tasks.progress(number,ticket.id(),"chef",chef.getId(),"READY");
+
+        em.flush();
+
+        assertTrue(board.pace("station-test").stream()
+            .anyMatch(x->x.id()==chef.getId() && x.onTime()==1));
 
         em.flush();
         dispatch.assignWaitingOrders();

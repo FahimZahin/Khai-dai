@@ -1,9 +1,10 @@
+import {DishClock,ChefPace,due,type Timing} from "./DishClock";
 import "./StationBoard.css";
 import PrepSummary from "./PrepSummary";
 import { pickupPriority, waitingLabel } from "./pickupPriority";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Ticket = {id:number; orderNumber:string; tableNumber:number|null; station:string; dish:string; quantity:number;
+type Ticket = Timing & {id:number; orderNumber:string; tableNumber:number|null; station:string; dish:string; quantity:number;
   extras:string[]; spice:string; note:string|null; state:string; chef:number|null; waiter:number|null; shared:boolean; readySince?:string|null};
 type Coverage = {id:number; name:string; station:string|null};
 type Props = {role:"admin"|"chef"|"waiter"; credential:string; alertPickup?:()=>void};
@@ -144,9 +145,41 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
     selectKind("");
     setFilter("");
   }
-  if (role==="waiter") shown.sort(pickupPriority);
+  const [now,tick]=useState(Date.now);
+
+  useEffect(()=>{
+    if(role==="waiter")return;
+
+    const id=window.setInterval(()=>{
+      tick(Date.now());
+    },1000);
+
+    return ()=>clearInterval(id);
+  },[role]);
+
+  const delays=tickets.filter(t=>due(t)<now).length;
+
+  const priority=(t:Ticket)=>
+    due(t)<=now+120000 ? due(t) : Infinity;
+
+  if(role==="waiter"){
+    shown.sort(pickupPriority);
+  } else {
+    shown.sort((a,b)=>priority(a)-priority(b));
+  }
   return <section className="analytics-panel kd-stations" aria-label="Station tickets">
     <h2>{role==="waiter" ? "Dish pickups" : "Station tickets"}</h2>
+    {role==="admin" && (
+      <ChefPace url={url} credential={credential}/>
+    )}
+
+    {role!=="waiter" && delays>0 && (
+      <div role="status" className="delay-count">
+        {delays} overdue across all stations /
+        {" "}{shown.filter(t=>due(t)<now).length} in this view
+      </div>
+    )}
+
     {(actionError || error) && <p role="alert">{actionError || error}</p>}
     {role==="admin" && <details><summary>Chef station coverage</summary>
       {chefs.map(c=><label key={c.id}>{c.name} <select disabled={busy} value={c.station??""}
@@ -288,6 +321,10 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
             {t.note}
           </aside>
         )}
+        {role!=="waiter" && (
+          <DishClock ticket={t} now={now}/>
+        )}
+
         <p className="st-state">{label(t.state)}{role==="admin" && t.chef ? " · "+(chefs.find(c=>c.id===t.chef)?.name??"Chef #"+t.chef) : ""}
           {t.shared ? " · open to all waiters" : ""}</p>
         {role==="waiter" && <small>{waitingLabel(t, Date.now())}</small>}

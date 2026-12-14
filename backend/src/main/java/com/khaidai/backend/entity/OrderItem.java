@@ -57,7 +57,19 @@ public class OrderItem {
     public Long getTaskWaiter() { return taskWaiter; }
     public java.time.Instant getPickupSince() { return pickupSince; }
     public void route(KitchenStation target) { station = target; taskState = "QUEUED"; }
-    public void startTask() { taskState = "COOKING"; }
+    @Column(name="cook_started")
+    private java.time.Instant cookStarted;
+
+    public java.time.Instant getCookStarted() {
+        return cookStarted;
+    }
+
+    public void startTask() {
+        if (cookStarted == null) {
+            cookStarted = java.time.Instant.now();
+        }
+        taskState = "COOKING";
+    }
     public void finishTask(java.time.Instant now) { taskState = "READY"; pickupSince = now; }
     public void collectParcel() {
         taskState = "SERVED";
