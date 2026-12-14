@@ -63,7 +63,87 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
     } catch(e) {setActionError(e instanceof Error ? e.message : "Station update failed.");}
     finally {await load(); setBusy(false);}
   }
-  const shown=tickets.filter(t=>!filter || t.station===filter);
+  const [query,search] = useState("");
+  const [stage,selectStage] = useState("");
+  const [kind,selectKind] = useState("");
+  const [focus,pin] = useState("");
+
+  const chef = role === "chef";
+
+  const q = query.trim().toLowerCase();
+
+  const table = q.match(
+    /^(?:table\s*|#)?(\d+)$/
+  );
+
+  const focused =
+    chef &&
+    focus &&
+    tickets.some(
+      ticket => ticket.orderNumber === focus
+    );
+
+  useEffect(() => {
+    if (focus && !focused) {
+      pin("");
+    }
+  },[focus,focused]);
+
+  const matches = tickets.filter(ticket => {
+
+    if (focused) {
+      return ticket.orderNumber === focus;
+    }
+
+    if (
+      filter &&
+      ticket.station !== filter
+    ) {
+      return false;
+    }
+
+    if (!chef) return true;
+
+    if (
+      kind &&
+      (
+        ticket.tableNumber == null
+          ? "pickup"
+          : "table"
+      ) !== kind
+    ) {
+      return false;
+    }
+
+    if (table) {
+      return ticket.tableNumber === Number(table[1]);
+    }
+
+    return !q || [
+      ticket.orderNumber,
+      ticket.dish,
+      ticket.spice,
+      ticket.note,
+      ...ticket.extras
+    ].some(value =>
+      value?.toLowerCase().includes(q)
+    );
+  });
+
+  const shown = matches.filter(ticket =>
+    !chef ||
+    focused ||
+    !stage ||
+    ticket.state === stage
+  );
+
+  function clearQueue() {
+    pin("");
+    search("");
+    selectStage("");
+    selectKind("");
+    setFilter("");
+  }
   if (role==="waiter") shown.sort(pickupPriority);
   return <section className="analytics-panel kd-stations" aria-label="Station tickets">
     <h2>{role==="waiter" ? "Dish pickups" : "Station tickets"}</h2>
@@ -73,9 +153,104 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
         onChange={e=>void change("/coverage/"+c.id,"PUT",{station:e.target.value||null})}>
         <option value="">All stations</option>{stations.map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>)}
     </details>}
-    <label>Station <select value={filter} onChange={e=>setFilter(e.target.value)}>
+    <label>Station <select disabled={!!focused} value={filter} onChange={e=>setFilter(e.target.value)}>
       <option value="">All stations</option>{stations.map(s=><option key={s} value={s}>{label(s)}</option>)}
     </select></label>
+    {chef && (
+      <div className="chef-tools">
+
+        {focused ? (
+          <>
+
+            <strong>
+              Focused order / {focus}
+            </strong>
+
+            <button
+              onClick={() => pin("")}
+            >
+              Back to queue
+            </button>
+
+          </>
+        ) : (
+          <>
+
+            <input
+              type="search"
+              aria-label="Search tickets"
+              placeholder="Table, KD number, dish or note"
+              value={query}
+              onChange={event =>
+                search(event.target.value)
+              }
+            />
+
+            <select
+              aria-label="Service type"
+              value={kind}
+              onChange={event =>
+                selectKind(event.target.value)
+              }
+            >
+
+              <option value="">
+                All service types
+              </option>
+
+              <option value="table">
+                Dine in
+              </option>
+
+              <option value="pickup">
+                Takeaway
+              </option>
+
+            </select>
+
+            {["","QUEUED","COOKING"].map(status => (
+
+              <button
+                key={status}
+                aria-pressed={stage === status}
+                onClick={() =>
+                  selectStage(status)
+                }
+              >
+
+                {status ? label(status) : "All"} ({
+                  matches.filter(ticket =>
+                    !status ||
+                    ticket.state === status
+                  ).length
+                })
+
+              </button>
+
+            ))}
+
+            <button onClick={clearQueue}>
+              Reset
+            </button>
+
+          </>
+        )}
+
+        <small role="status">
+
+          {shown.length} tickets / {
+            shown.reduce(
+              (sum,ticket) =>
+                sum + ticket.quantity,
+              0
+            )
+          } servings
+
+        </small>
+
+      </div>
+    )}
+
     {!error && shown.length===0 && <p>{loaded ? "No station tickets in this view." : "Loading station tickets..."}</p>}
     {role!=="waiter" && !error && <PrepSummary lines={shown} />}
     <div className="st-grid">{shown.map(t=>{
@@ -84,6 +259,15 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
       return <article key={t.id} className="st-card" data-state={t.state}>
         <header><span>{t.tableNumber == null ? "TAKEAWAY - Pack separately" : "Table "+t.tableNumber}</span><em>{label(t.station)}</em></header>
         <strong>{t.quantity} × {t.dish}</strong><small>{t.orderNumber}</small>
+
+        {chef && !focused && (
+          <button
+            className="chef-focus"
+            onClick={() => pin(t.orderNumber)}
+          >
+            Focus order
+          </button>
+        )}
         <div className="st-tags">
 
           {t.spice && (

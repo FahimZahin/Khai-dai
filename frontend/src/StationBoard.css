@@ -302,3 +302,101 @@
     min-width: 0;
   }
 }
+
+
+/* ==========================================
+   INTELLIGENT CHEF QUEUE
+   ========================================== */
+
+.chef-tools {
+  grid-column: 1 / -1;
+
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 9px;
+  padding: 14px;
+
+  background: #f5f6ef;
+  border: 1px solid #e3e7dc;
+  border-radius: 13px;
+
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chef-tools input,
+.chef-tools button,
+.chef-tools select {
+  max-width: 100%;
+  min-height: 42px;
+
+  border-radius: 9px;
+  padding: 10px 14px;
+
+  background: white;
+  color: #214734;
+
+  border: 1px solid #d6dfd5;
+
+  font: inherit;
+  font-size: 14px;
+}
+
+.chef-tools input {
+  flex: 1 1 250px;
+  min-width: 0;
+}
+
+.chef-tools button {
+  cursor: pointer;
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+.chef-tools button[aria-pressed=true] {
+  background: #214734;
+  color: white;
+}
+
+.chef-tools small {
+  margin-left: auto;
+  font-weight: 600;
+  color: #486151;
+}
+
+/* Order focus action */
+
+.st-card .chef-focus {
+  align-self: flex-start;
+
+  background: none;
+  border: 0;
+
+  padding: 7px 0;
+
+  color: #245a44;
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Mobile layout */
+
+@container (max-width:610px) {
+
+  .chef-tools input,
+  .chef-tools select {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  .chef-tools button {
+    flex: auto;
+  }
+}
