@@ -1,3 +1,4 @@
+import Roster from "./Roster";
 import {TimeClock} from "./Attendance";
 import "./OperationsRecords.css";
 import { useEffect, useState } from "react";
@@ -57,6 +58,7 @@ export default function ShiftControl({
   }
   return (
     <section className="ops-record">
+      <Roster role={role} secret={token}/>
       <TimeClock
         url={endpoint.replace(/availability$/, "clock")}
         token={token}

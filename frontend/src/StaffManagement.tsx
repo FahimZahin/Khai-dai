@@ -1,3 +1,4 @@
+import Roster from "./Roster";
 import Payroll from "./Payroll";
 import {Attendance} from "./Attendance";
 import { useCallback, useEffect, useState } from "react";
@@ -280,6 +281,7 @@ export default function StaffManagement({
       {error && <div className="staff-alert staff-alert-error">{error}</div>}
       {success && <div className="staff-alert staff-alert-success">{success}</div>}
 
+      <Roster role="admin" secret={adminKey} staff={staff}/>
       <Payroll adminKey={adminKey}/>
 
       <Attendance adminKey={adminKey}/>

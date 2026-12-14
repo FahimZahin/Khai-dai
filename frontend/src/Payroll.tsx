@@ -18,7 +18,7 @@ type Row={
     extraMs:number;
     revision:number;
     amount:number;
-    paidAt:number|null;
+    paidLeave?:number; unpaidLeave?:number; paidAt:number|null;
   };
 };
 
@@ -242,6 +242,12 @@ export default function Payroll({
                 <article
                   key={s.revision+"-"+r.id}
                 >
+          <p>
+            Leave for review /
+            {" "}{s.paidLeave??0} paid,
+            {" "}{s.unpaidLeave??0} unpaid.
+            No automatic pay adjustment.
+          </p>
 
                   <strong>
 

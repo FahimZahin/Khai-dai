@@ -116,6 +116,291 @@ public class StationTaskController {
     public boolean paused(@PathVariable String role, @RequestHeader("Authorization") String auth) {
         return Boolean.TRUE.equals(db.queryForObject("select coalesce(dispatch_paused,false) from staff_members where id=?", Boolean.class,actor(role,auth)));
     }
+    public record Slot(
+        long id,
+        long worker,
+        String name,
+        String role,
+        String day,
+        long begin,
+        long finish,
+        String decision,
+        Long arrival
+    ) {}
+
+    public record Plan(
+        long worker,
+        String day,
+        String begin,
+        String finish
+    ) {}
+
+    private static final java.time.ZoneId DHAKA =
+        java.time.ZoneId.of("Asia/Dhaka");
+
+    @GetMapping("/{role:admin|chef|waiter}/roster")
+    public List<Slot> roster(
+
+        @PathVariable String role,
+
+        @RequestHeader(
+            value="Authorization",
+            required=false
+        ) String token,
+
+        @RequestHeader(
+            value="X-Admin-Key",
+            required=false
+        ) String key,
+
+        @RequestParam String day
+
+    ) {
+
+        long who=0;
+
+        if(role.equals("admin")) {
+            manager.validate(key);
+        } else {
+            who=actor(role,token);
+        }
+
+        var d=java.time.LocalDate.parse(day);
+
+        return db.query("""
+            select
+                r.id,
+                r.worker,
+                s.name,
+                s.role,
+                r.duty_date,
+                r.from_ms,
+                r.to_ms,
+                r.decision,
+
+                (
+                    select min(p.begin_ms)
+
+                    from shift_periods p
+
+                    where p.worker=r.worker
+
+                    and p.phase='WORK'
+
+                    and p.begin_ms<r.to_ms
+
+                    and (
+                        p.end_ms is null
+                        or p.end_ms>r.from_ms
+                    )
+                )
+
+            from roster_slots r
+
+            join staff_members s
+                on s.id=r.worker
+
+            where r.duty_date>=?
+
+            and r.duty_date<?
+
+            and (
+                ?=0
+                or r.worker=?
+            )
+
+            order by r.from_ms,s.name
+
+            """,
+
+            (r,n)->new Slot(
+                r.getLong(1),
+                r.getLong(2),
+                r.getString(3),
+                r.getString(4),
+                r.getDate(5).toString(),
+                r.getLong(6),
+                r.getLong(7),
+                r.getString(8),
+                r.getObject(9,Long.class)
+            ),
+
+            d,
+            d.plusDays(7),
+            who,
+            who
+        );
+    }
+
+    @PostMapping("/admin/roster")
+    @org.springframework.transaction.annotation.Transactional
+    public void schedule(
+        @RequestHeader("X-Admin-Key") String key,
+        @RequestBody Plan p
+    ) {
+
+        manager.validate(key);
+
+        var d=java.time.LocalDate.parse(p.day());
+
+        long a=d.atTime(
+            java.time.LocalTime.parse(p.begin())
+        )
+        .atZone(DHAKA)
+        .toInstant()
+        .toEpochMilli();
+
+        long b=d.atTime(
+            java.time.LocalTime.parse(p.finish())
+        )
+        .atZone(DHAKA)
+        .toInstant()
+        .toEpochMilli();
+
+        if(
+
+            db.queryForList(
+                "select id from staff_members " +
+                "where id=? and active " +
+                "and role in ('CHEF','WAITER') " +
+                "for update",
+
+                Long.class,
+                p.worker()
+
+            ).isEmpty()
+
+            || a<=System.currentTimeMillis()
+
+            || b<=a
+
+            || db.queryForObject(
+                "select count(*) from roster_slots " +
+                "where worker=? and duty_date=?",
+
+                Long.class,
+                p.worker(),
+                d
+
+            )>0
+
+        ) {
+
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Check shift times and existing roster"
+            );
+        }
+
+        db.update(
+            "insert into roster_slots" +
+            "(worker,duty_date,from_ms,to_ms,decision) " +
+            "values(?,?,?,?,'PLANNED')",
+
+            p.worker(),
+            d,
+            a,
+            b
+        );
+    }
+
+    @PostMapping("/{role:admin|chef|waiter}/roster/{id}/{action}")
+    public void leaveAction(
+
+        @PathVariable String role,
+
+        @RequestHeader(
+            value="Authorization",
+            required=false
+        ) String token,
+
+        @RequestHeader(
+            value="X-Admin-Key",
+            required=false
+        ) String key,
+
+        @PathVariable long id,
+
+        @PathVariable String action
+
+    ) {
+
+        int changed;
+
+        long now=System.currentTimeMillis();
+
+        if(role.equals("admin")) {
+
+            manager.validate(key);
+
+            if(action.equals("REMOVE")) {
+
+                changed=db.update(
+                    "delete from roster_slots " +
+                    "where id=? and from_ms>? " +
+                    "and decision in ('PLANNED','REJECTED')",
+
+                    id,
+                    now
+                );
+
+            } else if(
+
+                List.of(
+                    "PAID",
+                    "UNPAID",
+                    "REJECTED"
+                ).contains(action)
+
+            ) {
+
+                changed=db.update(
+                    "update roster_slots " +
+                    "set decision=? " +
+                    "where id=? " +
+                    "and decision='REQUESTED' " +
+                    "and from_ms>?",
+
+                    action,
+                    id,
+                    now
+                );
+
+            } else {
+
+                changed=0;
+            }
+
+        } else {
+
+            long who=actor(role,token);
+
+            changed=action.equals("REQUEST")
+
+                ?db.update(
+                    "update roster_slots " +
+                    "set decision='REQUESTED' " +
+                    "where worker=? and id=? " +
+                    "and decision='PLANNED' " +
+                    "and from_ms>?",
+
+                    who,
+                    id,
+                    now
+                )
+
+                :0;
+        }
+
+        if(changed!=1) {
+
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Shift no longer eligible"
+            );
+        }
+    }
+
     public record Period(
         long worker,
         String name,

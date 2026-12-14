@@ -49,6 +49,12 @@ public class Payroll {
         public long revision;
 
         public Long paidAt;
+
+        @Transient
+        public int paidLeave;
+
+        @Transient
+        public int unpaidLeave;
     }
 
     public record Change(
@@ -225,6 +231,28 @@ public class Payroll {
 
             calculate(s,days.values());
         }
+
+        var leave=db.queryForObject(
+            "select " +
+            "count(case when decision='PAID' then 1 end)," +
+            "count(case when decision='UNPAID' then 1 end) " +
+            "from roster_slots " +
+            "where worker=? " +
+            "and from_ms>=? " +
+            "and from_ms<?",
+
+            (rs,n)->new int[]{
+                rs.getInt(1),
+                rs.getInt(2)
+            },
+
+            id,
+            a,
+            b
+        );
+
+        s.paidLeave=leave[0];
+        s.unpaidLeave=leave[1];
 
         String sql="CHEF".equals(role)
             ? """

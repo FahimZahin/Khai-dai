@@ -1,0 +1,41 @@
+.kd-week {
+  grid-column: 1 / -1;
+  padding: 18px;
+  background: white;
+  color: #214735;
+  border: 1px solid #dce5db;
+  border-radius: 16px;
+  margin: 12px 0;
+  min-width: 0;
+}
+
+.kd-week > div {
+  padding: 12px 0;
+  border-top: 1px solid #e1e8df;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.kd-week :is(button,input,select) {
+  max-width: 100%;
+  padding: 9px;
+  margin: 5px;
+  border: 1px solid #d3ded4;
+  border-radius: 9px;
+}
+
+.kd-week button {
+  background: #214735;
+  color: white;
+  cursor: pointer;
+}
+
+.kd-week button:disabled {
+  opacity: .55;
+}
+
+.kd-week b,
+.kd-week [role=alert] {
+  color: #9c4118;
+  font-size: 14px;
+}

@@ -316,6 +316,99 @@ class StationKitchenTests {
         );
     }
 
+    @org.junit.jupiter.api.Test
+    void rosterPrivacy() throws Exception {
+
+        var t=session(
+            online(StaffRole.CHEF,null)
+        );
+
+        var w=online(
+            StaffRole.WAITER,
+            null
+        );
+
+        var token=session(w);
+
+        String d=java.time.LocalDate.now()
+            .plusDays(3)
+            .toString();
+
+        var plan=
+            new com.khaidai.backend.controller.StationTaskController.Plan(
+                w.getId(),
+                d,
+                "09:00",
+                "17:00"
+            );
+
+        board.schedule(
+            "station-test",
+            plan
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            ()->board.schedule(
+                "station-test",
+                plan
+            )
+        );
+
+        var id=board.roster(
+            "waiter",
+            token,
+            null,
+            d
+        ).get(0).id();
+
+        assertTrue(
+            board.roster(
+                "chef",
+                t,
+                null,
+                d
+            ).isEmpty()
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            ()->board.leaveAction(
+                "chef",
+                t,
+                null,
+                id,
+                "REQUEST"
+            )
+        );
+
+        board.leaveAction(
+            "waiter",
+            token,
+            null,
+            id,
+            "REQUEST"
+        );
+
+        board.leaveAction(
+            "admin",
+            null,
+            "station-test",
+            id,
+            "PAID"
+        );
+
+        assertEquals(
+            "PAID",
+            board.roster(
+                "waiter",
+                token,
+                null,
+                d
+            ).get(0).decision()
+        );
+    }
+
     @Autowired ReservationService bookings;
 
     @org.junit.jupiter.api.Test
