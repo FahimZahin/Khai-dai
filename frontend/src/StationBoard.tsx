@@ -1,3 +1,4 @@
+import "./StationBoard.css";
 import PrepSummary from "./PrepSummary";
 import { pickupPriority, waitingLabel } from "./pickupPriority";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -64,7 +65,7 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
   }
   const shown=tickets.filter(t=>!filter || t.station===filter);
   if (role==="waiter") shown.sort(pickupPriority);
-  return <section className="analytics-panel" aria-label="Station tickets">
+  return <section className="analytics-panel kd-stations" aria-label="Station tickets">
     <h2>{role==="waiter" ? "Dish pickups" : "Station tickets"}</h2>
     {(actionError || error) && <p role="alert">{actionError || error}</p>}
     {role==="admin" && <details><summary>Chef station coverage</summary>
@@ -77,14 +78,33 @@ export default function StationBoard({role,credential,alertPickup}:Props) {
     </select></label>
     {!error && shown.length===0 && <p>{loaded ? "No station tickets in this view." : "Loading station tickets..."}</p>}
     {role!=="waiter" && !error && <PrepSummary lines={shown} />}
-    <div className="manager-stats">{shown.map(t=>{
+    <div className="st-grid">{shown.map(t=>{
       const next=role==="chef" ? ({QUEUED:"COOKING",COOKING:"READY"} as Record<string,string>)[t.state] :
         role==="waiter" && t.state==="READY" ? "SERVED" : undefined;
-      return <article key={t.id} className="manager-stat-card">
-        <span>{t.tableNumber == null ? "TAKEAWAY - Pack separately" : "Table "+t.tableNumber} · {label(t.station)}</span>
+      return <article key={t.id} className="st-card" data-state={t.state}>
+        <header><span>{t.tableNumber == null ? "TAKEAWAY - Pack separately" : "Table "+t.tableNumber}</span><em>{label(t.station)}</em></header>
         <strong>{t.quantity} × {t.dish}</strong><small>{t.orderNumber}</small>
-        <p>{[t.spice,...t.extras,t.note].filter(Boolean).join(" · ")}</p>
-        <p>{label(t.state)}{role==="admin" && t.chef ? " · "+(chefs.find(c=>c.id===t.chef)?.name??"Chef #"+t.chef) : ""}
+        <div className="st-tags">
+
+          {t.spice && (
+            <span>{t.spice}</span>
+          )}
+
+          {t.extras.map((extra,index) => (
+            <span key={index}>
+              {extra}
+            </span>
+          ))}
+
+        </div>
+
+        {t.note && (
+          <aside>
+            <b>Kitchen note</b>
+            {t.note}
+          </aside>
+        )}
+        <p className="st-state">{label(t.state)}{role==="admin" && t.chef ? " · "+(chefs.find(c=>c.id===t.chef)?.name??"Chef #"+t.chef) : ""}
           {t.shared ? " · open to all waiters" : ""}</p>
         {role==="waiter" && <small>{waitingLabel(t, Date.now())}</small>}
         {next && <button className="manager-link-button" disabled={busy} onClick={()=>void change(

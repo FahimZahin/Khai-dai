@@ -1,0 +1,304 @@
+/* ==========================================
+   KHAI-DAI STATION TICKETS
+   ========================================== */
+
+.kd-stations {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px;
+  align-items: center;
+  min-width: 0;
+  container-type: inline-size;
+  color: #203e30;
+}
+
+.kd-stations > h2 {
+  font: 700 25px Georgia, serif;
+  margin: 0;
+}
+
+/* Station selector */
+
+.kd-stations > label {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kd-stations select {
+  background: white;
+  color: #214734;
+  border: 1px solid #ccd9cd;
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+}
+
+.kd-stations > :is(details,p,.st-grid) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.kd-stations summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.kd-stations > details label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 0 0;
+}
+
+/* ==========================================
+   RESPONSIVE TICKET GRID
+   ========================================== */
+
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 16px;
+}
+
+/* ==========================================
+   TICKET CARDS
+   ========================================== */
+
+.st-card {
+  --ink: #80501c;
+  --tint: #fff1d9;
+  --edge: #df9d44;
+
+  background: white;
+  border: 1px solid #e4e7df;
+  border-top: 4px solid var(--edge);
+  border-radius: 15px;
+
+  padding: 18px;
+
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  box-shadow: 0 4px 12px #183f2d09;
+}
+
+/* Cooking */
+
+.st-card[data-state="COOKING"] {
+  --ink: #245980;
+  --tint: #e6f2fe;
+  --edge: #558bc1;
+}
+
+/* Ready */
+
+.st-card[data-state="READY"] {
+  --ink: #14633e;
+  --tint: #e1f5e9;
+  --edge: #3e996a;
+}
+
+/* Served */
+
+.st-card[data-state="SERVED"] {
+  --ink: #536172;
+  --tint: #edf1f4;
+  --edge: #93a1ae;
+}
+
+/* ==========================================
+   TICKET HEADER
+   ========================================== */
+
+.st-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  color: #466355;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.st-card em {
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 11px;
+}
+
+/* Dish name */
+
+.st-card > strong {
+  font-size: 21px;
+  line-height: 1.25;
+  margin: 14px 0 6px;
+  color: #173c2d;
+}
+
+/* Order number */
+
+.st-card > small {
+  font: 12px/1.5 Consolas, monospace;
+  color: #5a685f;
+  user-select: all;
+}
+
+/* ==========================================
+   SPICE AND ADD-ON TAGS
+   ========================================== */
+
+.st-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+
+.st-tags span {
+  font-size: 13px;
+  background: #f2f4ef;
+  padding: 5px 9px;
+  border-radius: 7px;
+}
+
+.st-tags span:first-child {
+  font-weight: 700;
+  background: #f6ebdf;
+  color: #874420;
+}
+
+/* ==========================================
+   CUSTOMER SPECIAL INSTRUCTIONS
+   ========================================== */
+
+.st-card aside {
+  padding: 10px 12px;
+  background: #fff8ec;
+  border-left: 3px solid #dc8b3a;
+  border-radius: 6px;
+
+  color: #804723;
+  font-size: 14px;
+  line-height: 1.5;
+
+  margin-bottom: 14px;
+}
+
+.st-card aside b {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* ==========================================
+   STATUS BADGES
+   ========================================== */
+
+.st-card .st-state {
+  align-self: flex-start;
+
+  margin: auto 0 0;
+  padding: 5px 10px;
+
+  background: var(--tint);
+  color: var(--ink);
+
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+
+  border-radius: 12px;
+}
+
+.st-card .st-state:before {
+  content: "";
+  display: inline-block;
+
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+  background: currentColor;
+
+  margin-right: 6px;
+}
+
+/* ==========================================
+   ACTION BUTTONS
+   ========================================== */
+
+.st-card .manager-link-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+
+  color: white;
+  background: #214734;
+
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+.st-card[data-state="COOKING"] button.manager-link-button {
+  background: #176b46;
+}
+
+.st-card .manager-link-button:hover {
+  filter: brightness(1.15);
+}
+
+.st-card button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.kd-stations :focus-visible {
+  outline: 3px solid #cd7927;
+  outline-offset: 3px;
+}
+
+/* ==========================================
+   TABLET
+   ========================================== */
+
+@container (max-width:950px) {
+
+  .st-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+/* ==========================================
+   MOBILE
+   ========================================== */
+
+@container (max-width:610px) {
+
+  .st-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kd-stations > h2 {
+    grid-column: 1 / -1;
+  }
+
+  .kd-stations > label {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .kd-stations > label select {
+    flex: 1;
+    min-width: 0;
+  }
+}
