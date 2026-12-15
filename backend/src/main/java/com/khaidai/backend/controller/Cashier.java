@@ -26,6 +26,177 @@ import org.springframework.http.HttpStatus;
 @Transactional
 public class Cashier {
 
+    @Entity(name="CashAudit")
+    @Table(name="cash_audit")
+    @org.hibernate.annotations.Immutable
+    public static class Event {
+
+        @Id
+        @GeneratedValue(
+            strategy=GenerationType.IDENTITY
+        )
+        public Long id;
+
+        public long stamp;
+        public long amount;
+        public long discount;
+
+        public String kind;
+        public String drawer;
+        public String billId;
+        public String reason;
+        public String flag;
+
+        public int tableNo;
+
+        @Column(unique=true)
+        public Long reviewOf;
+    }
+
+    void logEvent(
+        String kind,
+        String drawer,
+        Bill b,
+        long amount,
+        String reason,
+        String flag,
+        Long review
+    ){
+
+        Event e=new Event();
+
+        e.stamp=System.currentTimeMillis();
+        e.kind=kind;
+        e.drawer=drawer;
+        e.amount=amount;
+        e.reason=reason;
+        e.flag=flag;
+        e.reviewOf=review;
+
+        if(b!=null){
+
+            e.billId=b.id;
+            e.tableNo=b.tableNo;
+            e.discount=b.discount;
+        }
+
+        em.persist(e);
+    }
+
+    static boolean explained(String s){
+
+        return s!=null &&
+            !s.isBlank() &&
+            s.length()<=150 &&
+            !"Cash".equalsIgnoreCase(s.strip());
+    }
+
+    @GetMapping("/audit")
+    public Map<String,Object> audit(
+
+        @RequestHeader("X-Admin-Key")
+        String key,
+
+        @RequestParam(defaultValue="0")
+        long before,
+
+        @RequestParam(defaultValue="false")
+        boolean pending
+
+    ){
+
+        auth.validate(key);
+
+        String open=
+            " e.flag is not null "+
+            "and not exists ("+
+            "select r.id from CashAudit r "+
+            "where r.reviewOf=e.id)";
+
+        var rows=em.createQuery(
+
+            "from CashAudit e "+
+            "where (:cursor=0 or e.id<:cursor)"+
+            (pending?" and "+open:"")+
+            " order by e.id desc",
+
+            Event.class
+
+        )
+        .setParameter("cursor",before)
+        .setMaxResults(51)
+        .getResultList();
+
+        return Map.of(
+
+            "rows",
+            rows.stream().limit(50).toList(),
+
+            "more",
+            rows.size()>50,
+
+            "pending",
+            em.createQuery(
+                "select count(e) from CashAudit e where"+
+                open,
+                Long.class
+            ).getSingleResult()
+        );
+    }
+
+    public record Review(String note){}
+
+    @PostMapping("/review/{eventId}")
+    public void review(
+
+        @RequestHeader("X-Admin-Key")
+        String key,
+
+        @PathVariable
+        long eventId,
+
+        @RequestBody
+        Review input
+
+    ){
+
+        auth.validate(key);
+
+        var e=em.find(
+            Event.class,
+            eventId,
+            LockModeType.PESSIMISTIC_WRITE
+        );
+
+        ok(
+            e!=null &&
+            e.flag!=null &&
+            explained(input.note)
+        );
+
+        ok(
+            em.createQuery(
+
+                "select count(r) from CashAudit r "+
+                "where r.reviewOf=:i",
+
+                Long.class
+            )
+            .setParameter("i",eventId)
+            .getSingleResult()==0
+        );
+
+        logEvent(
+            "REVIEW",
+            e.drawer,
+            null,
+            0,
+            input.note.strip(),
+            null,
+            eventId
+        );
+    }
+
     @Entity(name="Till")
     @Table(name="cash_tills")
     public static class Till {
@@ -340,6 +511,16 @@ public class Cashier {
         t.opening=t.expected=m.amount;
 
         em.persist(t);
+
+        logEvent(
+            "OPEN",
+            t.id,
+            null,
+            t.opening,
+            null,
+            null,
+            null
+        );
     }
 
     // CLOSE AND RECONCILE DRAWER
@@ -369,6 +550,23 @@ public class Cashier {
         t.counted=m.amount;
 
         t.closed=System.currentTimeMillis();
+
+        long gap=t.counted-t.expected;
+
+        ok(
+            gap==0 ||
+            explained(m.note)
+        );
+
+        logEvent(
+            "CLOSE",
+            t.id,
+            null,
+            gap,
+            gap==0?null:m.note,
+            gap==0?null:"Drawer variance",
+            null
+        );
     }
 
     // COMBINED TABLE BILL
@@ -609,6 +807,18 @@ public class Cashier {
 
         em.persist(b);
 
+        logEvent(
+            "BILL",
+            x.till,
+            b,
+            b.due,
+            null,
+            b.discount>0 && b.discount*5>=b.food
+                ?"High discount"
+                :null,
+            null
+        );
+
         return b;
     }
 
@@ -827,5 +1037,17 @@ public class Cashier {
         t.expected+=e.amount;
 
         em.persist(e);
+
+        logEvent(
+            action.toUpperCase(Locale.ROOT),
+            t.id,
+            b,
+            e.amount,
+            b.reason,
+            action.equals("collect")
+                ?null
+                :"Reversal",
+            null
+        );
     }
 }

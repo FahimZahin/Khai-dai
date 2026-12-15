@@ -218,6 +218,28 @@ export default function Cashier({
 
       const value=paisa(raw);
 
+      let note="Cash";
+
+      if(path==="close" && value!==expected){
+
+        note=prompt(
+          "Drawer difference "+
+          money(value-expected)+
+          ". Explain why (150 characters maximum)."
+        )?.trim()??"";
+
+        if(
+          !note ||
+          note.length>150 ||
+          note.toLowerCase()==="cash"
+        ){
+
+          throw Error(
+            "Enter a specific reason for the drawer difference."
+          );
+        }
+      }
+
       if(
         path.includes("/") &&
         (
@@ -246,7 +268,7 @@ export default function Cashier({
           {
             amount:value,
             expected,
-            note:"Cash"
+            note
           }
         );
       }

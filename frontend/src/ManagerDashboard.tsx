@@ -1,3 +1,4 @@
+import Audit from "./Audit";
 import Floor from "./Floor";
 import Cashier from "./Cashier";
 import CounterSale from "./CounterSale";
@@ -157,7 +158,7 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [activeView, setActiveView] = useState<"FLOOR" | "CASHIER" | "ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
+  const [activeView, setActiveView] = useState<"AUDIT" | "FLOOR" | "CASHIER" | "ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
   const [reservations, setReservations] = useState<ReservationSummary[]>([]);
@@ -819,7 +820,7 @@ const enableNotifications = async () => {
           </span>
 
           <h1>
-            {activeView === "FLOOR" ? "Table management" : activeView === "CASHIER" ? "Cashier" : activeView === "OPERATIONS" ? "Live Operations" : activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
+            {activeView === "AUDIT" ? "Cash audit" : activeView === "FLOOR" ? "Table management" : activeView === "CASHIER" ? "Cashier" : activeView === "OPERATIONS" ? "Live Operations" : activeView === "KITCHEN" ? "Kitchen Display System" : activeView === "ANALYTICS" ? "Business Intelligence" : activeView === "INVENTORY" ? "Inventory Management" : activeView === "RECIPES" ? "Recipe Management" : activeView === "PURCHASING" ? "Supplier & Purchase Orders" : activeView === "STAFF" ? "Staff Management" : "Order Dashboard"}
           </h1>
 
           <p>
@@ -854,6 +855,7 @@ const enableNotifications = async () => {
           </button>
 
           <button type="button" className="manager-link-button" onClick={()=>setActiveView("FLOOR")}>Floor plan</button>
+          <button type="button" className="manager-link-button" onClick={()=>setActiveView("AUDIT")}>Cash audit</button>
           <button type="button" className="manager-link-button" aria-pressed={activeView === "OPERATIONS"}
             onClick={() => setActiveView("OPERATIONS")}>Live Operations</button>
 
@@ -939,7 +941,7 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "FLOOR" ? <Floor adminKey={adminKey}/> : activeView === "CASHIER" ? <Cashier adminKey={adminKey}/> : activeView === "OPERATIONS" ? (
+      {activeView === "AUDIT" ? <Audit adminKey={adminKey}/> : activeView === "FLOOR" ? <Floor adminKey={adminKey}/> : activeView === "CASHIER" ? <Cashier adminKey={adminKey}/> : activeView === "OPERATIONS" ? (
         <>
           <section className="manager-stats" aria-label="Live operations queues">
             <article className="manager-stat-card pending-stat">

@@ -20,6 +20,83 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.springframework.transaction.annotation.Transactional
 class CashierTests {
 
+    @org.junit.jupiter.api.Test
+    void auditReview(){
+
+        String d=open();
+
+        api.close(
+            key,
+            new Move(
+                d,
+                9800,
+                10000,
+                "Counted twice"
+            )
+        );
+
+        var page=api.audit(key,0,true);
+
+        assertEquals(
+            1L,
+            page.get("pending")
+        );
+
+        var event=(Cashier.Event)
+            ((List<?>)page.get("rows")).get(0);
+
+        assertEquals(
+            -200L,
+            event.amount
+        );
+
+        api.review(
+            key,
+            event.id,
+            new Review("Verified shortage")
+        );
+
+        assertEquals(
+            0L,
+            api.audit(key,0,true).get("pending")
+        );
+
+        assertEquals(
+            3,
+            ((List<?>)api.audit(
+                key,0,false
+            ).get("rows")).size()
+        );
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            ()->api.review(
+                key,
+                event.id,
+                new Review("Duplicate")
+            )
+        );
+    }
+
+    @org.junit.jupiter.api.Test
+    void requireExplanation(){
+
+        String d=open();
+
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            ()->api.close(
+                key,
+                new Move(
+                    d,
+                    9800,
+                    10000,
+                    "Cash"
+                )
+            )
+        );
+    }
+
     @jakarta.persistence.PersistenceContext
     jakarta.persistence.EntityManager em;
 

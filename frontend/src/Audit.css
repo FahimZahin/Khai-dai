@@ -1,0 +1,66 @@
+.auditDesk {
+    padding: clamp(14px, 3vw, 32px);
+    border: 1px solid #dedfd8;
+    border-radius: 18px;
+    background: white;
+    color: #204436;
+    font: 15px/1.6 system-ui;
+}
+
+.auditDesk header,
+.auditDesk article {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 0;
+}
+
+.auditDesk h2 {
+    margin-right: auto;
+}
+
+.auditDesk article {
+    border-top: 1px solid #e2e9e2;
+    overflow-wrap: anywhere;
+}
+
+.auditDesk article div {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.auditDesk article div:nth-child(2) {
+    flex-grow: 2;
+}
+
+.auditDesk small {
+    display: block;
+    color: #52665d;
+}
+
+.auditDesk button {
+    background: #214934;
+    color: white;
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.auditDesk button:hover {
+    background: #356247;
+}
+
+.auditDesk mark {
+    display: block;
+    width: fit-content;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: #fff0da;
+    color: #854012;
+}
+
+.auditDesk [role=alert] {
+    color: #ae301c;
+}
