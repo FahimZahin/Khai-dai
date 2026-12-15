@@ -11,6 +11,14 @@ public interface TableRepository
         extends JpaRepository<RestaurantTable, Long> {
 
     @org.springframework.data.jpa.repository.Query(
+        "select count(p) from WalkIn p join p.seats s where s=:id"
+    )
+    long walkCount(
+        @org.springframework.data.repository.query.Param("id")
+        Long id
+    );
+
+    @org.springframework.data.jpa.repository.Query(
         "select count(c) from TableCleaning c where c.tableId=:id")
     long cleaningCount(
         @org.springframework.data.repository.query.Param("id") Long id
@@ -44,6 +52,23 @@ public interface TableRepository
         @org.springframework.data.repository.query.Param("reference") String reference,
         @org.springframework.data.repository.query.Param("now") java.time.LocalDateTime now
     );
+
+    default Optional<RestaurantTable> resolveForService(String token) {
+
+        var t=resolveCustomerTable(token)
+            .flatMap(x->findActiveByTableNumberForUpdate(
+                x.getTableNumber()
+            ));
+
+        if(t.isPresent() && cleaningCount(t.get().getId())>0){
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "Table cleaning pending"
+            );
+        }
+
+        return t;
+    }
 
     default Optional<RestaurantTable> resolveCustomerTable(String token) {
         if (token.startsWith("receipt:")) {

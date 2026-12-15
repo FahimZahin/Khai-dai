@@ -81,7 +81,7 @@ public class OrderService {
         }
 
         table = tableRepository
-                .resolveCustomerTable(request.tableToken())
+                .resolveForService(request.tableToken())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Invalid or inactive restaurant table."

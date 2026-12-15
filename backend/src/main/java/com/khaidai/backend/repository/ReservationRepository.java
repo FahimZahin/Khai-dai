@@ -40,7 +40,7 @@ public interface ReservationRepository
     );
 
     @Query("""
-        select count(r)
+        select count(r) + (select count(p) from WalkIn p join p.seats s where s=:tableId and p.untilTime > :requestedStart)
         from Reservation r
         where r.restaurantTable.id = :tableId
           and r.status in :statuses
@@ -55,7 +55,7 @@ public interface ReservationRepository
     );
 
     @Query("""
-        select count(r)
+        select count(r) + (select count(p) from WalkIn p join p.seats s where s=:tableId and p.untilTime > :requestedStart)
         from Reservation r
         where r.restaurantTable.id = :tableId
           and r.id <> :reservationId

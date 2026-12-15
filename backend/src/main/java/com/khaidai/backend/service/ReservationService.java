@@ -396,6 +396,13 @@ public class ReservationService {
             );
         }
 
+        if (tableRepository.walkCount(table.getId()) > 0) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Walk-in still seated."
+            );
+        }
+
         booking.recordCheckIn(now);
         return ReservationResponse.from(booking);
     }

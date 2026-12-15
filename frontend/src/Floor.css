@@ -1,0 +1,104 @@
+.kdFloor {
+    background: white;
+    padding: clamp(14px, 3vw, 30px);
+    border: 1px solid #dedfd8;
+    border-radius: 18px;
+    color: #204436;
+    display: grid;
+    gap: 18px;
+    font: 15px/1.55 system-ui;
+}
+
+.kdFloor :is(form, article, header, p) {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.kdFloor form {
+    align-items: end;
+    background: #f6f5ee;
+    padding: 16px;
+    border-radius: 12px;
+}
+
+.kdFloor label,
+.kdFloor span {
+    flex: 1 1 140px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.kdFloor input,
+.kdFloor button {
+    padding: 11px 15px;
+    border: 1px solid #d5ded6;
+    border-radius: 10px;
+    font: inherit;
+}
+
+.kdFloor input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.kdFloor button {
+    background: #204936;
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.kdFloor button:disabled {
+    cursor: default;
+    opacity: .7;
+}
+
+.kdFloor article {
+    border-top: 1px solid #eee;
+    padding: 14px 0;
+}
+
+.kdFloor article button:last-child {
+    background: #f3f1ea;
+    color: #624525;
+}
+
+.kdMap {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit,minmax(min(190px,100%),1fr));
+    gap: 12px;
+}
+
+.kdMap button {
+    display: grid;
+    text-align: left;
+    align-content: start;
+    gap: 5px;
+    background: #eff8f1;
+    color: #204936;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.kdMap button:disabled {
+    background: #faf3e9;
+    color: #71461a;
+    opacity: 1;
+}
+
+.kdMap button[aria-pressed=true] {
+    outline: 3px solid #dd802a;
+}
+
+.kdFloor button:enabled:hover {
+    box-shadow: 0 0 0 2px #bfa579;
+}
+
+.kdFloor [role=alert] {
+    color: #a43122;
+}
