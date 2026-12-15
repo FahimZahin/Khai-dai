@@ -109,11 +109,11 @@ export default function Floor(
                 body:JSON.stringify({
                     op,
                     id:p?.id,
-                    revision:p?.revision,
+                    revision:p?.revision ?? 0,
                     label:f?.get("label"),
                     guests:Number(f?.get("guests")),
                     minutes:Number(f?.get("minutes")),
-                    seats:ids
+                    seats:op==="seat"?ids:[]
                 })
             });
 
@@ -126,8 +126,7 @@ export default function Floor(
 
             }else{
 
-                pick([]);
-                form?.reset();
+                if(op!=="join")pick([]);form?.reset();
             }
 
         }catch{
@@ -224,8 +223,7 @@ export default function Floor(
             </form>
 
             <p>
-                Select one or more tables for a party.
-                Leave blank for the smallest available single table.
+                Add a walk-in to the waiting list first. Select tables and press Seat here, or clear the selection for Auto-seat.
                 Allow 10 minutes for cleaning before a booking.
             </p>
 
