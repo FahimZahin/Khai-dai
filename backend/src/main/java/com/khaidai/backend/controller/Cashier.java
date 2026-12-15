@@ -31,6 +31,8 @@ public class Cashier {
     @org.hibernate.annotations.Immutable
     public static class Event {
 
+        public String operatorName;
+
         @Id
         @GeneratedValue(
             strategy=GenerationType.IDENTITY
@@ -66,6 +68,9 @@ public class Cashier {
         Event e=new Event();
 
         e.stamp=System.currentTimeMillis();
+
+        e.operatorName=
+            com.khaidai.backend.ManagerAccess.actor();
         e.kind=kind;
         e.drawer=drawer;
         e.amount=amount;
@@ -161,6 +166,17 @@ public class Cashier {
     ){
 
         auth.validate(key);
+
+        if(
+            !"owner".equals(
+                com.khaidai.backend.ManagerAccess.actor()
+            )
+        ){
+            throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Owner review required"
+            );
+        }
 
         var e=em.find(
             Event.class,

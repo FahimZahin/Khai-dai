@@ -158,6 +158,66 @@ export default function ManagerDashboard() {
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
+
+  useEffect(()=>{
+
+    if(!authenticated)return;
+
+    let last=Date.now();
+
+    const check=()=>{
+
+      if(Date.now()-last>=900000){
+        window.location.reload();
+      }
+    };
+
+    const touch=()=>{
+
+      check();
+      last=Date.now();
+    };
+
+    const timer=window.setInterval(
+      check,
+      5000
+    );
+
+    const events=[
+      "pointerdown",
+      "keydown",
+      "wheel",
+      "touchstart"
+    ];
+
+    events.forEach(e=>
+      window.addEventListener(
+        e,touch,true
+      )
+    );
+
+    document.addEventListener(
+      "visibilitychange",
+      check
+    );
+
+    return ()=>{
+
+      window.clearInterval(timer);
+
+      events.forEach(e=>
+        window.removeEventListener(
+          e,touch,true
+        )
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        check
+      );
+    };
+
+  },[authenticated]);
   const [activeView, setActiveView] = useState<"AUDIT" | "FLOOR" | "CASHIER" | "ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
@@ -770,7 +830,7 @@ const enableNotifications = async () => {
               onChange={(event) =>
                 setAdminKeyInput(event.target.value)
               }
-              placeholder="Enter your admin key"
+              placeholder="Enter owner or manager key"
               autoComplete="off"
               required
             />

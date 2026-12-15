@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import "./Audit.css";
 
 type Row={
+    operatorName?:string|null;
     id:number;
     stamp:number;
     amount:number;
@@ -132,6 +133,14 @@ export default function Audit(
                 }
             );
 
+            if(r.status===403){
+
+                warn("Only the owner can record reviews.");
+                return;
+            }
+
+
+
             if(!r.ok) throw Error();
 
             refresh();
@@ -218,6 +227,8 @@ export default function Audit(
 
                         <small>
 
+                            By {e.operatorName||"Legacy record"}
+                            {" · "}
                             {new Date(e.stamp)
                                 .toLocaleString(
                                     "en-GB",
