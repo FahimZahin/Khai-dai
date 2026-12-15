@@ -111,8 +111,8 @@ export default function Floor(
                     id:p?.id,
                     revision:p?.revision ?? 0,
                     label:f?.get("label"),
-                    guests:Number(f?.get("guests")),
-                    minutes:Number(f?.get("minutes")),
+                    guests:Number(f?.get("guests") ?? 0),
+                    minutes:Number(f?.get("minutes") ?? 0),
                     seats:op==="seat"?ids:[]
                 })
             });

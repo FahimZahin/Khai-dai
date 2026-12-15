@@ -157,3 +157,88 @@ it("queues ten guests with revision zero and keeps the selected table",async()=>
         vi.unstubAllGlobals();
     }
 });
+
+it.each([
+    ["Auto-seat","seat",false],
+    ["Remove","cancel",false],
+    ["Finish visit","finish",true],
+    ["Move to selection","seat",true]
+])(
+    "%s sends valid numbers without a registration form",
+    async(button,op,seated)=>{
+
+        const board={
+
+            time:"2026-12-16T03:00",
+
+            desks:[
+                {
+                    id:2,
+                    num:2,
+                    state:"Open",
+                    capacity:5
+                }
+            ],
+
+            parties:[
+                {
+                    id:"birthday",
+                    revision:3,
+                    guests:5,
+                    label:"Birthday",
+                    minutes:60,
+                    joined:"2026-12-16T02:59",
+                    seats:seated?[1]:[]
+                }
+            ]
+        };
+
+        const mock=vi.fn(async()=>({
+            ok:true,
+            json:async()=>board
+        }));
+
+        vi.stubGlobal("fetch",mock);
+        vi.stubGlobal("confirm",()=>true);
+
+        try{
+
+            const ui=render(
+                <Floor adminKey="test"/>
+            );
+
+            const open=await ui.findByText("Open");
+
+            if(button==="Move to selection"){
+                fireEvent.click(open);
+            }
+
+            fireEvent.click(
+                ui.getByText(button)
+            );
+
+            await waitFor(()=>
+                expect(mock.mock.calls.length)
+                    .toBeGreaterThanOrEqual(3)
+            );
+
+            expect(
+                JSON.parse(mock.mock.calls[1][1].body)
+            ).toEqual({
+                op,
+                id:"birthday",
+                revision:3,
+                guests:0,
+                minutes:0,
+                seats:button==="Move to selection"
+                    ?[2]
+                    :[]
+            });
+
+        }finally{
+
+            cleanup();
+            vi.unstubAllGlobals();
+        }
+    }
+);
