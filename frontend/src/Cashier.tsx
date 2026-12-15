@@ -77,11 +77,7 @@ export function share(
   return Math.ceil(balance/n);
 }
 
-export default function Cashier({
-  adminKey
-}:{
-  adminKey:string;
-}) {
+export default function Cashier({adminKey,restricted=false}:{adminKey:string;restricted?:boolean}) {
 
   const url=
     location.protocol+
@@ -792,7 +788,7 @@ export default function Cashier({
                     </button>
 
                     <button
-                      disabled={!till}
+                      hidden={restricted} disabled={restricted||!till}
                       onClick={()=>reverse(b)}
                     >
                       Void bill
@@ -805,7 +801,7 @@ export default function Cashier({
                 {b.state==="PAID"&&!b.online&&(
 
                   <button
-                    disabled={!till}
+                    hidden={restricted} disabled={restricted||!till}
                     onClick={()=>reverse(b)}
                   >
                     Full cash refund

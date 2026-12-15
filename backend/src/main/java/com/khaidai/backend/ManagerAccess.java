@@ -14,6 +14,8 @@ import org.springframework.beans.factory.annotation.Value;
 @org.springframework.stereotype.Component
 public class ManagerAccess extends OncePerRequestFilter {
 
+    private final Map<String,String> roles=new HashMap<>();
+
     private final Map<String,String> names=new HashMap<>();
 
     private final String owner;
@@ -34,7 +36,7 @@ public class ManagerAccess extends OncePerRequestFilter {
 
         for(String item:config.split(",",-1)){
 
-            String[] f=item.split("=",-1);
+            String[] f=Roles.parse(item,roles);
 
             if(
                 f.length!=2 ||
@@ -123,10 +125,22 @@ public class ManagerAccess extends OncePerRequestFilter {
             return;
         }
 
-        req.setAttribute(
-            "kd.manager",
-            name
-        );
+        String role=roles.get(name);
+
+        if(
+            !Roles.allow(
+                role,
+                req.getMethod(),
+                req.getRequestURI()
+            )
+        ){
+            res.setStatus(403);
+            return;
+        }
+
+        req.setAttribute("kd.role",role);
+
+        req.setAttribute("kd.manager",name);
 
         chain.doFilter(
 

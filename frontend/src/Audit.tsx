@@ -25,9 +25,7 @@ type Page={
 const money=(n:number)=>
     "BDT "+(n/100).toFixed(2);
 
-export default function Audit(
-    {adminKey}:{adminKey:string}
-){
+export default function Audit({adminKey,readOnly=false}:{adminKey:string;readOnly?:boolean}){
 
     const [page,set]=useState<Page>();
     const [pending,filter]=useState(false);
@@ -282,7 +280,7 @@ export default function Audit(
 
                     </div>
 
-                    {pending&&(
+                    {!readOnly&&pending&&(
 
                         <button
                             disabled={busy}

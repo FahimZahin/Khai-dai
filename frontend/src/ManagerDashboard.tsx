@@ -155,6 +155,13 @@ function getNextAction(status: OrderStatus) {
 }
 
 export default function ManagerDashboard() {
+  const [account,identify]=useState({
+    name:"",
+    role:""
+  });
+
+  const limited=!["owner","manager"].includes(account.role);
+
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
@@ -369,7 +376,39 @@ setOrders(data);
     setError("");
 
     try {
-      await fetchOrders(key);
+      const response=await fetch(
+        API_BASE_URL+"/api/admin/access",
+        {
+          headers:{
+            "X-Admin-Key":key
+          }
+        }
+      );
+
+      if(!response.ok){
+        throw Error("Access denied or backend unavailable.");
+      }
+
+      const who=await response.json();
+
+      if(
+        ![
+          "owner",
+          "manager",
+          "cashier",
+          "accountant",
+          "host",
+          "inventory"
+        ].includes(who.role)
+      ){
+        throw Error("Unknown role");
+      }
+
+      if(["owner","manager"].includes(who.role)){
+        await fetchOrders(key);
+      }
+
+      identify(who);
 
       setAdminKey(key);
       setAuthenticated(true);
@@ -436,7 +475,7 @@ const enableNotifications = async () => {
   // ==========================================
 
   useEffect(() => {
-    if (!authenticated || !adminKey) {
+    if (limited || !authenticated || !adminKey) {
       return;
     }
 
@@ -452,13 +491,13 @@ const enableNotifications = async () => {
 
     return () => window.clearInterval(interval);
 
-  }, [authenticated, adminKey, fetchOrders]);
+  }, [limited, authenticated, adminKey, fetchOrders]);
 
   // ==========================================
   // AUTOMATIC RESERVATION REFRESH
   // ==========================================
   useEffect(() => {
-    if (!authenticated || !adminKey) return;
+    if (limited || !authenticated || !adminKey) return;
     const refreshReservations = () => {
       fetchReservations(adminKey).catch((err: unknown) => {
         setReservationError(
@@ -469,7 +508,7 @@ const enableNotifications = async () => {
     refreshReservations();
     const interval = window.setInterval(refreshReservations, POLLING_INTERVAL);
     return () => window.clearInterval(interval);
-  }, [authenticated, adminKey, fetchReservations]);
+  }, [limited, authenticated, adminKey, fetchReservations]);
 
   // ==========================================
   // MANUAL REFRESH
@@ -820,7 +859,7 @@ const enableNotifications = async () => {
           <form onSubmit={handleLogin}>
 
             <label htmlFor="manager-key">
-              Administrator key
+              Access key
             </label>
 
             <input
@@ -830,7 +869,7 @@ const enableNotifications = async () => {
               onChange={(event) =>
                 setAdminKeyInput(event.target.value)
               }
-              placeholder="Enter owner or manager key"
+              placeholder="Enter your access key"
               autoComplete="off"
               required
             />
@@ -865,8 +904,87 @@ const enableNotifications = async () => {
   // MAIN DASHBOARD
   // ==========================================
 
+  if(limited)return (
+
+    <main className="manager-page">
+
+      <header
+        style={{
+          display:"flex",
+          justifyContent:"space-between",
+          alignItems:"center",
+          flexWrap:"wrap",
+          gap:16,
+          marginBottom:20
+        }}
+      >
+
+        <h2>
+          {account.name}
+          {" · "}
+          {account.role.toUpperCase()}
+        </h2>
+
+        <button
+          className="manager-logout-button"
+          onClick={logout}
+        >
+          Logout
+        </button>
+
+      </header>
+
+      {account.role==="cashier"&&(
+        <Cashier
+          adminKey={adminKey}
+          restricted
+        />
+      )}
+
+      {account.role==="inventory"&&(
+        <InventoryManagement
+          adminKey={adminKey}
+          notificationsEnabled={false}
+        />
+      )}
+
+      {account.role==="host"&&(
+        <Floor adminKey={adminKey}/>
+      )}
+
+      {account.role==="accountant"&&(
+        <>
+          <Audit
+            adminKey={adminKey}
+            readOnly
+          />
+          <SalesAnalytics
+            adminKey={adminKey}
+          />
+        </>
+      )}
+
+    </main>
+  );
+
   return (
     <main className="manager-page">
+
+      <div
+        style={{
+          display:"flex",
+          gap:16,
+          alignItems:"center",
+          flexWrap:"wrap",
+          marginBottom:20
+        }}
+      >
+        <strong>
+          {account.name}
+          {" · "}
+          {account.role.toUpperCase()}
+        </strong>
+      </div>
 
       <header className="manager-header">
 
@@ -1001,7 +1119,7 @@ const enableNotifications = async () => {
         </div>
       )}
 
-      {activeView === "AUDIT" ? <Audit adminKey={adminKey}/> : activeView === "FLOOR" ? <Floor adminKey={adminKey}/> : activeView === "CASHIER" ? <Cashier adminKey={adminKey}/> : activeView === "OPERATIONS" ? (
+      {activeView === "AUDIT" ? <Audit adminKey={adminKey} readOnly={account.role!=="owner"}/> : activeView === "FLOOR" ? <Floor adminKey={adminKey}/> : activeView === "CASHIER" ? <Cashier adminKey={adminKey}/> : activeView === "OPERATIONS" ? (
         <>
           <section className="manager-stats" aria-label="Live operations queues">
             <article className="manager-stat-card pending-stat">

@@ -2,6 +2,9 @@ param(
     [Parameter(Mandatory=$true)]
     [string]$Name,
 
+    [ValidateSet("manager","cashier","accountant","inventory","host")]
+    [string]$Role="manager",
+
     [switch]$Revoke
 )
 
@@ -25,7 +28,7 @@ $list=@(
 
 $rest=@(
     $list | Where-Object {
-        !$_.StartsWith("$Name=")
+        !$_.StartsWith("$Name=") -and !$_.StartsWith("${Name}:")
     }
 )
 
@@ -59,7 +62,7 @@ if($Revoke){
         )
 
         $rest+=(
-            "$Name="+
+            "${Name}:$($Role.ToLowerInvariant())="+
             [BitConverter]::ToString(
                 $hash
             ).Replace("-","").ToLowerInvariant()
