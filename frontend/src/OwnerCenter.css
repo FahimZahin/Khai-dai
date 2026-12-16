@@ -1,0 +1,82 @@
+.ocPanel {
+    background: white;
+    border: 1px solid #dfe6dc;
+    padding: 20px;
+    border-radius: 16px;
+    margin-bottom: 22px;
+    color: #204535;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.ocPanel summary {
+    font: 700 22px Georgia;
+    cursor: pointer;
+}
+
+.ocPanel fieldset {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.ocPanel form,
+.ocActions {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.ocPanel form {
+    padding: 18px 0;
+    border-top: 1px solid #e4e9e2;
+    margin: 14px 0;
+}
+
+.ocActions {
+    flex-basis: 100%;
+}
+
+.ocPanel :is(input,select,button) {
+    padding: 11px;
+    border: 1px solid #d9e3dc;
+    border-radius: 9px;
+    background: white;
+    color: #214633;
+    max-width: 100%;
+}
+
+.ocPanel :is(small,input,select,code) {
+    display: block;
+}
+
+.ocPanel button {
+    background: #214633;
+    color: white;
+    cursor: pointer;
+}
+
+.ocActions button {
+    background: #edf4ec;
+    color: #204535;
+    text-transform: capitalize;
+}
+
+.ocPanel button:hover {
+    outline: 2px solid #d88246;
+}
+
+.ocPanel [role=status] {
+    background: #fff3de;
+    padding: 16px;
+    margin-top: 12px;
+}
+
+.ocPanel code {
+    user-select: all;
+}
+
+.ocPanel [role=alert] {
+    color: #a42b14;
+}

@@ -788,6 +788,10 @@ public class Cashier {
 
         b.discount=x.discount;
 
+        com.khaidai.backend.OwnerCenter.enforce(
+            em,b.food,x.discount,null
+        );
+
         long base=b.food-b.discount;
 
         b.vat=fee(base,x.vat);
@@ -1041,6 +1045,10 @@ public class Cashier {
                         PaymentStatus.REFUNDED
                     );
                 }
+
+                com.khaidai.backend.OwnerCenter.enforce(
+                    em,0,0,b.id
+                );
 
                 b.state="REFUNDED";
             }

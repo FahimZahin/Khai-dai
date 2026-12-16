@@ -20,6 +20,10 @@ public class ManagerAccess extends OncePerRequestFilter {
 
     private final String owner;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    OwnerCenter center;
+
     public ManagerAccess(
 
         @Value("${khaidai.admin.api-key:}")
@@ -76,6 +80,63 @@ public class ManagerAccess extends OncePerRequestFilter {
     ) throws java.io.IOException,ServletException {
 
         String key=req.getHeader("X-Admin-Key");
+
+        if(
+            key!=null &&
+            key.startsWith("KDS-") &&
+            !key.equals(owner) &&
+            !req.getRequestURI().equals("/api/admin/owner/logout")
+        ){
+
+            res.setHeader("Cache-Control","no-store");
+
+            var u=center.session(key);
+
+            if(u==null){
+                chain.doFilter(req,res);
+                return;
+            }
+
+            if(!Roles.allow(
+                u.role(),
+                req.getMethod(),
+                req.getRequestURI()
+            )){
+                res.setStatus(403);
+                return;
+            }
+
+            req.setAttribute(
+                "kd.manager",
+                "desk."+u.name()
+            );
+
+            req.setAttribute("kd.role",u.role());
+
+            chain.doFilter(
+
+                new HttpServletRequestWrapper(req){
+
+                    public String getHeader(String h){
+
+                        return "X-Admin-Key".equalsIgnoreCase(h)
+                            ?owner
+                            :super.getHeader(h);
+                    }
+
+                    public Enumeration<String> getHeaders(String h){
+
+                        return "X-Admin-Key".equalsIgnoreCase(h)
+                            ?Collections.enumeration(List.of(owner))
+                            :super.getHeaders(h);
+                    }
+                },
+
+                res
+            );
+
+            return;
+        }
 
         if(key!=null){
 

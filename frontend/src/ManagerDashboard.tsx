@@ -1,3 +1,4 @@
+import OwnerCenter from "./OwnerCenter";
 import Audit from "./Audit";
 import Floor from "./Floor";
 import Cashier from "./Cashier";
@@ -164,6 +165,55 @@ export default function ManagerDashboard() {
 
   const [adminKeyInput, setAdminKeyInput] = useState("");
   const [adminKey, setAdminKey] = useState("");
+
+  function endSession(){
+
+    if(adminKey.startsWith("KDS-")){
+
+      void fetch(
+        API_BASE_URL+"/api/admin/owner/logout",
+        {
+          method:"POST",
+          headers:{"X-Admin-Key":adminKey},
+          keepalive:true
+        }
+      ).catch(()=>{});
+    }
+  }
+
+  useEffect(()=>{
+
+    if(!adminKey.startsWith("KDS-"))return;
+
+    let live=true;
+
+    const timer=setInterval(async()=>{
+
+      try{
+
+        const r=await fetch(
+          API_BASE_URL+"/api/admin/access",
+          {
+            headers:{"X-Admin-Key":adminKey}
+          }
+        );
+
+        if(live&&(r.status===401||r.status===403)){
+          window.location.reload();
+        }
+
+      }catch{
+        // Retry on the next poll.
+      }
+
+    },15000);
+
+    return ()=>{
+      live=false;
+      clearInterval(timer);
+    };
+
+  },[adminKey]);
   const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(()=>{
@@ -175,7 +225,7 @@ export default function ManagerDashboard() {
     const check=()=>{
 
       if(Date.now()-last>=900000){
-        window.location.reload();
+        endSession(); window.location.reload();
       }
     };
 
@@ -224,7 +274,7 @@ export default function ManagerDashboard() {
       );
     };
 
-  },[authenticated]);
+  },[authenticated,adminKey]);
   const [activeView, setActiveView] = useState<"AUDIT" | "FLOOR" | "CASHIER" | "ORDERS" | "OPERATIONS" | "KITCHEN" | "ANALYTICS" | "INVENTORY" | "RECIPES" | "PURCHASING" | "STAFF" | "SERVICE_QUEUE" | "RESERVATIONS" | "PENDING_RESERVATIONS">("ORDERS");
 
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
@@ -376,7 +426,15 @@ setOrders(data);
     setError("");
 
     try {
-      const response=await fetch(
+      const response=key.startsWith("KDU-")
+        ?await fetch(
+            API_BASE_URL+"/api/admin/owner/login",
+            {
+                method:"POST",
+                headers:{"X-Admin-Key":key}
+            }
+        )
+        :await fetch(
         API_BASE_URL+"/api/admin/access",
         {
           headers:{
@@ -405,12 +463,12 @@ setOrders(data);
       }
 
       if(["owner","manager"].includes(who.role)){
-        await fetchOrders(key);
+        await fetchOrders(who.token??key);
       }
 
       identify(who);
 
-      setAdminKey(key);
+      setAdminKey(who.token??key);
       setAuthenticated(true);
       setAdminKeyInput("");
 
@@ -746,7 +804,7 @@ const enableNotifications = async () => {
   // LOGOUT
   // ==========================================
 
-  const logout = () => {
+  const logout = () => { endSession();
     setAdminKey("");
     setAdminKeyInput("");
     setAuthenticated(false);
@@ -969,6 +1027,10 @@ const enableNotifications = async () => {
 
   return (
     <main className="manager-page">
+      {account.role==="owner"&&(
+        <OwnerCenter adminKey={adminKey}/>
+      )}
+
 
       <div
         style={{
