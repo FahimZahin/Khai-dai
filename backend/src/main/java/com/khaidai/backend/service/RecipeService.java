@@ -26,6 +26,9 @@ import java.util.List;
 @Service
 public class RecipeService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.jdbc.core.JdbcTemplate menuDb;
+
     private final InventoryIngredientRepository ingredientRepository;
     private final MenuRecipeIngredientRepository recipeRepository;
 
@@ -50,7 +53,7 @@ public class RecipeService {
         validateAdminKey(adminKey);
 
         List<RecipeOverviewResponse.MenuItemOption> menuItems =
-                MenuCatalog.all()
+                com.khaidai.backend.controller.MenuStudio.foods(menuDb)
                         .stream()
                         .map(food -> new RecipeOverviewResponse.MenuItemOption(
                                 food.id(),
@@ -103,7 +106,7 @@ public class RecipeService {
             throw badRequest("Please select an ingredient.");
         }
 
-        MenuCatalog.FoodItem food = MenuCatalog.findById(foodId);
+        MenuCatalog.FoodItem food = com.khaidai.backend.controller.MenuStudio.find(menuDb,foodId);
 
         if (food == null) {
             throw badRequest("Invalid menu item.");

@@ -583,7 +583,7 @@ const estimatedPrepTime = cartItems.reduce(
 
   // ==========================================
 
- 
+
 const submitOrder = async () => {
 
   const phone = customerPhone.replace(/[ ()-]/g,"");
@@ -1155,7 +1155,7 @@ if (takeaway && orderData.pickupCode) {
 
           <div className="category-list">
 
-            {categories.map((category) => (
+            {[...new Set([...categories, ...foods.map(f => f.category)])].map((category) => (
 
               <button
 

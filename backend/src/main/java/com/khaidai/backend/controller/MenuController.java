@@ -38,8 +38,30 @@ public class MenuController {
 
     @GetMapping
     public List<MenuItem> menu() {
+        var rows = new java.util.TreeMap<Integer,MenuItem>();
+
+        defaults().forEach(
+            m -> rows.put(m.id(),m)
+        );
+
+        MenuStudio.edits(jdbc).forEach(
+            e -> rows.put(e.item().id(),e.item())
+        );
+
         var soldOut = new java.util.HashSet<>(
             jdbc.queryForList("select food_id from sold_out_dishes", Integer.class));
+        return rows.values()
+            .stream()
+            .map(m -> MenuStudio.copy(
+                m,
+                m.id(),
+                !soldOut.contains(m.id())
+            ))
+            .toList();
+    }
+
+    List<MenuItem> defaults(){
+
         return MenuCatalog.all().stream().map(food -> {
             Display d = display(food.id());
             List<String> spices = food.spiceOptions().stream()
@@ -54,7 +76,7 @@ public class MenuController {
 
             return new MenuItem(food.id(), food.name(), d.category(), d.description(),
                 food.price(), food.preparationTimeMinutes(), d.defaultSpice(), spices,
-                d.ingredients(), d.allergens(), addons, d.image(), !soldOut.contains(food.id()));
+                d.ingredients(), d.allergens(), addons, d.image(), true);
         }).toList();
     }
 

@@ -1,3 +1,4 @@
+import MenuStudio from "./MenuStudio";
 import OwnerCenter from "./OwnerCenter";
 import Audit from "./Audit";
 import Floor from "./Floor";
@@ -1229,6 +1230,12 @@ const enableNotifications = async () => {
         />
       ) : activeView === "RECIPES" ? (
         <>
+          {["owner","manager"].includes(account.role) && (
+            <MenuStudio
+              api={API_BASE_URL}
+              adminKey={adminKey}
+            />
+          )}
           <MenuAvailability adminKey={adminKey} />
           <RecipeManagement adminKey={adminKey} />
         </>

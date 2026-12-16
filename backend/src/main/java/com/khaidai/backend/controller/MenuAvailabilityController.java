@@ -38,7 +38,7 @@ public class MenuAvailabilityController {
                 key.getBytes(StandardCharsets.UTF_8))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        if (MenuCatalog.findById(foodId) == null) {
+        if (com.khaidai.backend.controller.MenuStudio.find(jdbc,foodId) == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if (change == null || change.available() == null) {

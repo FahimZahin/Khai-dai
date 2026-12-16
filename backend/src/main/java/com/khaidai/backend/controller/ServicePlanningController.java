@@ -109,7 +109,7 @@ public class ServicePlanningController {
         );
         return new Plan(
             today,
-            MenuCatalog.all()
+            com.khaidai.backend.controller.MenuStudio.foods(db)
                 .stream()
                 .map(f -> new Dish(f.id(), f.name(), f.price()))
                 .toList(),

@@ -374,7 +374,7 @@ public class OrderService {
         }
 
         MenuCatalog.FoodItem food =
-                MenuCatalog.findById(item.foodId());
+                com.khaidai.backend.controller.MenuStudio.find(jdbc,item.foodId());
 
         if (food == null) {
 

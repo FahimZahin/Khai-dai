@@ -1,0 +1,82 @@
+.kdStudio {
+  padding: 24px;
+  background: white;
+  border: 1px solid #dbe4dd;
+  border-radius: 18px;
+  margin-bottom: 22px;
+  color: #214535;
+}
+
+.kdStudio summary {
+  cursor: pointer;
+  font: bold 24px Georgia;
+}
+
+.kdStudio p {
+  margin: 14px 0;
+  color: #506556;
+}
+
+.kdStudio fieldset {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  align-items: end;
+}
+
+.kdStudio label {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.kdStudio :is(
+  input:not([type=checkbox]),
+  textarea,
+  select,
+  button
+) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d5ded6;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fafaf7;
+  font: inherit;
+  margin-top: 6px;
+}
+
+.kdStudio textarea {
+  min-height: 88px;
+}
+
+.kdStudio img {
+  width: 100%;
+  height: 130px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.kdStudio strong {
+  grid-column: 1 / -1;
+}
+
+.kdStudio button {
+  background: #204835;
+  color: white;
+  cursor: pointer;
+}
+
+.kdStudio button[type=button] {
+  background: #edf2ea;
+  color: #214535;
+}
+
+.kdStudio button:disabled {
+  opacity: .5;
+}
