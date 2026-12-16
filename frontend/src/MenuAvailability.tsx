@@ -27,6 +27,24 @@ export default function MenuAvailability({adminKey}: {adminKey: string}) {
     return () => controller.abort();
   }, [attempt]);
 
+  useEffect(() => {
+
+    const refresh = () => setAttempt(
+      n => n + 1
+    );
+
+    window.addEventListener(
+      "kd-menu-saved",
+      refresh
+    );
+
+    return () => window.removeEventListener(
+      "kd-menu-saved",
+      refresh
+    );
+
+  }, []);
+
   async function change(dish: Dish) {
     setBusy(dish.id);
     setError("");

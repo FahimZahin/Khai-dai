@@ -1,0 +1,53 @@
+.kdReview header,
+.kdReview article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kdReview article {
+  border-top: 1px solid #e4e9e2;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+
+.kdReview article div {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+.kdReview small {
+  display: block;
+  color: #58685e;
+  margin: 5px 0;
+}
+
+.kdReview article span {
+  padding: 6px 10px;
+  background: #fff1e3;
+  color: #873c0e;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kdReview span[data-ok=true] {
+  background: #e7f3e8;
+  color: #205138;
+}
+
+.kdReview button {
+  border: 0;
+  border-radius: 9px;
+  padding: 11px 15px;
+  background: #214636;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kdReview button:hover {
+  background: #316649;
+}

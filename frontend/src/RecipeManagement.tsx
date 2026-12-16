@@ -1,3 +1,4 @@
+import StockReview from "./StockReview";
 import MenuPrepPlan from "./MenuPrepPlan";
 import RecipeCapacity from "./RecipeCapacity";
 import {
@@ -150,6 +151,16 @@ export default function RecipeManagement({ adminKey }: Props) {
 
   useEffect(() => {
     void loadRecipes();
+    window.addEventListener(
+      "kd-menu-saved",
+      loadRecipes
+    );
+
+    return () => window.removeEventListener(
+      "kd-menu-saved",
+      loadRecipes
+    );
+
   }, [loadRecipes]);
 
   // ==========================================
@@ -410,6 +421,25 @@ export default function RecipeManagement({ adminKey }: Props) {
         </article>
 
       </section>
+
+      {data && !loading && !saving && !error && (
+
+        <StockReview
+          foods={data.menuItems}
+          lines={data.recipes}
+          pick={id => {
+
+            setSelectedFoodId(String(id));
+
+            setIngredientId("");
+
+            document
+              .getElementById("recipe-food")
+              ?.focus();
+          }}
+        />
+
+      )}
 
       {/* ADD RECIPE INGREDIENT */}
 

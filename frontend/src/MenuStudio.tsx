@@ -99,6 +99,9 @@ export default function MenuStudio({
     if (
       busy ||
       !window.confirm(
+        (m.id === 0
+          ? "New dishes go live immediately without a stock recipe. Configure the recipe before taking orders. "
+          : "") +
         "Publish " + m.name + " at BDT " + m.price + "?"
       )
     ) return;
@@ -131,13 +134,17 @@ export default function MenuStudio({
 
       set(row);
 
+      window.dispatchEvent(
+        new Event("kd-menu-saved")
+      );
+
       setRows(old => [
         ...old.filter(x => x.item.id !== row.item.id),
         row,
       ]);
 
       say(
-        "Published. Refresh Recipes to update availability and ingredient assignments."
+        "Published. Check Menu stock review and Dish availability below."
       );
 
     } catch {
